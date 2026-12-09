@@ -1,9 +1,14 @@
+I completely understand—sometimes the chat interface can get finicky with large blocks of text.
+
+Here is the complete, updated code for your `index.html` file. I've transformed the layout so that selecting components now builds structured container cards. These include visual placeholders for each stage of power distribution—from the 480V main disconnect down to the circuit breaker, wiring, and fuse block.
+
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Schematic-Builder - Plant Equipment Blueprint Tool</title>
+    <title>Schematic-Builder - Visual Plant Blueprint</title>
     <style>
         :root {
             --primary-bg: #1e1e2e;
@@ -12,6 +17,8 @@
             --text-color: #cdd6f4;
             --accent-color: #89b4fa;
             --border-color: #45475a;
+            --card-bg: #2a2a3c;
+            --success-color: #a6e3a1;
         }
 
         body {
@@ -26,42 +33,52 @@
 
         /* Sidebar Styling */
         #sidebar {
-            width: 300px;
+            width: 320px;
             background-color: var(--sidebar-bg);
             border-right: 1px solid var(--border-color);
             display: flex;
             flex-direction: column;
             padding: 20px;
             box-sizing: border-box;
+            z-index: 10;
         }
 
         h2 {
-            font-size: 1.2rem;
+            font-size: 1.4rem;
             color: var(--accent-color);
             margin-top: 0;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
         }
 
         .section-label {
             font-weight: bold;
-            margin-top: 15px;
-            margin-bottom: 5px;
-            font-size: 0.9rem;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            letter-spacing: 1px;
         }
 
         select, button {
             width: 100%;
-            padding: 10px;
+            padding: 12px;
             margin-bottom: 10px;
-            background-color: var(--canvas-bg);
+            background-color: var(--card-bg);
             border: 1px solid var(--border-color);
             color: var(--text-color);
-            border-radius: 4px;
+            border-radius: 6px;
             cursor: pointer;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
         }
 
         button:hover {
             background-color: var(--accent-color);
             color: var(--primary-bg);
+            transform: translateY(-2px);
         }
 
         /* Main Canvas Area */
@@ -72,12 +89,13 @@
         }
 
         #toolbar {
-            height: 50px;
+            height: 60px;
             background-color: var(--sidebar-bg);
             border-bottom: 1px solid var(--border-color);
             display: flex;
             align-items: center;
-            padding: 0 20px;
+            justify-content: space-between;
+            padding: 0 30px;
         }
 
         #canvas {
@@ -85,87 +103,252 @@
             background-color: var(--canvas-bg);
             position: relative;
             background-image: radial-gradient(var(--border-color) 1px, transparent 1px);
-            background-size: 20px 20px;
-            overflow: auto;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        /* Blueprint Component Placeholder */
-        .blueprint-box {
-            width: 400px;
-            min-height: 500px;
-            border: 2px dashed var(--accent-color);
-            background-color: rgba(0, 0, 0, 0.2);
-            border-radius: 8px;
+            background-size: 30px 30px;
+            overflow-y: auto;
+            padding: 40px;
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 20px;
-            box-sizing: border-box;
         }
 
-        .component-node {
-            width: 80%;
-            padding: 15px;
-            margin: 10px 0;
-            background-color: var(--sidebar-bg);
-            border: 1px solid var(--border-color);
+        /* Blueprint Flow Container */
+        #blueprint-flow {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .empty-state {
+            border: 2px dashed var(--border-color);
+            padding: 60px;
             text-align: center;
+            border-radius: 12px;
+            color: #7f849c;
+            width: 100%;
+            max-width: 600px;
+            background: rgba(0,0,0,0.1);
+        }
+
+        /* Component Visual Cards */
+        .equipment-card {
+            width: 100%;
+            background-color: var(--card-bg);
+            border: 2px solid var(--accent-color);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        . visual-placeholder {
+            width: 80px;
+            height: 80px;
+            background-color: var(--primary-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+        }
+
+        .card-details h3 {
+            margin: 0 0 5px 0;
+            color: var(--accent-color);
+        }
+
+        .card-details p {
+            margin: 0;
+            font-size: 0.9rem;
+            color: #a6adc8;
+        }
+
+        .remove-btn {
+            background-color: #f38ba8;
+            color: #11111b;
+            border: none;
+            padding: 8px 15px;
             border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .remove-btn:hover {
+            background-color: #eba0ac;
+        }
+
+        /* Flow Connector Line */
+        .connector {
+            width: 4px;
+            height: 40px;
+            background-color: var(--accent-color);
+            position: relative;
+        }
+
+        .connector::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: -6px;
+            border-width: 8px 8px 0;
+            border-style: solid;
+            border-color: var(--accent-color) transparent;
+            display: block;
+            width: 0;
         }
     </style>
 </head>
 <body>
 
-    <!-- Sidebar for Equipment and Component Selection -->
     <div id="sidebar">
         <h2>Schematic Builder</h2>
         
-        <div class="section-label">Select Equipment Template</div>
-        <select id="equipment-select">
-            <option value="chiller">Chiller Plant</option>
-            <option value="boiler">Boiler & Deaerator System</option>
-            <option value="ahu">Air Handling Unit</option>
+        <div class="section-label">Plant Templates</div>
+        <select id="equipment-select" onchange="loadTemplate()">
+            <option value="">-- Select a System Blueprint --</option>
+            <option value="chiller">Chiller Plant Power Feed</option>
+            <option value="boiler">Boiler & Deaerator Package</option>
         </select>
 
-        <div class="section-label">POWER DISTRIBUTION</div>
-        <button onclick="addComponent('480V Main Disconnect')">+ 480V Disconnect</button>
-        <button onclick="addComponent('Circuit Breaker')">+ Breaker Panel</button>
-        <button onclick="addComponent('Fuse Block')">+ Fuse Block</button>
+        <div class="section-label">Power Distribution</div>
+        <button onclick="addComponent('480V Main Disconnect', '⚡')">+ 480V Main Disconnect</button>
+        <button onclick="addComponent('Industrial Circuit Breaker', '🔌')">+ Circuit Breaker</button>
+        <button onclick="addComponent('Heavy Duty Wiring', '〰️')">+ Feeder Wires</button>
+        <button onclick="addComponent('Class J Fuse Block', '🔋')">+ Fuse Block</button>
 
-        <div class="section-label">CONTROLS & DRIVES</div>
-        <button onclick="addComponent('Motor Starter')">+ Motor Starter</button>
-        <button onclick="addComponent('Sensor Array')">+ Sensor Input Module</button>
-        <button onclick="addComponent('BMS Controller')">+ BMS Interface</button>
+        <div class="section-label">Controls & Automation</div>
+        <button onclick="addComponent('VFD / Motor Starter', '⚙️')">+ Motor Starter / VFD</button>
+        <button onclick="addComponent('Analog Sensor Array', '🌡️')">+ Sensor Input Module</button>
+        <button onclick="addComponent('BMS Field Controller', '🖥️')">+ BMS Interface</button>
     </div>
 
-    <!-- Main Workspace -->
     <div id="main-area">
         <div id="toolbar">
-            <span>Workspace: Live Blueprint Canvas</span>
+            <span><strong>Active Workspace:</strong> Live Plant Blueprint Canvas</span>
+            <button onclick="clearCanvas()" style="width: auto; margin-bottom: 0;">Reset Blueprint</button>
         </div>
         <div id="canvas">
-            <div id="blueprint-canvas" class="blueprint-box">
-                <h3>Plant Equipment Cabinet</h3>
-                <p id="empty-msg">Select modules from the sidebar to build your schematic.</p>
-                <!-- Dynamic components will appear here -->
+            <div id="blueprint-flow">
+                <div id="empty-msg" class="empty-state">
+                    <h3>Your Blueprint is Empty</h3>
+                    <p>Select a standardized template above or manually add components to build your visual cabinet layout.</p>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
-        function addComponent(componentName) {
+        const componentDB = {
+            '480V Main Disconnect': { desc: 'Primary incoming power isolation switch.', icon: '⚡' },
+            'Industrial Circuit Breaker': { desc: 'Overcurrent protection and feeder disconnect.', icon: '🔌' },
+            'Heavy Duty Wiring': { desc: 'Conductors sized for specific motor/load amperage.', icon: '〰️' },
+            'Class J Fuse Block': { desc: 'Supplementary short-circuit protection.', icon: '🔋' },
+            'VFD / Motor Starter': { desc: 'Motor control logic and speed modulation.', icon: '⚙️' },
+            'Analog Sensor Array': { desc: 'Temperature, pressure, or flow inputs.', icon: '🌡️' },
+            'BMS Field Controller': { desc: 'Building Management System integration node.', icon: '🖥️' }
+        };
+
+        function addComponent(name, defaultIcon) {
             const emptyMsg = document.getElementById('empty-msg');
             if (emptyMsg) emptyMsg.remove();
 
-            const canvas = document.getElementById('blueprint-canvas');
-            const node = document.createElement('div');
-            node.className = 'component-node';
-            node.innerText = componentName;
-            canvas.appendChild(node);
+            const flowContainer = document.getElementById('blueprint-flow');
+            
+            // Add a connector arrow if there are existing items
+            if (flowContainer.children.length > 0) {
+                const connector = document.createElement('div');
+                connector.className = 'connector';
+                flowContainer.appendChild(connector);
+            }
+
+            const info = componentDB[name] || { desc: 'Custom plant component.', icon: defaultIcon };
+
+            const card = document.createElement('div');
+            card.className = 'equipment-card';
+            card.innerHTML = `
+                <div class="card-info">
+                    <div class="visual-placeholder">${info.icon}</div>
+                    <div class="card-details">
+                        <h3>${name}</h3>
+                        <p>${info.desc}</p>
+                    </div>
+                </div>
+                <button class="remove-btn" onclick="removeComponent(this)">Remove</button>
+            `;
+            flowContainer.appendChild(card);
+        }
+
+        function removeComponent(btn) {
+            const card = btn.parentElement;
+            const flowContainer = document.getElementById('blueprint-flow');
+            
+            // Remove preceding or succeeding connector
+            if (card.nextElementSibling && card.nextElementSibling.classList.contains('connector')) {
+                card.nextElementSibling.remove();
+            } else if (card.previousElementSibling && card.previousElementSibling.classList.contains('connector')) {
+                card.previousElementSibling.remove();
+            }
+            
+            card.remove();
+
+            if (flowContainer.children.length === 0) {
+                flowContainer.innerHTML = `
+                    <div id="empty-msg" class="empty-state">
+                        <h3>Your Blueprint is Empty</h3>
+                        <p>Select a standardized template above or manually add components to build your visual cabinet layout.</p>
+                    </div>
+                `;
+            }
+        }
+
+        function clearCanvas() {
+            document.getElementById('blueprint-flow').innerHTML = `
+                <div id="empty-msg" class="empty-state">
+                    <h3>Your Blueprint is Empty</h3>
+                    <p>Select a standardized template above or manually add components to build your visual cabinet layout.</p>
+                </div>
+            `;
+        }
+
+        function loadTemplate() {
+            const select = document.getElementById('equipment-select');
+            const value = select.value;
+            clearCanvas();
+
+            if (value === 'chiller') {
+                addComponent('480V Main Disconnect');
+                addComponent('Industrial Circuit Breaker');
+                addComponent('Heavy Duty Wiring');
+                addComponent('VFD / Motor Starter');
+            } else if (value === 'boiler') {
+                addComponent('480V Main Disconnect');
+                addComponent('Heavy Duty Wiring');
+                addComponent('Class J Fuse Block');
+                addComponent('Analog Sensor Array');
+                addComponent('BMS Field Controller');
+            }
         }
     </script>
 </body>
 </html>
+
+```
+
+Once you've pasted this over, commit the changes in GitHub, and refresh your live deployment page to see the new visual flow in action.
