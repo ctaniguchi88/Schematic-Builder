@@ -556,3 +556,549 @@
             line-height: 1.35;
             text-align: left;
             width: 100%;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Left Component Palette -->
+    <div id="sidebar">
+        <h2>Cabinet Builder</h2>
+        
+        <div class="section-label">Facility Templates</div>
+        <button onclick="loadCabinet('chiller')">❄️ Chiller Starter Panel (480V)</button>
+        <button onclick="loadCabinet('boiler')">🔥 Boiler & BMS Control Panel</button>
+
+        <div class="section-label">External Enclosure Mount</div>
+        <button onclick="addExternalComponent('disconnect')">
+            <span>⚡ 480V Main Disconnect</span>
+            <small style="color:var(--accent-color)">Flange</small>
+        </button>
+
+        <div class="section-label">480V / 208V Distribution</div>
+        <button onclick="addInternalComponent('mccb')">
+            <span>🔌 480V Main MCCB</span>
+            <small>BRN/ORG/YEL</small>
+        </button>
+        <button onclick="addInternalComponent('fuseblock')">
+            <span> Cylindrical Fuse Block</span>
+            <small>3P Class J</small>
+        </button>
+        <button onclick="addInternalComponent('xfmr')">
+            <span>🔄 Step-Down XFMR</span>
+            <small>480V → 208/120V</small>
+        </button>
+
+        <div class="section-label">Loads & Controls</div>
+        <button onclick="addInternalComponent('starter')">
+            <span>⚙️ 480V Motor Starter</span>
+            <small>3Ø Load</small>
+        </button>
+        <button onclick="addInternalComponent('plc')">
+            <span>🖥️ BMS / PLC I/O Block</span>
+            <small>120VAC / 24VDC</small>
+        </button>
+
+        <div class="section-label">Diagnostics</div>
+        <button onclick="toggleWiring()" id="wire-toggle-btn">
+            <span>〰️ Toggle Wire Routing</span>
+            <small style="color:#4caf50">ON</small>
+        </button>
+
+        <!-- US NEC Wire Color Legend -->
+        <div class="color-legend">
+            <div class="legend-title">
+                <span>US WIRE COLOR CODE</span>
+                <span>NEC</span>
+            </div>
+            <div class="legend-row">
+                <span>480/277V (A-B-C-N)</span>
+                <div class="swatches">
+                    <div class="swatch" style="background:var(--wire-480-a)" title="Phase A: Brown"></div>
+                    <div class="swatch" style="background:var(--wire-480-b)" title="Phase B: Orange"></div>
+                    <div class="swatch" style="background:var(--wire-480-c)" title="Phase C: Yellow"></div>
+                    <div class="swatch" style="background:var(--wire-277-n)" title="Neutral: Gray"></div>
+                </div>
+            </div>
+            <div class="legend-row">
+                <span>208/120V (A-B-C-N)</span>
+                <div class="swatches">
+                    <div class="swatch" style="background:var(--wire-208-a)" title="Phase A: Black"></div>
+                    <div class="swatch" style="background:var(--wire-208-b)" title="Phase B: Red"></div>
+                    <div class="swatch" style="background:var(--wire-208-c)" title="Phase C: Blue"></div>
+                    <div class="swatch" style="background:var(--wire-120-n)" title="Neutral: White"></div>
+                </div>
+            </div>
+            <div class="legend-row" style="margin-bottom:0;">
+                <span>24VDC Ctrl / Ground</span>
+                <div class="swatches">
+                    <div class="swatch" style="background:var(--wire-24vdc)" title="24VDC Control: Blue"></div>
+                    <div class="swatch" style="background:var(--wire-gnd)" title="Equipment Ground: Green"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Center Workspace -->
+    <div id="main-area">
+        <div id="toolbar">
+            <div>
+                <span>Cabinet Layout & Diagnostic Bench</span>
+                <span class="region-pill">STANDARD: US / NEC (480V → 208/120V)</span>
+            </div>
+            <div class="toolbar-actions">
+                <button onclick="clearEnclosure()" style="background-color:#c62828;">Clear Cabinet</button>
+            </div>
+        </div>
+
+        <div id="canvas">
+            <!-- 2D Open Enclosure -->
+            <div class="enclosure-frame">
+                <!-- Right Flange -->
+                <div id="side-flange" class="side-flange">
+                    <span style="font-size:0.6rem; color:#888; writing-mode: vertical-rl; transform: rotate(180deg);">FLANGE MOUNT</span>
+                </div>
+
+                <!-- Backplate -->
+                <div class="backplate-area" id="backplate">
+                    <!-- Dynamic SVG Wire Routing Layer -->
+                    <svg id="wire-layer"></svg>
+
+                    <!-- Top Slotted Duct -->
+                    <div class="wire-duct"><span>480VAC HIGH-VOLTAGE LINE DUCT (BRN / ORG / YEL)</span></div>
+
+                    <!-- Upper DIN Rail: 480V Distribution & Step-Down -->
+                    <div class="rail-zone" id="upper-rail">
+                        <div class="din-rail-bar"></div>
+                    </div>
+
+                    <!-- Middle Slotted Duct -->
+                    <div class="wire-duct"><span>INTER-STAGE & STEP-DOWN DUCT (BLK / RED / BLU)</span></div>
+
+                    <!-- Lower DIN Rail: Starters, VFDs & Controls -->
+                    <div class="rail-zone" id="lower-rail">
+                        <div class="din-rail-bar"></div>
+                    </div>
+
+                    <div class="ground-bar">GND BUS (GREEN)</div>
+
+                    <!-- Bottom Slotted Duct -->
+                    <div class="wire-duct"><span>LOAD & 24VDC FIELD WIRING DUCT</span></div>
+                </div>
+            </div>
+
+            <!-- Interactive Digital Multimeter -->
+            <div id="multimeter-panel">
+                <div class="meter-brand">TRUE-RMS METER</div>
+                <div class="lcd-screen">
+                    <div class="lcd-mode" id="meter-mode-label">MODE: VAC (L-L)</div>
+                    <div class="lcd-value" id="meter-readout">0.0 V</div>
+                    <div class="lcd-sub" id="meter-target-label">Click any component to probe</div>
+                </div>
+
+                <div class="meter-modes">
+                    <button class="mode-btn active" onclick="setMeterMode('VAC', this)">V~ AC</button>
+                    <button class="mode-btn" onclick="setMeterMode('VDC', this)">V⎓ DC</button>
+                    <button class="mode-btn" onclick="setMeterMode('AMP', this)">A~ CLAMP</button>
+                    <button class="mode-btn" onclick="setMeterMode('OHM', this)">Ω CONT</button>
+                </div>
+
+                <div class="probe-instructions">
+                    <strong>US Field Wiring & Bench Tips:</strong><br>
+                    • <b>480V Line:</b> Brown (A), Orange (B), Yellow (C), Gray (N).<br>
+                    • <b>208/120V Secondary:</b> Black (A), Red (B), Blue (C), White (N).<br>
+                    • Throw the <b>Disconnect</b> or click individual <b>Fuses</b> to test single-phasing and step-down voltages.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let disconnectClosed = false;
+        let showWires = true;
+        let meterMode = 'VAC';
+        let lastProbedId = null;
+
+        const state = {
+            mccbClosed: true,
+            fusesOk: [true, true, true] // Phase A (Brown), Phase B (Orange), Phase C (Yellow)
+        };
+
+        function addExternalComponent(type) {
+            const flange = document.getElementById('side-flange');
+            if (document.getElementById('comp-disc')) {
+                alert("Main disconnect is already mounted on the side flange.");
+                return;
+            }
+            flange.insertAdjacentHTML('beforeend', `
+                <div class="disconnect-switch probe-target" id="comp-disc" onclick="probeComponent('disconnect', event)">
+                    <div class="handle" id="disc-handle" onclick="toggleDisconnect(event)">
+                        <span>OFF</span>
+                    </div>
+                </div>
+            `);
+            drawWires();
+        }
+
+        function addInternalComponent(type) {
+            if (type === 'mccb') {
+                if (document.getElementById('comp-mccb')) return alert("MCCB already installed.");
+                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
+                    <div class="component-graphic breaker-device probe-target" id="comp-mccb" onclick="probeComponent('mccb', event)">
+                        <span class="remove-mark" onclick="removeComponent('comp-mccb', event)">×</span>
+                        <span>480V MCCB</span>
+                        <div class="toggle-btn" id="mccb-toggle" onclick="toggleBreaker(event)"></div>
+                        <div class="phase-lugs">
+                            <span class="lug-dot" style="background:var(--wire-480-a)"></span>
+                            <span class="lug-dot" style="background:var(--wire-480-b)"></span>
+                            <span class="lug-dot" style="background:var(--wire-480-c)"></span>
+                        </div>
+                        <span class="status-badge" id="mccb-badge">CLOSED</span>
+                    </div>
+                `);
+            } else if (type === 'fuseblock') {
+                if (document.getElementById('comp-fuse')) return alert("3-Pole Fuse Block already installed.");
+                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
+                    <div class="component-graphic fuse-device probe-target" id="comp-fuse" onclick="probeComponent('fuseblock', event)">
+                        <span class="remove-mark" onclick="removeComponent('comp-fuse', event)">×</span>
+                        <span>3P FUSE BLOCK</span>
+                        <div class="fuse-tubes">
+                            <div class="fuse-tube" id="fuse-0" title="Phase A (Brown) - Click to toggle" onclick="toggleFuse(0, event)"></div>
+                            <div class="fuse-tube" id="fuse-1" title="Phase B (Orange) - Click to toggle" onclick="toggleFuse(1, event)"></div>
+                            <div class="fuse-tube" id="fuse-2" title="Phase C (Yellow) - Click to toggle" onclick="toggleFuse(2, event)"></div>
+                        </div>
+                        <span class="status-badge" id="fuse-badge">3Ø GOOD</span>
+                    </div>
+                `);
+            } else if (type === 'xfmr') {
+                if (document.getElementById('comp-xfmr')) return alert("Step-Down Transformer already installed.");
+                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
+                    <div class="component-graphic xfmr-device probe-target" id="comp-xfmr" onclick="probeComponent('xfmr', event)">
+                        <span class="remove-mark" onclick="removeComponent('comp-xfmr', event)">×</span>
+                        <span>CONTROL XFMR</span>
+                        <div style="font-size:0.6rem; color:#cfd8dc; margin:3px 0;">480V → 208/120V</div>
+                        <div class="phase-lugs">
+                            <span class="lug-dot" style="background:var(--wire-208-a)"></span>
+                            <span class="lug-dot" style="background:var(--wire-208-b)"></span>
+                            <span class="lug-dot" style="background:var(--wire-208-c)"></span>
+                            <span class="lug-dot" style="background:var(--wire-120-n)"></span>
+                        </div>
+                        <span class="status-badge" style="background:#ffb300;">STEP-DOWN</span>
+                    </div>
+                `);
+            } else if (type === 'starter') {
+                if (document.getElementById('comp-starter')) return alert("Motor Starter already installed.");
+                document.getElementById('lower-rail').insertAdjacentHTML('beforeend', `
+                    <div class="component-graphic starter-device probe-target" id="comp-starter" onclick="probeComponent('starter', event)">
+                        <span class="remove-mark" onclick="removeComponent('comp-starter', event)">×</span>
+                        <span>480V STARTER</span>
+                        <div style="font-size:0.62rem; color:#444; margin:4px 0;">25 HP / 3Ø</div>
+                        <span class="status-badge" id="starter-badge" style="background:#2196f3; color:#fff;">READY</span>
+                    </div>
+                `);
+            } else if (type === 'plc') {
+                if (document.getElementById('comp-plc')) return alert("BMS I/O Block already installed.");
+                document.getElementById('lower-rail').insertAdjacentHTML('beforeend', `
+                    <div class="component-graphic plc-device probe-target" id="comp-plc" onclick="probeComponent('plc', event)">
+                        <span class="remove-mark" onclick="removeComponent('comp-plc', event)">×</span>
+                        <span>BMS I/O BLOCK</span>
+                        <div style="font-size:0.6rem; color:#b0bec5; margin:4px 0;">120VAC / 24VDC</div>
+                        <span class="status-badge" id="plc-badge">ONLINE</span>
+                    </div>
+                `);
+            }
+            drawWires();
+            refreshMeter();
+        }
+
+        function removeComponent(id, event) {
+            event.stopPropagation();
+            const el = document.getElementById(id);
+            if (el) el.remove();
+            if (lastProbedId === id.replace('comp-', '')) {
+                lastProbedId = null;
+                document.getElementById('meter-readout').innerText = '0.0 V';
+                document.getElementById('meter-target-label').innerText = 'Component removed';
+            }
+            drawWires();
+        }
+
+        function toggleDisconnect(event) {
+            event.stopPropagation();
+            disconnectClosed = !disconnectClosed;
+            const handle = document.getElementById('disc-handle');
+            if (disconnectClosed) {
+                handle.style.top = '65px';
+                handle.style.backgroundColor = '#2e7d32';
+                handle.innerHTML = '<span>ON</span>';
+            } else {
+                handle.style.top = '12px';
+                handle.style.backgroundColor = '#d32f2f';
+                handle.innerHTML = '<span>OFF</span>';
+            }
+            drawWires();
+            refreshMeter();
+        }
+
+        function toggleBreaker(event) {
+            event.stopPropagation();
+            state.mccbClosed = !state.mccbClosed;
+            const badge = document.getElementById('mccb-badge');
+            const toggle = document.getElementById('mccb-toggle');
+            if (state.mccbClosed) {
+                badge.innerText = 'CLOSED';
+                badge.style.backgroundColor = '#4caf50';
+                toggle.style.transform = 'rotate(0deg)';
+            } else {
+                badge.innerText = 'TRIPPED';
+                badge.style.backgroundColor = '#f44336';
+                toggle.style.transform = 'rotate(35deg)';
+            }
+            drawWires();
+            refreshMeter();
+        }
+
+        function toggleFuse(idx, event) {
+            event.stopPropagation();
+            state.fusesOk[idx] = !state.fusesOk[idx];
+            const fuseEl = document.getElementById(`fuse-${idx}`);
+            fuseEl.classList.toggle('blown', !state.fusesOk[idx]);
+
+            const badge = document.getElementById('fuse-badge');
+            const allGood = state.fusesOk.every(Boolean);
+            if (allGood) {
+                badge.innerText = '3Ø GOOD';
+                badge.style.backgroundColor = '#4caf50';
+            } else {
+                badge.innerText = 'OPEN PHASE';
+                badge.style.backgroundColor = '#ff9800';
+            }
+            drawWires();
+            refreshMeter();
+        }
+
+        function setMeterMode(mode, btn) {
+            meterMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const labels = {
+                VAC: 'MODE: VAC (L-L / L-N)',
+                VDC: 'MODE: VDC (CTRL)',
+                AMP: 'MODE: A~ CLAMP',
+                OHM: 'MODE: CONTINUITY'
+            };
+            document.getElementById('meter-mode-label').innerText = labels[mode];
+            refreshMeter();
+        }
+
+        function probeComponent(compName, event) {
+            if (event) event.stopPropagation();
+            lastProbedId = compName;
+            refreshMeter();
+        }
+
+        function refreshMeter() {
+            const readout = document.getElementById('meter-readout');
+            const sub = document.getElementById('meter-target-label');
+            if (!lastProbedId) return;
+
+            const hasLinePower = disconnectClosed && document.getElementById('comp-disc');
+            const hasBreakerPower = hasLinePower && (!document.getElementById('comp-mccb') || state.mccbClosed);
+            const goodFusesCount = state.fusesOk.filter(Boolean).length;
+            const hasFullThreePhase = hasBreakerPower && (!document.getElementById('comp-fuse') || goodFusesCount === 3);
+            const hasTransformer = Boolean(document.getElementById('comp-xfmr'));
+
+            sub.innerText = `Probing: ${lastProbedId.toUpperCase()}`;
+
+            if (meterMode === 'VAC') {
+                if (lastProbedId === 'disconnect') {
+                    readout.innerText = hasLinePower ? '480.4 V' : '0.0 V';
+                } else if (lastProbedId === 'mccb') {
+                    readout.innerText = hasBreakerPower ? '479.8 V' : (hasLinePower ? '0.0 V (OPEN)' : '0.0 V');
+                } else if (lastProbedId === 'fuseblock') {
+                    if (!hasBreakerPower) readout.innerText = '0.0 V';
+                    else if (goodFusesCount === 3) readout.innerText = '479.6 V';
+                    else if (goodFusesCount === 2) readout.innerText = '277.1 V (1Ø)';
+                    else readout.innerText = '0.0 V';
+                } else if (lastProbedId === 'xfmr') {
+                    readout.innerText = hasFullThreePhase ? '208.2 / 120V' : '0.0 V';
+                } else if (lastProbedId === 'starter') {
+                    readout.innerText = hasFullThreePhase ? '479.2 V' : (hasBreakerPower && goodFusesCount > 0 ? 'SINGLE-PH!' : '0.0 V');
+                } else if (lastProbedId === 'plc') {
+                    if (!hasFullThreePhase) readout.innerText = '0.0 V';
+                    else readout.innerText = hasTransformer ? '120.1 V' : '277.0 V (UNREG)';
+                }
+            } else if (meterMode === 'VDC') {
+                if (lastProbedId === 'plc') {
+                    readout.innerText = hasFullThreePhase ? '24.02 V' : '0.00 V';
+                } else {
+                    readout.innerText = '0.00 V';
+                }
+            } else if (meterMode === 'AMP') {
+                if (lastProbedId === 'starter' || lastProbedId === 'mccb' || lastProbedId === 'disconnect') {
+                    if (!document.getElementById('comp-starter')) {
+                        readout.innerText = '0.0 A';
+                    } else if (hasFullThreePhase) {
+                        readout.innerText = '28.4 A';
+                    } else if (hasBreakerPower && goodFusesCount > 0) {
+                        readout.innerText = '44.8 A (OL!)';
+                    } else {
+                        readout.innerText = '0.0 A';
+                    }
+                } else if (lastProbedId === 'plc' || lastProbedId === 'xfmr') {
+                    readout.innerText = hasFullThreePhase ? '1.4 A' : '0.0 A';
+                } else {
+                    readout.innerText = hasFullThreePhase ? '28.4 A' : '0.0 A';
+                }
+            } else if (meterMode === 'OHM') {
+                if (lastProbedId === 'fuseblock') {
+                    readout.innerText = goodFusesCount === 3 ? '0.2 Ω' : 'OL (BLOWN)';
+                } else if (lastProbedId === 'mccb') {
+                    readout.innerText = state.mccbClosed ? '0.1 Ω' : 'OL (OPEN)';
+                } else if (lastProbedId === 'disconnect') {
+                    readout.innerText = disconnectClosed ? '0.1 Ω' : 'OL (OPEN)';
+                } else {
+                    readout.innerText = '14.6 Ω';
+                }
+            }
+        }
+
+        function toggleWiring() {
+            showWires = !showWires;
+            const btnSmall = document.querySelector('#wire-toggle-btn small');
+            btnSmall.innerText = showWires ? 'ON' : 'OFF';
+            btnSmall.style.color = showWires ? '#4caf50' : '#f44336';
+            drawWires();
+        }
+
+        function drawWires() {
+            const svg = document.getElementById('wire-layer');
+            svg.innerHTML = '';
+            if (!showWires) return;
+
+            const backplateRect = document.getElementById('backplate').getBoundingClientRect();
+            const getCenter = (id) => {
+                const el = document.getElementById(id);
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return {
+                    x: r.left - backplateRect.left + r.width / 2,
+                    y: r.top - backplateRect.top + r.height / 2
+                };
+            };
+
+            const disc = getCenter('comp-disc');
+            const mccb = getCenter('comp-mccb');
+            const fuse = getCenter('comp-fuse');
+            const xfmr = getCenter('comp-xfmr');
+            const starter = getCenter('comp-starter');
+            const plc = getCenter('comp-plc');
+
+            // US 480V 3-Phase Colors: Brown (#8d5524), Orange (#ff6f00), Yellow (#ffd600)
+            const draw480VRun = (p1, p2) => {
+                if (!p1 || !p2) return;
+                const activeColors = ['#8d5524', '#ff6f00', '#ffd600'];
+                const deadColors = ['#5c432c', '#6e4726', '#6e6426'];
+                [-6, 0, 6].forEach((offset, idx) => {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const midY = (p1.y + p2.y) / 2 + offset;
+                    const d = `M ${p1.x + offset} ${p1.y} L ${p1.x + offset} ${midY} L ${p2.x + offset} ${midY} L ${p2.x + offset} ${p2.y}`;
+                    path.setAttribute('d', d);
+                    path.setAttribute('stroke', disconnectClosed ? activeColors[idx] : deadColors[idx]);
+                    path.setAttribute('stroke-width', '3');
+                    path.setAttribute('fill', 'none');
+                    svg.appendChild(path);
+                });
+            };
+
+            // US 208/120V Step-Down Colors: Black (#18181b), Red (#d50000), Blue (#2979ff), White (#f5f5f5)
+            const draw208StepDownRun = (p1, p2) => {
+                if (!p1 || !p2) return;
+                const energized = disconnectClosed && state.mccbClosed;
+                const activeColors = ['#18181b', '#d50000', '#2979ff', '#f5f5f5'];
+                const deadColors = ['#333', '#5c2222', '#233b5c', '#757575'];
+                [-9, -3, 3, 9].forEach((offset, idx) => {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const midY = (p1.y + p2.y) / 2 + offset;
+                    const d = `M ${p1.x + offset} ${p1.y} L ${p1.x + offset} ${midY} L ${p2.x + offset} ${midY} L ${p2.x + offset} ${p2.y}`;
+                    path.setAttribute('d', d);
+                    path.setAttribute('stroke', energized ? activeColors[idx] : deadColors[idx]);
+                    path.setAttribute('stroke-width', '2.5');
+                    path.setAttribute('fill', 'none');
+                    svg.appendChild(path);
+                });
+            };
+
+            // 480V Routing (Brown / Orange / Yellow)
+            if (disc && mccb) draw480VRun({ x: 0, y: disc.y }, mccb);
+            if (mccb && fuse) draw480VRun(mccb, fuse);
+            if (fuse && xfmr) draw480VRun(fuse, xfmr);
+            else if (mccb && xfmr) draw480VRun(mccb, xfmr);
+
+            if (fuse && starter) draw480VRun(fuse, starter);
+            else if (mccb && starter) draw480VRun(mccb, starter);
+
+            // Step-down 208/120V Routing (Black / Red / Blue / White)
+            if (xfmr && plc) {
+                draw208StepDownRun(xfmr, plc);
+            } else if (mccb && plc) {
+                // Direct 24VDC control run if no transformer
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                const d = `M ${mccb.x} ${mccb.y} L ${mccb.x} ${plc.y - 60} L ${plc.x} ${plc.y - 60} L ${plc.x} ${plc.y}`;
+                path.setAttribute('d', d);
+                path.setAttribute('stroke', (disconnectClosed && state.mccbClosed) ? '#00b0ff' : '#3a5461');
+                path.setAttribute('stroke-width', '2.5');
+                path.setAttribute('stroke-dasharray', '6,3');
+                path.setAttribute('fill', 'none');
+                svg.appendChild(path);
+            }
+
+            // Equipment Ground Wire (Green) to Ground Busbar
+            const gndX = backplateRect.width - 70;
+            const gndY = backplateRect.height - 55;
+            [mccb, xfmr, starter, plc].forEach(comp => {
+                if (!comp) return;
+                const gPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                const d = `M ${comp.x + 25} ${comp.y + 20} L ${gndX} ${comp.y + 20} L ${gndX} ${gndY}`;
+                gPath.setAttribute('d', d);
+                gPath.setAttribute('stroke', '#00c853');
+                gPath.setAttribute('stroke-width', '1.8');
+                gPath.setAttribute('opacity', '0.75');
+                gPath.setAttribute('fill', 'none');
+                svg.appendChild(gPath);
+            });
+        }
+
+        function clearEnclosure() {
+            ['comp-disc', 'comp-mccb', 'comp-fuse', 'comp-xfmr', 'comp-starter', 'comp-plc'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.remove();
+            });
+            disconnectClosed = false;
+            state.mccbClosed = true;
+            state.fusesOk = [true, true, true];
+            lastProbedId = null;
+            document.getElementById('meter-readout').innerText = '0.0 V';
+            document.getElementById('meter-target-label').innerText = 'Click any component to probe';
+            drawWires();
+        }
+
+        function loadCabinet(type) {
+            clearEnclosure();
+            addExternalComponent('disconnect');
+            addInternalComponent('mccb');
+            addInternalComponent('fuseblock');
+            if (type === 'chiller') {
+                addInternalComponent('starter');
+            } else {
+                addInternalComponent('xfmr');
+                addInternalComponent('plc');
+            }
+            setTimeout(drawWires, 50);
+        }
+
+        window.addEventListener('resize', drawWires);
+    </script>
+</body>
+</html>
