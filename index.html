@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schematic-Builder - Plant Equipment Blueprint Tool</title>
+    <style>
+        :root {
+            --primary-bg: #1e1e2e;
+            --sidebar-bg: #181825;
+            --canvas-bg: #313244;
+            --text-color: #cdd6f4;
+            --accent-color: #89b4fa;
+            --border-color: #45475a;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-color);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar Styling */
+        #sidebar {
+            width: 300px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h2 {
+            font-size: 1.2rem;
+            color: var(--accent-color);
+            margin-top: 0;
+        }
+
+        .section-label {
+            font-weight: bold;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+
+        select, button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: var(--canvas-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: var(--accent-color);
+            color: var(--primary-bg);
+        }
+
+        /* Main Canvas Area */
+        #main-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #toolbar {
+            height: 50px;
+            background-color: var(--sidebar-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+        }
+
+        #canvas {
+            flex-grow: 1;
+            background-color: var(--canvas-bg);
+            position: relative;
+            background-image: radial-gradient(var(--border-color) 1px, transparent 1px);
+            background-size: 20px 20px;
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Blueprint Component Placeholder */
+        .blueprint-box {
+            width: 400px;
+            min-height: 500px;
+            border: 2px dashed var(--accent-color);
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .component-node {
+            width: 80%;
+            padding: 15px;
+            margin: 10px 0;
+            background-color: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            text-align: center;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar for Equipment and Component Selection -->
+    <div id="sidebar">
+        <h2>Schematic Builder</h2>
+        
+        <div class="section-label">Select Equipment Template</div>
+        <select id="equipment-select">
+            <option value="chiller">Chiller Plant</option>
+            <option value="boiler">Boiler & Deaerator System</option>
+            <option value="ahu">Air Handling Unit</option>
+        </select>
+
+        <div class="section-label">POWER DISTRIBUTION</div>
+        <button onclick="addComponent('480V Main Disconnect')">+ 480V Disconnect</button>
+        <button onclick="addComponent('Circuit Breaker')">+ Breaker Panel</button>
+        <button onclick="addComponent('Fuse Block')">+ Fuse Block</button>
+
+        <div class="section-label">CONTROLS & DRIVES</div>
+        <button onclick="addComponent('Motor Starter')">+ Motor Starter</button>
+        <button onclick="addComponent('Sensor Array')">+ Sensor Input Module</button>
+        <button onclick="addComponent('BMS Controller')">+ BMS Interface</button>
+    </div>
+
+    <!-- Main Workspace -->
+    <div id="main-area">
+        <div id="toolbar">
+            <span>Workspace: Live Blueprint Canvas</span>
+        </div>
+        <div id="canvas">
+            <div id="blueprint-canvas" class="blueprint-box">
+                <h3>Plant Equipment Cabinet</h3>
+                <p id="empty-msg">Select modules from the sidebar to build your schematic.</p>
+                <!-- Dynamic components will appear here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function addComponent(componentName) {
+            const emptyMsg = document.getElementById('empty-msg');
+            if (emptyMsg) emptyMsg.remove();
+
+            const canvas = document.getElementById('blueprint-canvas');
+            const node = document.createElement('div');
+            node.className = 'component-node';
+            node.innerText = componentName;
+            canvas.appendChild(node);
+        }
+    </script>
+</body>
+</html>
