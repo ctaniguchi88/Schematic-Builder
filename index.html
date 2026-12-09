@@ -1,24 +1,19 @@
-I completely understand—sometimes the chat interface can get finicky with large blocks of text.
-
-Here is the complete, updated code for your `index.html` file. I've transformed the layout so that selecting components now builds structured container cards. These include visual placeholders for each stage of power distribution—from the 480V main disconnect down to the circuit breaker, wiring, and fuse block.
-
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Schematic-Builder - Visual Plant Blueprint</title>
+    <title>Schematic-Builder - Visual Cabinet Simulator</title>
     <style>
         :root {
-            --primary-bg: #1e1e2e;
-            --sidebar-bg: #181825;
-            --canvas-bg: #313244;
-            --text-color: #cdd6f4;
-            --accent-color: #89b4fa;
-            --border-color: #45475a;
-            --card-bg: #2a2a3c;
-            --success-color: #a6e3a1;
+            --primary-bg: #0f0f14;
+            --cabinet-steel: #2e2e38;
+            --cabinet-door: #393945;
+            --backplate: #4a4a59;
+            --text-color: #ffffff;
+            --accent-color: #ff9900;
+            --accent-hover: #ffb733;
+            --border-dark: #1a1a24;
         }
 
         body {
@@ -34,21 +29,21 @@ Here is the complete, updated code for your `index.html` file. I've transformed 
         /* Sidebar Styling */
         #sidebar {
             width: 320px;
-            background-color: var(--sidebar-bg);
-            border-right: 1px solid var(--border-color);
+            background-color: var(--cabinet-steel);
+            border-right: 3px solid var(--border-dark);
             display: flex;
             flex-direction: column;
             padding: 20px;
             box-sizing: border-box;
             z-index: 10;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.5);
         }
 
         h2 {
             font-size: 1.4rem;
             color: var(--accent-color);
             margin-top: 0;
-            margin-bottom: 20px;
-            border-bottom: 1px solid var(--border-color);
+            border-bottom: 2px solid var(--border-dark);
             padding-bottom: 10px;
         }
 
@@ -57,298 +52,444 @@ Here is the complete, updated code for your `index.html` file. I've transformed 
             margin-top: 20px;
             margin-bottom: 10px;
             font-size: 0.85rem;
-            color: var(--accent-color);
+            color: #a0a0b0;
             text-transform: uppercase;
-            letter-spacing: 1px;
         }
 
-        select, button {
+        button {
             width: 100%;
             padding: 12px;
             margin-bottom: 10px;
-            background-color: var(--card-bg);
-            border: 1px solid var(--border-color);
+            background-color: #3f3f4e;
+            border: 1px solid var(--border-dark);
             color: var(--text-color);
-            border-radius: 6px;
+            border-radius: 4px;
             cursor: pointer;
-            font-size: 0.95rem;
-            transition: all 0.2s ease;
+            font-weight: bold;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
         button:hover {
-            background-color: var(--accent-color);
-            color: var(--primary-bg);
-            transform: translateY(-2px);
+            background-color: #555566;
+            border-color: var(--accent-color);
         }
 
-        /* Main Canvas Area */
+        /* Main Workspace */
         #main-area {
             flex-grow: 1;
             display: flex;
             flex-direction: column;
+            position: relative;
         }
 
         #toolbar {
-            height: 60px;
-            background-color: var(--sidebar-bg);
-            border-bottom: 1px solid var(--border-color);
+            height: 50px;
+            background-color: var(--border-dark);
             display: flex;
             align-items: center;
             justify-content: space-between;
             padding: 0 30px;
-        }
-
-        #canvas {
-            flex-grow: 1;
-            background-color: var(--canvas-bg);
-            position: relative;
-            background-image: radial-gradient(var(--border-color) 1px, transparent 1px);
-            background-size: 30px 30px;
-            overflow-y: auto;
-            padding: 40px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        /* Blueprint Flow Container */
-        #blueprint-flow {
-            width: 100%;
-            max-width: 800px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 20px;
-        }
-
-        .empty-state {
-            border: 2px dashed var(--border-color);
-            padding: 60px;
-            text-align: center;
-            border-radius: 12px;
-            color: #7f849c;
-            width: 100%;
-            max-width: 600px;
-            background: rgba(0,0,0,0.1);
-        }
-
-        /* Component Visual Cards */
-        .equipment-card {
-            width: 100%;
-            background-color: var(--card-bg);
-            border: 2px solid var(--accent-color);
-            border-radius: 10px;
-            padding: 20px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            animation: slideIn 0.3s ease-out;
-        }
-
-        @keyframes slideIn {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .card-info {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
-        . visual-placeholder {
-            width: 80px;
-            height: 80px;
-            background-color: var(--primary-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 2rem;
-        }
-
-        .card-details h3 {
-            margin: 0 0 5px 0;
-            color: var(--accent-color);
-        }
-
-        .card-details p {
-            margin: 0;
-            font-size: 0.9rem;
-            color: #a6adc8;
-        }
-
-        .remove-btn {
-            background-color: #f38ba8;
-            color: #11111b;
-            border: none;
-            padding: 8px 15px;
-            border-radius: 4px;
-            cursor: pointer;
             font-weight: bold;
         }
 
-        .remove-btn:hover {
-            background-color: #eba0ac;
+        /* Enclosure Graphics */
+        #canvas {
+            flex-grow: 1;
+            background-color: #1a1a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            perspective: 1000px;
         }
 
-        /* Flow Connector Line */
-        .connector {
-            width: 4px;
-            height: 40px;
-            background-color: var(--accent-color);
+        /* The Electrical Enclosure (3D Box Simulation) */
+        .enclosure-frame {
+            width: 600px;
+            height: 750px;
+            background-color: var(--cabinet-steel);
+            border: 8px solid #202028;
+            border-radius: 12px;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.8), inset 0 0 20px rgba(0,0,0,0.5);
+            display: flex;
+        }
+
+        /* Disconnect Flange Mounting Area (Side of Cabinet) */
+        .side-flange {
+            width: 60px;
+            height: 100%;
+            background-color: #24242c;
+            border-right: 4px solid #15151c;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 20px;
+            box-shadow: inset -5px 0 10px rgba(0,0,0,0.5);
+        }
+
+        /* Inner Backplate */
+        .backplate-area {
+            flex-grow: 1;
+            background-color: var(--backplate);
+            margin: 20px;
+            border-radius: 6px;
+            position: relative;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.7);
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            display: flex;
+            flex-wrap: wrap;
+            align-content: flex-start;
+            padding: 15px;
+            gap: 15px;
+        }
+
+        /* DIN Rail Visual Elements */
+        .din-rail {
+            width: 100%;
+            height: 30px;
+            background: linear-gradient(#9e9e9e, #616161, #bdbdbd);
+            border-top: 1px solid #e0e0e0;
+            border-bottom: 1px solid #333;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+            position: relative;
+            margin-bottom: 20px;
+        }
+        
+        .din-rail::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: radial-gradient(circle, #333 30%, transparent 40%);
+            background-size: 20px 100%;
+            opacity: 0.5;
+        }
+
+        /* Mounted Components */
+        .component-graphic {
+            background: linear-gradient(135deg, #424242, #212121);
+            border: 2px solid #616161;
+            border-radius: 4px;
+            padding: 10px;
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: bold;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.5);
+            position: relative;
+            cursor: move;
+            transition: transform 0.1s;
+        }
+
+        .component-graphic:hover {
+            border-color: var(--accent-color);
+        }
+
+        .component-graphic .remove-mark {
+            position: absolute;
+            top: 2px;
+            right: 5px;
+            color: #ff5252;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        /* Specific Component Styling */
+        .disconnect-switch {
+            width: 50px;
+            height: 120px;
+            background: linear-gradient(90deg, #333, #666, #222);
+            border: 2px solid #000;
             position: relative;
         }
 
-        .connector::after {
-            content: '';
+        .handle {
+            width: 30px;
+            height: 50px;
+            background-color: var(--accent-color);
             position: absolute;
-            bottom: 0;
-            left: -6px;
-            border-width: 8px 8px 0;
-            border-style: solid;
-            border-color: var(--accent-color) transparent;
-            display: block;
-            width: 0;
+            top: 35px;
+            left: 10px;
+            border-radius: 4px;
+            box-shadow: 0 0 10px var(--accent-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .handle:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .breaker-device {
+            width: 100px;
+            height: 90px;
+            background-color: #dcdcdc;
+            color: #000;
+            border: 2px solid #9e9e9e;
+        }
+        
+        .breaker-device .toggle {
+            width: 20px;
+            height: 15px;
+            background-color: #333;
+            border-radius: 2px;
+            margin-top: 5px;
+            cursor: pointer;
+        }
+
+        .starter-device {
+            width: 120px;
+            height: 110px;
+            background-color: #f5f5f5;
+            color: #000;
+            border: 2px solid #cfd8dc;
+        }
+
+        .wire-duct {
+            width: 100%;
+            height: 40px;
+            background-color: #1f1f1f;
+            border: 1px solid #333;
+            position: relative;
+            margin-top: auto;
+        }
+        
+        .wire-duct::after {
+            content: '//// SLOTTED DUCT COVER ////';
+            color: #555;
+            font-size: 0.6rem;
+            position: absolute;
+            top: 12px;
+            left: 10px;
+            letter-spacing: 2px;
+        }
+
+        .status-badge {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            background-color: #4caf50;
+            color: #000;
+            border-radius: 10px;
+            margin-top: 4px;
         }
     </style>
 </head>
 <body>
 
     <div id="sidebar">
-        <h2>Schematic Builder</h2>
+        <h2>Cabinet Builder</h2>
         
-        <div class="section-label">Plant Templates</div>
-        <select id="equipment-select" onchange="loadTemplate()">
-            <option value="">-- Select a System Blueprint --</option>
-            <option value="chiller">Chiller Plant Power Feed</option>
-            <option value="boiler">Boiler & Deaerator Package</option>
-        </select>
+        <div class="section-label">Enclosure Templates</div>
+        <button onclick="loadCabinet('chiller')">❄️ Chiller Starter Cabinet</button>
+        <button onclick="loadCabinet('boiler')">🔥 Boiler BMS & Flame Safeguard</button>
 
-        <div class="section-label">Power Distribution</div>
-        <button onclick="addComponent('480V Main Disconnect', '⚡')">+ 480V Main Disconnect</button>
-        <button onclick="addComponent('Industrial Circuit Breaker', '🔌')">+ Circuit Breaker</button>
-        <button onclick="addComponent('Heavy Duty Wiring', '〰️')">+ Feeder Wires</button>
-        <button onclick="addComponent('Class J Fuse Block', '🔋')">+ Fuse Block</button>
+        <div class="section-label">External Enclosure Mounts</div>
+        <button onclick="addExternalComponent('disconnect')">
+            <span>⚡ 480V Rotary Disconnect</span>
+            <small style="color:var(--accent-color)">Side Flange</small>
+        </button>
 
-        <div class="section-label">Controls & Automation</div>
-        <button onclick="addComponent('VFD / Motor Starter', '⚙️')">+ Motor Starter / VFD</button>
-        <button onclick="addComponent('Analog Sensor Array', '🌡️')">+ Sensor Input Module</button>
-        <button onclick="addComponent('BMS Field Controller', '🖥️')">+ BMS Interface</button>
+        <div class="section-label">Internal DIN Rail Components</div>
+        <button onclick="addInternalComponent('mccb')">
+            <span>🔌 Molded Case Breaker</span>
+            <small>Main Feed</small>
+        </button>
+        <button onclick="addInternalComponent('starter')">
+            <span>⚙️ Motor Starter / Overload</span>
+            <small>FVNR Contactor</small>
+        </button>
+        <button onclick="addInternalComponent('plc')">
+            <span>🖥️ PLC / Sensor I/O Block</span>
+            <small>24VDC Control</small>
+        </button>
     </div>
 
     <div id="main-area">
         <div id="toolbar">
-            <span><strong>Active Workspace:</strong> Live Plant Blueprint Canvas</span>
-            <button onclick="clearCanvas()" style="width: auto; margin-bottom: 0;">Reset Blueprint</button>
+            <span>Visual Inspection: Main Disconnect & Backplate Layout</span>
+            <button onclick="clearEnclosure()" style="width: auto; background-color:#d32f2f;">Clear Cabinet</button>
         </div>
         <div id="canvas">
-            <div id="blueprint-flow">
-                <div id="empty-msg" class="empty-state">
-                    <h3>Your Blueprint is Empty</h3>
-                    <p>Select a standardized template above or manually add components to build your visual cabinet layout.</p>
+            
+            <!-- 3D Simulated Enclosure -->
+            <div class="enclosure-frame">
+                
+                <!-- Side Flange for disconnect switches -->
+                <div id="side-flange" class="side-flange">
+                    <span style="font-size:0.6rem; color:#777; writing-mode: vertical-rl; transform: rotate(180deg);">RIGHT FLANGE</span>
                 </div>
+
+                <!-- Open Door View exposing backplate -->
+                <div class="backplate-area" id="backplate">
+                    <div id="empty-notice" style="position:absolute; width:100%; text-align:center; top:45%; color:#737385;">
+                        <svg width="50" height="50" fill="currentColor" viewBox="0 0 16 16"><path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/></svg>
+                        <p style="font-size: 1.2rem; margin-top:10px;">Cabinet Enclosure Empty</p>
+                        <span>Mount components to side flange or DIN rails below.</span>
+                    </div>
+
+                    <!-- DIN Rails will be placed dynamically -->
+                    <div class="din-rail" style="margin-top: 10px;"></div>
+                    <div class="din-rail" style="margin-top: 150px;"></div>
+                </div>
+
             </div>
+
         </div>
     </div>
 
     <script>
-        const componentDB = {
-            '480V Main Disconnect': { desc: 'Primary incoming power isolation switch.', icon: '⚡' },
-            'Industrial Circuit Breaker': { desc: 'Overcurrent protection and feeder disconnect.', icon: '🔌' },
-            'Heavy Duty Wiring': { desc: 'Conductors sized for specific motor/load amperage.', icon: '〰️' },
-            'Class J Fuse Block': { desc: 'Supplementary short-circuit protection.', icon: '🔋' },
-            'VFD / Motor Starter': { desc: 'Motor control logic and speed modulation.', icon: '⚙️' },
-            'Analog Sensor Array': { desc: 'Temperature, pressure, or flow inputs.', icon: '🌡️' },
-            'BMS Field Controller': { desc: 'Building Management System integration node.', icon: '🖥️' }
+        const componentLibrary = {
+            disconnect: {
+                html: `
+                    <div class="disconnect-switch" id="comp-disc">
+                        <div class="handle" onclick="toggleDisconnect()">⚡</div>
+                    </div>
+                `,
+                target: 'side-flange',
+                name: '480V Disconnect'
+            },
+            mccb: {
+                html: `
+                    <div class="component-graphic breaker-device">
+                        <span class="remove-mark" onclick="removeElement(this)">×</span>
+                        <span>MCCB FEEDER</span>
+                        <div class="toggle" onclick="toggleSwitch(this)"></div>
+                        <span class="status-badge">CLOSED</span>
+                    </div>
+                `,
+                target: 'backplate',
+                name: 'Circuit Breaker'
+            },
+            starter: {
+                html: `
+                    <div class="component-graphic starter-device">
+                        <span class="remove-mark" onclick="removeElement(this)">×</span>
+                        <span>NEMA STARTER</span>
+                        <div style="width:30px; height:20px; background:#424242; margin-top:5px; border-radius:2px;"></div>
+                        <span class="status-badge" style="background:#2196f3;">READY</span>
+                    </div>
+                `,
+                target: 'backplate',
+                name: 'Motor Starter'
+            },
+            plc: {
+                html: `
+                    <div class="component-graphic starter-device" style="width:140px; background:#607d8b; color:#fff;">
+                        <span class="remove-mark" onclick="removeElement(this)">×</span>
+                        <span>BMS I/O MODULE</span>
+                        <div style="font-size:0.5rem; margin-top:4px;">COMM: ONLINE</div>
+                    </div>
+                `,
+                target: 'backplate',
+                name: 'PLC Controller'
+            }
         };
 
-        function addComponent(name, defaultIcon) {
-            const emptyMsg = document.getElementById('empty-msg');
-            if (emptyMsg) emptyMsg.remove();
-
-            const flowContainer = document.getElementById('blueprint-flow');
+        function addExternalComponent(type) {
+            const container = document.getElementById('side-flange');
+            const comp = componentLibrary[type];
             
-            // Add a connector arrow if there are existing items
-            if (flowContainer.children.length > 0) {
-                const connector = document.createElement('div');
-                connector.className = 'connector';
-                flowContainer.appendChild(connector);
+            // Limit to one disconnect on flange for realism
+            if(document.getElementById('comp-disc')) {
+                alert("Primary disconnect already mounted to enclosure flange.");
+                return;
             }
-
-            const info = componentDB[name] || { desc: 'Custom plant component.', icon: defaultIcon };
-
-            const card = document.createElement('div');
-            card.className = 'equipment-card';
-            card.innerHTML = `
-                <div class="card-info">
-                    <div class="visual-placeholder">${info.icon}</div>
-                    <div class="card-details">
-                        <h3>${name}</h3>
-                        <p>${info.desc}</p>
-                    </div>
-                </div>
-                <button class="remove-btn" onclick="removeComponent(this)">Remove</button>
-            `;
-            flowContainer.appendChild(card);
+            
+            container.insertAdjacentHTML('beforeend', comp.html);
+            checkEmpty();
         }
 
-        function removeComponent(btn) {
-            const card = btn.parentElement;
-            const flowContainer = document.getElementById('blueprint-flow');
-            
-            // Remove preceding or succeeding connector
-            if (card.nextElementSibling && card.nextElementSibling.classList.contains('connector')) {
-                card.nextElementSibling.remove();
-            } else if (card.previousElementSibling && card.previousElementSibling.classList.contains('connector')) {
-                card.previousElementSibling.remove();
-            }
-            
-            card.remove();
+        function addInternalComponent(type) {
+            const container = document.getElementById('backplate');
+            const comp = componentLibrary[type];
+            container.insertAdjacentHTML('beforeend', comp.html);
+            checkEmpty();
+        }
 
-            if (flowContainer.children.length === 0) {
-                flowContainer.innerHTML = `
-                    <div id="empty-msg" class="empty-state">
-                        <h3>Your Blueprint is Empty</h3>
-                        <p>Select a standardized template above or manually add components to build your visual cabinet layout.</p>
-                    </div>
-                `;
+        function removeElement(el) {
+            el.parentElement.remove();
+            checkEmpty();
+        }
+
+        function checkEmpty() {
+            const backplate = document.getElementById('backplate');
+            const flange = document.getElementById('side-flange');
+            const notice = document.getElementById('empty-notice');
+            
+            const hasComponents = backplate.children.length > 2 || flange.children.length > 1; // accounting for static rails/labels
+            
+            if (hasComponents) {
+                if(notice) notice.style.display = 'none';
+            } else {
+                if(notice) notice.style.display = 'block';
             }
         }
 
-        function clearCanvas() {
-            document.getElementById('blueprint-flow').innerHTML = `
-                <div id="empty-msg" class="empty-state">
-                    <h3>Your Blueprint is Empty</h3>
-                    <p>Select a standardized template above or manually add components to build your visual cabinet layout.</p>
-                </div>
-            `;
+        function toggleDisconnect() {
+            const handle = document.querySelector('.handle');
+            const currentTop = handle.style.top;
+            if(currentTop === '10px') {
+                handle.style.top = '35px';
+                handle.innerText = '⚡';
+            } else {
+                handle.style.top = '10px';
+                handle.innerText = '◯'; // Open position
+            }
         }
 
-        function loadTemplate() {
-            const select = document.getElementById('equipment-select');
-            const value = select.value;
-            clearCanvas();
+        function toggleSwitch(el) {
+            const badge = el.nextElementSibling;
+            if(el.style.transform === 'rotate(45deg)') {
+                el.style.transform = 'rotate(0deg)';
+                badge.innerText = 'CLOSED';
+                badge.style.backgroundColor = '#4caf50';
+            } else {
+                el.style.transform = 'rotate(45deg)';
+                badge.innerText = 'TRIPPED';
+                badge.style.backgroundColor = '#f44336';
+            }
+        }
 
-            if (value === 'chiller') {
-                addComponent('480V Main Disconnect');
-                addComponent('Industrial Circuit Breaker');
-                addComponent('Heavy Duty Wiring');
-                addComponent('VFD / Motor Starter');
-            } else if (value === 'boiler') {
-                addComponent('480V Main Disconnect');
-                addComponent('Heavy Duty Wiring');
-                addComponent('Class J Fuse Block');
-                addComponent('Analog Sensor Array');
-                addComponent('BMS Field Controller');
+        function clearEnclosure() {
+            const backplate = document.getElementById('backplate');
+            const flange = document.getElementById('side-flange');
+            
+            // Remove added components but keep static rails/labels
+            const comps = backplate.querySelectorAll('.component-graphic');
+            comps.forEach(c => c.remove());
+            
+            const disc = document.getElementById('comp-disc');
+            if(disc) disc.remove();
+            
+            checkEmpty();
+        }
+
+        function loadCabinet(type) {
+            clearEnclosure();
+            if(type === 'chiller') {
+                addExternalComponent('disconnect');
+                addInternalComponent('mccb');
+                addInternalComponent('starter');
+            } else if(type === 'boiler') {
+                addExternalComponent('disconnect');
+                addInternalComponent('mccb');
+                addInternalComponent('plc');
             }
         }
     </script>
 </body>
 </html>
-
-```
-
-Once you've pasted this over, commit the changes in GitHub, and refresh your live deployment page to see the new visual flow in action.
