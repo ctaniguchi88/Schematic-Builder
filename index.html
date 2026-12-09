@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Schematic-Builder - US Industrial Cabinet & Multimeter Simulator</title>
+    <title>Schematic-Builder - US Industrial Cabinet & Draggable Multimeter</title>
     <style>
         :root {
             --primary-bg: #0f0f14;
@@ -11,7 +11,6 @@
             --backplate: #464655;
             --text-color: #ffffff;
             --accent-color: #ff9900;
-            --accent-hover: #ffb733;
             --border-dark: #1a1a24;
             --meter-yellow: #f5b800;
 
@@ -38,16 +37,17 @@
             display: flex;
             height: 100vh;
             overflow: hidden;
+            user-select: none;
         }
 
         /* Left Sidebar: Component Library */
         #sidebar {
-            width: 300px;
+            width: 290px;
             background-color: var(--cabinet-steel);
             border-right: 3px solid var(--border-dark);
             display: flex;
             flex-direction: column;
-            padding: 18px;
+            padding: 16px;
             box-sizing: border-box;
             z-index: 10;
             box-shadow: 5px 0 15px rgba(0,0,0,0.5);
@@ -55,18 +55,18 @@
         }
 
         h2 {
-            font-size: 1.3rem;
+            font-size: 1.25rem;
             color: var(--accent-color);
             margin-top: 0;
             border-bottom: 2px solid var(--border-dark);
-            padding-bottom: 10px;
+            padding-bottom: 8px;
         }
 
         .section-label {
             font-weight: bold;
-            margin-top: 14px;
-            margin-bottom: 8px;
-            font-size: 0.78rem;
+            margin-top: 12px;
+            margin-bottom: 6px;
+            font-size: 0.75rem;
             color: #a0a0b0;
             text-transform: uppercase;
             letter-spacing: 0.5px;
@@ -74,15 +74,15 @@
 
         button {
             width: 100%;
-            padding: 9px 12px;
-            margin-bottom: 7px;
+            padding: 8px 11px;
+            margin-bottom: 6px;
             background-color: #3f3f4e;
             border: 1px solid var(--border-dark);
             color: var(--text-color);
             border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             text-align: left;
             display: flex;
             justify-content: space-between;
@@ -95,7 +95,6 @@
             border-color: var(--accent-color);
         }
 
-        /* US Wire Color Legend */
         .color-legend {
             background: #22222b;
             border: 1px solid #15151c;
@@ -121,11 +120,7 @@
             color: #d0d0dc;
         }
 
-        .swatches {
-            display: flex;
-            gap: 4px;
-        }
-
+        .swatches { display: flex; gap: 4px; }
         .swatch {
             width: 14px;
             height: 14px;
@@ -142,14 +137,14 @@
         }
 
         #toolbar {
-            height: 48px;
+            height: 46px;
             background-color: var(--border-dark);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 25px;
+            padding: 0 22px;
             font-weight: bold;
-            font-size: 0.88rem;
+            font-size: 0.86rem;
         }
 
         .region-pill {
@@ -158,20 +153,12 @@
             color: #80cbc4;
             padding: 3px 10px;
             border-radius: 12px;
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             margin-left: 10px;
         }
 
-        .toolbar-actions {
-            display: flex;
-            gap: 10px;
-        }
-
-        .toolbar-actions button {
-            width: auto;
-            margin-bottom: 0;
-            padding: 6px 12px;
-        }
+        .toolbar-actions { display: flex; gap: 8px; }
+        .toolbar-actions button { width: auto; margin-bottom: 0; padding: 6px 12px; }
 
         /* Canvas & Cabinet Layout */
         #canvas {
@@ -180,14 +167,35 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 28px;
-            padding: 20px;
+            gap: 24px;
+            padding: 16px;
             overflow: auto;
+            position: relative;
+        }
+
+        /* Full-Canvas Interactive Test Leads Overlay */
+        #leads-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 40;
+        }
+
+        .probe-handle {
+            pointer-events: all;
+            cursor: grab;
+        }
+
+        .probe-handle:active {
+            cursor: grabbing;
         }
 
         .enclosure-frame {
-            width: 640px;
-            height: 740px;
+            width: 720px;
+            height: 750px;
             background-color: var(--cabinet-steel);
             border: 8px solid #202028;
             border-radius: 10px;
@@ -199,22 +207,23 @@
 
         /* Right-Flange Disconnect Mount */
         .side-flange {
-            width: 65px;
+            width: 112px;
             height: 100%;
             background-color: #24242c;
             border-right: 4px solid #15151c;
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding-top: 25px;
+            padding-top: 18px;
             box-shadow: inset -5px 0 10px rgba(0,0,0,0.5);
+            position: relative;
         }
 
         /* Inner Galvanized Backplate */
         .backplate-area {
             flex-grow: 1;
             background-color: var(--backplate);
-            margin: 18px;
+            margin: 14px;
             border-radius: 6px;
             position: relative;
             box-shadow: inset 0 0 15px rgba(0,0,0,0.7);
@@ -222,29 +231,27 @@
                 linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
             background-size: 30px 30px;
-            padding: 15px;
+            padding: 12px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
         }
 
-        /* Ground Busbar */
         .ground-bar {
             position: absolute;
-            bottom: 48px;
-            right: 16px;
+            bottom: 42px;
+            right: 14px;
             background: linear-gradient(90deg, #b87333, #d98a3c, #a05e22);
             border: 1px solid #3e2723;
-            padding: 3px 10px;
+            padding: 4px 12px;
             border-radius: 3px;
-            font-size: 0.6rem;
+            font-size: 0.62rem;
             font-weight: bold;
             color: #111;
-            z-index: 3;
+            z-index: 4;
             box-shadow: 0 2px 4px rgba(0,0,0,0.5);
         }
 
-        /* SVG Wire Routing Layer */
         #wire-layer {
             position: absolute;
             top: 0;
@@ -255,17 +262,10 @@
             z-index: 1;
         }
 
-        /* Slotted Panduit Wire Ducts */
         .wire-duct {
             width: 100%;
-            height: 24px;
-            background: repeating-linear-gradient(
-                90deg,
-                #222629,
-                #222629 10px,
-                #111315 10px,
-                #111315 14px
-            );
+            height: 22px;
+            background: repeating-linear-gradient(90deg, #222629, #222629 10px, #111315 10px, #111315 14px);
             border-top: 2px solid #3a3f44;
             border-bottom: 2px solid #111;
             position: relative;
@@ -278,20 +278,19 @@
         .wire-duct span {
             background: #222629;
             padding: 0 8px;
-            font-size: 0.58rem;
+            font-size: 0.56rem;
             color: #9e9e9e;
-            letter-spacing: 1.2px;
+            letter-spacing: 1.1px;
         }
 
-        /* DIN Rails & Mounting Zones */
         .rail-zone {
             position: relative;
-            min-height: 130px;
+            min-height: 215px;
             display: flex;
             align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
-            padding: 6px;
+            justify-content: space-around;
+            gap: 10px;
+            padding: 4px;
             z-index: 3;
         }
 
@@ -309,185 +308,188 @@
             box-shadow: 0 3px 6px rgba(0,0,0,0.4);
         }
 
-        /* Component Cards */
-        .component-graphic {
-            background: linear-gradient(145deg, #3c3c46, #25252c);
-            border: 2px solid #686878;
-            border-radius: 5px;
-            padding: 9px 7px;
-            color: #fff;
-            font-size: 0.72rem;
-            font-weight: bold;
+        /* Realistic Equipment Hardware Nodes */
+        .hw-node {
+            position: relative;
+            background: rgba(20, 22, 28, 0.85);
+            border: 2px solid #555966;
+            border-radius: 6px;
+            padding: 4px;
             display: flex;
             flex-direction: column;
             align-items: center;
-            text-align: center;
-            box-shadow: 0 6px 12px rgba(0,0,0,0.55);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.65);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .hw-node:hover {
+            border-color: var(--accent-color);
+        }
+
+        .hw-img-wrap {
             position: relative;
-            min-width: 102px;
-            transition: border-color 0.15s, box-shadow 0.15s;
+            display: inline-block;
+            background: #ffffff;
+            border-radius: 4px;
+            overflow: hidden;
         }
 
-        .component-graphic.probe-target {
-            cursor: crosshair;
+        .hw-img-wrap img {
+            display: block;
+            height: 172px;
+            width: auto;
+            object-fit: contain;
+            pointer-events: none;
         }
 
-        .component-graphic.probe-target:hover {
-            border-color: var(--meter-yellow);
-            box-shadow: 0 0 14px rgba(245, 184, 0, 0.6);
+        .flange-node .hw-img-wrap img {
+            height: 195px;
+            width: 92px;
+            object-fit: cover;
+        }
+
+        .hw-label-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.65rem;
+            font-weight: bold;
+            margin-top: 4px;
+            padding: 0 2px;
+            box-sizing: border-box;
+        }
+
+        .state-pill {
+            padding: 1px 6px;
+            border-radius: 8px;
+            font-size: 0.6rem;
+            cursor: pointer;
+            background: #4caf50;
+            color: #000;
+            font-weight: 800;
+        }
+
+        .state-pill.off {
+            background: #f44336;
+            color: #fff;
         }
 
         .remove-mark {
             position: absolute;
-            top: 2px;
-            right: 5px;
-            color: #ff5252;
-            cursor: pointer;
-            font-size: 0.95rem;
-            line-height: 1;
-        }
-
-        /* Phase Lugs Indicator */
-        .phase-lugs {
-            display: flex;
-            gap: 4px;
-            margin-top: 4px;
-        }
-
-        .lug-dot {
-            width: 8px;
-            height: 8px;
+            top: -7px;
+            right: -7px;
+            width: 18px;
+            height: 18px;
+            background: #d32f2f;
+            color: #fff;
             border-radius: 50%;
+            font-size: 0.78rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
             border: 1px solid #000;
         }
 
-        /* Disconnect Switch */
-        .disconnect-switch {
-            width: 50px;
-            height: 130px;
-            background: linear-gradient(90deg, #333, #555, #222);
-            border: 2px solid #000;
-            border-radius: 4px;
-            position: relative;
-            margin-top: 15px;
-        }
-
-        .handle {
-            width: 34px;
-            height: 52px;
-            background-color: #d32f2f;
+        /* Interactive Terminal Lug Hotspots */
+        .lug-pin {
             position: absolute;
-            top: 12px;
-            left: 6px;
-            border-radius: 4px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.6);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            font-size: 0.65rem;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: rgba(255, 193, 7, 0.32);
+            border: 2px solid #ff9800;
+            transform: translate(-50%, -50%);
+            cursor: crosshair;
+            z-index: 8;
+            transition: transform 0.12s, background 0.12s, box-shadow 0.12s;
+        }
+
+        .lug-pin:hover, .lug-pin.drag-hover {
+            transform: translate(-50%, -50%) scale(1.45);
+            background: rgba(255, 235, 59, 0.85);
+            box-shadow: 0 0 10px #ffeb3b;
+        }
+
+        .lug-pin.probed-red {
+            background: #ff1744;
+            border-color: #ffffff;
+            box-shadow: 0 0 10px #ff1744;
+        }
+
+        .lug-pin.probed-black {
+            background: #111111;
+            border-color: #00e5ff;
+            box-shadow: 0 0 10px #00e5ff;
+        }
+
+        .lug-tag {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.82);
             color: #fff;
-            cursor: pointer;
-            transition: top 0.2s, background-color 0.2s;
-        }
-
-        /* MCCB Breaker */
-        .breaker-device {
-            background: linear-gradient(180deg, #e0e0e0, #bdbdbd);
-            color: #111;
-            border-color: #888;
-        }
-
-        .toggle-btn {
-            width: 28px;
-            height: 16px;
-            background-color: #222;
-            border-radius: 3px;
-            margin: 5px 0;
-            cursor: pointer;
-            border: 1px solid #555;
-        }
-
-        /* 3-Pole Fuse Block */
-        .fuse-device {
-            background: linear-gradient(180deg, #2b2b30, #1c1c20);
-            border-color: #ff9900;
-        }
-
-        .fuse-tubes {
-            display: flex;
-            gap: 5px;
-            margin: 5px 0;
-        }
-
-        .fuse-tube {
-            width: 14px;
-            height: 32px;
-            background: linear-gradient(90deg, #d4af37, #f9e076 30%, #e8e8e8 32%, #e8e8e8 68%, #d4af37 70%);
+            font-size: 0.52rem;
+            padding: 0 3px;
             border-radius: 2px;
-            border: 1px solid #111;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+
+        .lug-pin:hover .lug-tag,
+        .lug-pin.drag-hover .lug-tag,
+        .lug-pin.probed-red .lug-tag,
+        .lug-pin.probed-black .lug-tag {
+            opacity: 1;
+        }
+
+        /* Fuse & Breaker Click Overlay Zones */
+        .interactive-zone {
+            position: absolute;
             cursor: pointer;
+            z-index: 6;
+            border-radius: 3px;
         }
 
-        .fuse-tube.blown {
-            background: linear-gradient(90deg, #555, #222 30%, #3a1c1c 50%, #555 70%);
+        .interactive-zone:hover {
+            outline: 2px dashed rgba(255, 152, 0, 0.85);
         }
 
-        /* Step-Down Transformer (480V -> 208/120V) */
-        .xfmr-device {
-            background: linear-gradient(180deg, #37474f, #263238);
-            border-color: #90a4ae;
-            color: #fff;
-        }
-
-        /* Motor Starter / VFD */
-        .starter-device {
-            background: linear-gradient(180deg, #f5f5f5, #dcdcdc);
-            color: #111;
-            border-color: #90a4ae;
-        }
-
-        /* PLC I/O Block */
-        .plc-device {
-            background: linear-gradient(180deg, #455a64, #263238);
-            color: #fff;
-            border-color: #78909c;
-        }
-
-        .status-badge {
-            font-size: 0.62rem;
-            padding: 2px 6px;
-            background-color: #4caf50;
-            color: #000;
-            font-weight: bold;
-            border-radius: 8px;
-            margin-top: 3px;
+        .blown-tint {
+            background: rgba(211, 47, 47, 0.55);
+            border: 1px solid #ff5252;
         }
 
         /* Digital Multimeter Panel */
         #multimeter-panel {
-            width: 245px;
+            width: 270px;
             background: linear-gradient(160deg, var(--meter-yellow), #c79100);
             border: 4px solid #222;
             border-radius: 18px;
-            padding: 16px;
+            padding: 14px;
             box-shadow: 0 15px 35px rgba(0,0,0,0.8), inset 0 0 10px rgba(255,255,255,0.3);
             color: #111;
             display: flex;
             flex-direction: column;
             align-items: center;
             flex-shrink: 0;
+            position: relative;
         }
 
         .meter-brand {
             font-weight: 900;
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             letter-spacing: 1px;
             background: #111;
             color: var(--meter-yellow);
             padding: 3px 10px;
             border-radius: 4px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
 
         .lcd-screen {
@@ -495,50 +497,51 @@
             background-color: #8fa382;
             border: 4px solid #2b2b2b;
             border-radius: 6px;
-            padding: 10px;
+            padding: 9px;
             box-sizing: border-box;
             box-shadow: inset 0 3px 8px rgba(0,0,0,0.4);
             font-family: 'Courier New', Courier, monospace;
             text-align: right;
-            margin-bottom: 14px;
+            margin-bottom: 10px;
         }
 
         .lcd-mode {
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: bold;
             text-align: left;
             color: #1f291a;
         }
 
         .lcd-value {
-            font-size: 1.9rem;
+            font-size: 1.75rem;
             font-weight: 900;
             color: #111a0e;
             line-height: 1.1;
-            margin: 4px 0;
+            margin: 3px 0;
         }
 
         .lcd-sub {
-            font-size: 0.68rem;
+            font-size: 0.66rem;
             color: #24301e;
             text-align: left;
             min-height: 14px;
+            font-weight: bold;
         }
 
         .meter-modes {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 6px;
+            gap: 5px;
             width: 100%;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
 
         .mode-btn {
             background: #222;
             color: #fff;
             border: 1px solid #000;
-            padding: 8px 6px;
-            font-size: 0.75rem;
+            padding: 7px 5px;
+            font-size: 0.74rem;
             justify-content: center;
             margin-bottom: 0;
         }
@@ -548,15 +551,84 @@
             border-color: #fff;
         }
 
-        .probe-instructions {
-            background: rgba(0,0,0,0.12);
-            border-radius: 6px;
-            padding: 8px;
-            font-size: 0.73rem;
-            line-height: 1.35;
-            text-align: left;
+        /* Guided Probe Placement & Order Validation Box */
+        .guide-box {
             width: 100%;
             box-sizing: border-box;
+            border-radius: 6px;
+            padding: 8px 9px;
+            font-size: 0.72rem;
+            line-height: 1.35;
+            margin-bottom: 10px;
+            border: 2px solid #2b2b2b;
+            background: #1e2229;
+            color: #e0e6ed;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .guide-box.valid {
+            background: #14361d;
+            border-color: #00e676;
+            color: #b9f6ca;
+        }
+
+        .guide-box.invalid {
+            background: #421414;
+            border-color: #ff1744;
+            color: #ffcdd2;
+        }
+
+        .guide-header {
+            font-weight: 900;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Meter Input Jacks at Bottom */
+        .meter-jacks {
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            background: #1c1c21;
+            padding: 8px 6px;
+            border-radius: 8px;
+            border: 2px solid #000;
+            box-sizing: border-box;
+        }
+
+        .jack-port {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #fff;
+            font-size: 0.65rem;
+            font-weight: bold;
+        }
+
+        .jack-ring {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #0a0a0c;
+            margin-bottom: 3px;
+        }
+
+        .jack-ring.red { border: 4px solid #e53935; }
+        .jack-ring.black { border: 4px solid #616161; }
+
+        .reset-leads-btn {
+            background: #263238;
+            color: #fff;
+            border: 1px solid #000;
+            padding: 5px 8px;
+            font-size: 0.68rem;
+            width: auto;
+            margin-bottom: 0;
+            justify-content: center;
         }
     </style>
 </head>
@@ -572,7 +644,7 @@
 
         <div class="section-label">External Enclosure Mount</div>
         <button onclick="addExternalComponent('disconnect')">
-            <span>⚡ 480V Main Disconnect</span>
+            <span>⚡ 480V Flange Disconnect</span>
             <small style="color:var(--accent-color)">Flange</small>
         </button>
 
@@ -593,7 +665,7 @@
         <div class="section-label">Loads & Controls</div>
         <button onclick="addInternalComponent('starter')">
             <span>⚙️ 480V Motor Starter</span>
-            <small>3Ø Load</small>
+            <small>3Ø + Overload</small>
         </button>
         <button onclick="addInternalComponent('plc')">
             <span>🖥️ BMS / PLC I/O Block</span>
@@ -648,24 +720,44 @@
                 <span class="region-pill">STANDARD: US / NEC (480V → 208/120V)</span>
             </div>
             <div class="toolbar-actions">
+                <button onclick="resetProbes()" style="background-color:#37474f;">Retract Leads</button>
                 <button onclick="clearEnclosure()" style="background-color:#c62828;">Clear Cabinet</button>
             </div>
         </div>
 
         <div id="canvas">
+            <!-- SVG Layer for Draggable Red & Black Meter Leads -->
+            <svg id="leads-overlay">
+                <!-- Black Lead (COM) -->
+                <path id="lead-black-wire" stroke="#18181b" stroke-width="5" fill="none" stroke-linecap="round"/>
+                <path id="lead-black-highlight" stroke="#52525b" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+                <g id="probe-black-handle" class="probe-handle" onmousedown="startDragLead('black', event)">
+                    <rect x="-6" y="-26" width="12" height="22" rx="3" fill="#212121" stroke="#00e5ff" stroke-width="1.5"/>
+                    <polygon points="-2,-4 2,-4 0,6" fill="#cfd8dc"/>
+                    <text x="0" y="-12" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">COM</text>
+                </g>
+
+                <!-- Red Lead (V / OHM) -->
+                <path id="lead-red-wire" stroke="#d50000" stroke-width="5" fill="none" stroke-linecap="round"/>
+                <path id="lead-red-highlight" stroke="#ff8a80" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+                <g id="probe-red-handle" class="probe-handle" onmousedown="startDragLead('red', event)">
+                    <rect x="-6" y="-26" width="12" height="22" rx="3" fill="#c62828" stroke="#ffffff" stroke-width="1.5"/>
+                    <polygon points="-2,-4 2,-4 0,6" fill="#cfd8dc"/>
+                    <text x="0" y="-12" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">V/Ω</text>
+                </g>
+            </svg>
+
             <!-- 2D Open Enclosure -->
             <div class="enclosure-frame">
-                <!-- Right Flange -->
+                <!-- Flange -->
                 <div id="side-flange" class="side-flange">
-                    <span style="font-size:0.6rem; color:#888; writing-mode: vertical-rl; transform: rotate(180deg);">FLANGE MOUNT</span>
+                    <span style="font-size:0.6rem; color:#888; margin-bottom:6px;">FLANGE</span>
                 </div>
 
                 <!-- Backplate -->
                 <div class="backplate-area" id="backplate">
-                    <!-- Dynamic SVG Wire Routing Layer -->
                     <svg id="wire-layer"></svg>
 
-                    <!-- Top Slotted Duct -->
                     <div class="wire-duct"><span>480VAC HIGH-VOLTAGE LINE DUCT (BRN / ORG / YEL)</span></div>
 
                     <!-- Upper DIN Rail: 480V Distribution & Step-Down -->
@@ -673,432 +765,14 @@
                         <div class="din-rail-bar"></div>
                     </div>
 
-                    <!-- Middle Slotted Duct -->
                     <div class="wire-duct"><span>INTER-STAGE & STEP-DOWN DUCT (BLK / RED / BLU)</span></div>
 
-                    <!-- Lower DIN Rail: Starters, VFDs & Controls -->
+                    <!-- Lower DIN Rail: Starters & Controls -->
                     <div class="rail-zone" id="lower-rail">
                         <div class="din-rail-bar"></div>
                     </div>
 
-                    <div class="ground-bar">GND BUS (GREEN)</div>
-
-                    <!-- Bottom Slotted Duct -->
-                    <div class="wire-duct"><span>LOAD & 24VDC FIELD WIRING DUCT</span></div>
-                </div>
-            </div>
-
-            <!-- Interactive Digital Multimeter -->
-            <div id="multimeter-panel">
-                <div class="meter-brand">TRUE-RMS METER</div>
-                <div class="lcd-screen">
-                    <div class="lcd-mode" id="meter-mode-label">MODE: VAC (L-L)</div>
-                    <div class="lcd-value" id="meter-readout">0.0 V</div>
-                    <div class="lcd-sub" id="meter-target-label">Click any component to probe</div>
-                </div>
-
-                <div class="meter-modes">
-                    <button class="mode-btn active" onclick="setMeterMode('VAC', this)">V~ AC</button>
-                    <button class="mode-btn" onclick="setMeterMode('VDC', this)">V⎓ DC</button>
-                    <button class="mode-btn" onclick="setMeterMode('AMP', this)">A~ CLAMP</button>
-                    <button class="mode-btn" onclick="setMeterMode('OHM', this)">Ω CONT</button>
-                </div>
-
-                <div class="probe-instructions">
-                    <strong>US Field Wiring & Bench Tips:</strong><br>
-                    • <b>480V Line:</b> Brown (A), Orange (B), Yellow (C), Gray (N).<br>
-                    • <b>208/120V Secondary:</b> Black (A), Red (B), Blue (C), White (N).<br>
-                    • Throw the <b>Disconnect</b> or click individual <b>Fuses</b> to test single-phasing and step-down voltages.
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        let disconnectClosed = false;
-        let showWires = true;
-        let meterMode = 'VAC';
-        let lastProbedId = null;
-
-        const state = {
-            mccbClosed: true,
-            fusesOk: [true, true, true] // Phase A (Brown), Phase B (Orange), Phase C (Yellow)
-        };
-
-        function addExternalComponent(type) {
-            const flange = document.getElementById('side-flange');
-            if (document.getElementById('comp-disc')) {
-                alert("Main disconnect is already mounted on the side flange.");
-                return;
-            }
-            flange.insertAdjacentHTML('beforeend', `
-                <div class="disconnect-switch probe-target" id="comp-disc" onclick="probeComponent('disconnect', event)">
-                    <div class="handle" id="disc-handle" onclick="toggleDisconnect(event)">
-                        <span>OFF</span>
-                    </div>
-                </div>
-            `);
-            drawWires();
-        }
-
-        function addInternalComponent(type) {
-            if (type === 'mccb') {
-                if (document.getElementById('comp-mccb')) return alert("MCCB already installed.");
-                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
-                    <div class="component-graphic breaker-device probe-target" id="comp-mccb" onclick="probeComponent('mccb', event)">
-                        <span class="remove-mark" onclick="removeComponent('comp-mccb', event)">×</span>
-                        <span>480V MCCB</span>
-                        <div class="toggle-btn" id="mccb-toggle" onclick="toggleBreaker(event)"></div>
-                        <div class="phase-lugs">
-                            <span class="lug-dot" style="background:var(--wire-480-a)"></span>
-                            <span class="lug-dot" style="background:var(--wire-480-b)"></span>
-                            <span class="lug-dot" style="background:var(--wire-480-c)"></span>
-                        </div>
-                        <span class="status-badge" id="mccb-badge">CLOSED</span>
-                    </div>
-                `);
-            } else if (type === 'fuseblock') {
-                if (document.getElementById('comp-fuse')) return alert("3-Pole Fuse Block already installed.");
-                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
-                    <div class="component-graphic fuse-device probe-target" id="comp-fuse" onclick="probeComponent('fuseblock', event)">
-                        <span class="remove-mark" onclick="removeComponent('comp-fuse', event)">×</span>
-                        <span>3P FUSE BLOCK</span>
-                        <div class="fuse-tubes">
-                            <div class="fuse-tube" id="fuse-0" title="Phase A (Brown) - Click to toggle" onclick="toggleFuse(0, event)"></div>
-                            <div class="fuse-tube" id="fuse-1" title="Phase B (Orange) - Click to toggle" onclick="toggleFuse(1, event)"></div>
-                            <div class="fuse-tube" id="fuse-2" title="Phase C (Yellow) - Click to toggle" onclick="toggleFuse(2, event)"></div>
-                        </div>
-                        <span class="status-badge" id="fuse-badge">3Ø GOOD</span>
-                    </div>
-                `);
-            } else if (type === 'xfmr') {
-                if (document.getElementById('comp-xfmr')) return alert("Step-Down Transformer already installed.");
-                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
-                    <div class="component-graphic xfmr-device probe-target" id="comp-xfmr" onclick="probeComponent('xfmr', event)">
-                        <span class="remove-mark" onclick="removeComponent('comp-xfmr', event)">×</span>
-                        <span>CONTROL XFMR</span>
-                        <div style="font-size:0.6rem; color:#cfd8dc; margin:3px 0;">480V → 208/120V</div>
-                        <div class="phase-lugs">
-                            <span class="lug-dot" style="background:var(--wire-208-a)"></span>
-                            <span class="lug-dot" style="background:var(--wire-208-b)"></span>
-                            <span class="lug-dot" style="background:var(--wire-208-c)"></span>
-                            <span class="lug-dot" style="background:var(--wire-120-n)"></span>
-                        </div>
-                        <span class="status-badge" style="background:#ffb300;">STEP-DOWN</span>
-                    </div>
-                `);
-            } else if (type === 'starter') {
-                if (document.getElementById('comp-starter')) return alert("Motor Starter already installed.");
-                document.getElementById('lower-rail').insertAdjacentHTML('beforeend', `
-                    <div class="component-graphic starter-device probe-target" id="comp-starter" onclick="probeComponent('starter', event)">
-                        <span class="remove-mark" onclick="removeComponent('comp-starter', event)">×</span>
-                        <span>480V STARTER</span>
-                        <div style="font-size:0.62rem; color:#444; margin:4px 0;">25 HP / 3Ø</div>
-                        <span class="status-badge" id="starter-badge" style="background:#2196f3; color:#fff;">READY</span>
-                    </div>
-                `);
-            } else if (type === 'plc') {
-                if (document.getElementById('comp-plc')) return alert("BMS I/O Block already installed.");
-                document.getElementById('lower-rail').insertAdjacentHTML('beforeend', `
-                    <div class="component-graphic plc-device probe-target" id="comp-plc" onclick="probeComponent('plc', event)">
-                        <span class="remove-mark" onclick="removeComponent('comp-plc', event)">×</span>
-                        <span>BMS I/O BLOCK</span>
-                        <div style="font-size:0.6rem; color:#b0bec5; margin:4px 0;">120VAC / 24VDC</div>
-                        <span class="status-badge" id="plc-badge">ONLINE</span>
-                    </div>
-                `);
-            }
-            drawWires();
-            refreshMeter();
-        }
-
-        function removeComponent(id, event) {
-            event.stopPropagation();
-            const el = document.getElementById(id);
-            if (el) el.remove();
-            if (lastProbedId === id.replace('comp-', '')) {
-                lastProbedId = null;
-                document.getElementById('meter-readout').innerText = '0.0 V';
-                document.getElementById('meter-target-label').innerText = 'Component removed';
-            }
-            drawWires();
-        }
-
-        function toggleDisconnect(event) {
-            event.stopPropagation();
-            disconnectClosed = !disconnectClosed;
-            const handle = document.getElementById('disc-handle');
-            if (disconnectClosed) {
-                handle.style.top = '65px';
-                handle.style.backgroundColor = '#2e7d32';
-                handle.innerHTML = '<span>ON</span>';
-            } else {
-                handle.style.top = '12px';
-                handle.style.backgroundColor = '#d32f2f';
-                handle.innerHTML = '<span>OFF</span>';
-            }
-            drawWires();
-            refreshMeter();
-        }
-
-        function toggleBreaker(event) {
-            event.stopPropagation();
-            state.mccbClosed = !state.mccbClosed;
-            const badge = document.getElementById('mccb-badge');
-            const toggle = document.getElementById('mccb-toggle');
-            if (state.mccbClosed) {
-                badge.innerText = 'CLOSED';
-                badge.style.backgroundColor = '#4caf50';
-                toggle.style.transform = 'rotate(0deg)';
-            } else {
-                badge.innerText = 'TRIPPED';
-                badge.style.backgroundColor = '#f44336';
-                toggle.style.transform = 'rotate(35deg)';
-            }
-            drawWires();
-            refreshMeter();
-        }
-
-        function toggleFuse(idx, event) {
-            event.stopPropagation();
-            state.fusesOk[idx] = !state.fusesOk[idx];
-            const fuseEl = document.getElementById(`fuse-${idx}`);
-            fuseEl.classList.toggle('blown', !state.fusesOk[idx]);
-
-            const badge = document.getElementById('fuse-badge');
-            const allGood = state.fusesOk.every(Boolean);
-            if (allGood) {
-                badge.innerText = '3Ø GOOD';
-                badge.style.backgroundColor = '#4caf50';
-            } else {
-                badge.innerText = 'OPEN PHASE';
-                badge.style.backgroundColor = '#ff9800';
-            }
-            drawWires();
-            refreshMeter();
-        }
-
-        function setMeterMode(mode, btn) {
-            meterMode = mode;
-            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            const labels = {
-                VAC: 'MODE: VAC (L-L / L-N)',
-                VDC: 'MODE: VDC (CTRL)',
-                AMP: 'MODE: A~ CLAMP',
-                OHM: 'MODE: CONTINUITY'
-            };
-            document.getElementById('meter-mode-label').innerText = labels[mode];
-            refreshMeter();
-        }
-
-        function probeComponent(compName, event) {
-            if (event) event.stopPropagation();
-            lastProbedId = compName;
-            refreshMeter();
-        }
-
-        function refreshMeter() {
-            const readout = document.getElementById('meter-readout');
-            const sub = document.getElementById('meter-target-label');
-            if (!lastProbedId) return;
-
-            const hasLinePower = disconnectClosed && document.getElementById('comp-disc');
-            const hasBreakerPower = hasLinePower && (!document.getElementById('comp-mccb') || state.mccbClosed);
-            const goodFusesCount = state.fusesOk.filter(Boolean).length;
-            const hasFullThreePhase = hasBreakerPower && (!document.getElementById('comp-fuse') || goodFusesCount === 3);
-            const hasTransformer = Boolean(document.getElementById('comp-xfmr'));
-
-            sub.innerText = `Probing: ${lastProbedId.toUpperCase()}`;
-
-            if (meterMode === 'VAC') {
-                if (lastProbedId === 'disconnect') {
-                    readout.innerText = hasLinePower ? '480.4 V' : '0.0 V';
-                } else if (lastProbedId === 'mccb') {
-                    readout.innerText = hasBreakerPower ? '479.8 V' : (hasLinePower ? '0.0 V (OPEN)' : '0.0 V');
-                } else if (lastProbedId === 'fuseblock') {
-                    if (!hasBreakerPower) readout.innerText = '0.0 V';
-                    else if (goodFusesCount === 3) readout.innerText = '479.6 V';
-                    else if (goodFusesCount === 2) readout.innerText = '277.1 V (1Ø)';
-                    else readout.innerText = '0.0 V';
-                } else if (lastProbedId === 'xfmr') {
-                    readout.innerText = hasFullThreePhase ? '208.2 / 120V' : '0.0 V';
-                } else if (lastProbedId === 'starter') {
-                    readout.innerText = hasFullThreePhase ? '479.2 V' : (hasBreakerPower && goodFusesCount > 0 ? 'SINGLE-PH!' : '0.0 V');
-                } else if (lastProbedId === 'plc') {
-                    if (!hasFullThreePhase) readout.innerText = '0.0 V';
-                    else readout.innerText = hasTransformer ? '120.1 V' : '277.0 V (UNREG)';
-                }
-            } else if (meterMode === 'VDC') {
-                if (lastProbedId === 'plc') {
-                    readout.innerText = hasFullThreePhase ? '24.02 V' : '0.00 V';
-                } else {
-                    readout.innerText = '0.00 V';
-                }
-            } else if (meterMode === 'AMP') {
-                if (lastProbedId === 'starter' || lastProbedId === 'mccb' || lastProbedId === 'disconnect') {
-                    if (!document.getElementById('comp-starter')) {
-                        readout.innerText = '0.0 A';
-                    } else if (hasFullThreePhase) {
-                        readout.innerText = '28.4 A';
-                    } else if (hasBreakerPower && goodFusesCount > 0) {
-                        readout.innerText = '44.8 A (OL!)';
-                    } else {
-                        readout.innerText = '0.0 A';
-                    }
-                } else if (lastProbedId === 'plc' || lastProbedId === 'xfmr') {
-                    readout.innerText = hasFullThreePhase ? '1.4 A' : '0.0 A';
-                } else {
-                    readout.innerText = hasFullThreePhase ? '28.4 A' : '0.0 A';
-                }
-            } else if (meterMode === 'OHM') {
-                if (lastProbedId === 'fuseblock') {
-                    readout.innerText = goodFusesCount === 3 ? '0.2 Ω' : 'OL (BLOWN)';
-                } else if (lastProbedId === 'mccb') {
-                    readout.innerText = state.mccbClosed ? '0.1 Ω' : 'OL (OPEN)';
-                } else if (lastProbedId === 'disconnect') {
-                    readout.innerText = disconnectClosed ? '0.1 Ω' : 'OL (OPEN)';
-                } else {
-                    readout.innerText = '14.6 Ω';
-                }
-            }
-        }
-
-        function toggleWiring() {
-            showWires = !showWires;
-            const btnSmall = document.querySelector('#wire-toggle-btn small');
-            btnSmall.innerText = showWires ? 'ON' : 'OFF';
-            btnSmall.style.color = showWires ? '#4caf50' : '#f44336';
-            drawWires();
-        }
-
-        function drawWires() {
-            const svg = document.getElementById('wire-layer');
-            svg.innerHTML = '';
-            if (!showWires) return;
-
-            const backplateRect = document.getElementById('backplate').getBoundingClientRect();
-            const getCenter = (id) => {
-                const el = document.getElementById(id);
-                if (!el) return null;
-                const r = el.getBoundingClientRect();
-                return {
-                    x: r.left - backplateRect.left + r.width / 2,
-                    y: r.top - backplateRect.top + r.height / 2
-                };
-            };
-
-            const disc = getCenter('comp-disc');
-            const mccb = getCenter('comp-mccb');
-            const fuse = getCenter('comp-fuse');
-            const xfmr = getCenter('comp-xfmr');
-            const starter = getCenter('comp-starter');
-            const plc = getCenter('comp-plc');
-
-            // US 480V 3-Phase Colors: Brown (#8d5524), Orange (#ff6f00), Yellow (#ffd600)
-            const draw480VRun = (p1, p2) => {
-                if (!p1 || !p2) return;
-                const activeColors = ['#8d5524', '#ff6f00', '#ffd600'];
-                const deadColors = ['#5c432c', '#6e4726', '#6e6426'];
-                [-6, 0, 6].forEach((offset, idx) => {
-                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                    const midY = (p1.y + p2.y) / 2 + offset;
-                    const d = `M ${p1.x + offset} ${p1.y} L ${p1.x + offset} ${midY} L ${p2.x + offset} ${midY} L ${p2.x + offset} ${p2.y}`;
-                    path.setAttribute('d', d);
-                    path.setAttribute('stroke', disconnectClosed ? activeColors[idx] : deadColors[idx]);
-                    path.setAttribute('stroke-width', '3');
-                    path.setAttribute('fill', 'none');
-                    svg.appendChild(path);
-                });
-            };
-
-            // US 208/120V Step-Down Colors: Black (#18181b), Red (#d50000), Blue (#2979ff), White (#f5f5f5)
-            const draw208StepDownRun = (p1, p2) => {
-                if (!p1 || !p2) return;
-                const energized = disconnectClosed && state.mccbClosed;
-                const activeColors = ['#18181b', '#d50000', '#2979ff', '#f5f5f5'];
-                const deadColors = ['#333', '#5c2222', '#233b5c', '#757575'];
-                [-9, -3, 3, 9].forEach((offset, idx) => {
-                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                    const midY = (p1.y + p2.y) / 2 + offset;
-                    const d = `M ${p1.x + offset} ${p1.y} L ${p1.x + offset} ${midY} L ${p2.x + offset} ${midY} L ${p2.x + offset} ${p2.y}`;
-                    path.setAttribute('d', d);
-                    path.setAttribute('stroke', energized ? activeColors[idx] : deadColors[idx]);
-                    path.setAttribute('stroke-width', '2.5');
-                    path.setAttribute('fill', 'none');
-                    svg.appendChild(path);
-                });
-            };
-
-            // 480V Routing (Brown / Orange / Yellow)
-            if (disc && mccb) draw480VRun({ x: 0, y: disc.y }, mccb);
-            if (mccb && fuse) draw480VRun(mccb, fuse);
-            if (fuse && xfmr) draw480VRun(fuse, xfmr);
-            else if (mccb && xfmr) draw480VRun(mccb, xfmr);
-
-            if (fuse && starter) draw480VRun(fuse, starter);
-            else if (mccb && starter) draw480VRun(mccb, starter);
-
-            // Step-down 208/120V Routing (Black / Red / Blue / White)
-            if (xfmr && plc) {
-                draw208StepDownRun(xfmr, plc);
-            } else if (mccb && plc) {
-                // Direct 24VDC control run if no transformer
-                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                const d = `M ${mccb.x} ${mccb.y} L ${mccb.x} ${plc.y - 60} L ${plc.x} ${plc.y - 60} L ${plc.x} ${plc.y}`;
-                path.setAttribute('d', d);
-                path.setAttribute('stroke', (disconnectClosed && state.mccbClosed) ? '#00b0ff' : '#3a5461');
-                path.setAttribute('stroke-width', '2.5');
-                path.setAttribute('stroke-dasharray', '6,3');
-                path.setAttribute('fill', 'none');
-                svg.appendChild(path);
-            }
-
-            // Equipment Ground Wire (Green) to Ground Busbar
-            const gndX = backplateRect.width - 70;
-            const gndY = backplateRect.height - 55;
-            [mccb, xfmr, starter, plc].forEach(comp => {
-                if (!comp) return;
-                const gPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                const d = `M ${comp.x + 25} ${comp.y + 20} L ${gndX} ${comp.y + 20} L ${gndX} ${gndY}`;
-                gPath.setAttribute('d', d);
-                gPath.setAttribute('stroke', '#00c853');
-                gPath.setAttribute('stroke-width', '1.8');
-                gPath.setAttribute('opacity', '0.75');
-                gPath.setAttribute('fill', 'none');
-                svg.appendChild(gPath);
-            });
-        }
-
-        function clearEnclosure() {
-            ['comp-disc', 'comp-mccb', 'comp-fuse', 'comp-xfmr', 'comp-starter', 'comp-plc'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.remove();
-            });
-            disconnectClosed = false;
-            state.mccbClosed = true;
-            state.fusesOk = [true, true, true];
-            lastProbedId = null;
-            document.getElementById('meter-readout').innerText = '0.0 V';
-            document.getElementById('meter-target-label').innerText = 'Click any component to probe';
-            drawWires();
-        }
-
-        function loadCabinet(type) {
-            clearEnclosure();
-            addExternalComponent('disconnect');
-            addInternalComponent('mccb');
-            addInternalComponent('fuseblock');
-            if (type === 'chiller') {
-                addInternalComponent('starter');
-            } else {
-                addInternalComponent('xfmr');
-                addInternalComponent('plc');
-            }
-            setTimeout(drawWires, 50);
-        }
-
-        window.addEventListener('resize', drawWires);
-    </script>
-</body>
-</html>
+                    <div class="ground-bar" id="gnd-bus">
+                        GND BUS
+                        <div class="lug-pin" id="lug-gnd-bus" data-comp="gnd" data-pin="GND" style="left: 90%; top: 50%;" title="Equipment Ground Bus">
+                            <span class="lug
