@@ -775,4 +775,772 @@
                     <div class="ground-bar" id="gnd-bus">
                         GND BUS
                         <div class="lug-pin" id="lug-gnd-bus" data-comp="gnd" data-pin="GND" style="left: 90%; top: 50%;" title="Equipment Ground Bus">
-                            <span class="lug
+                            <span class="lug-tag">GND BUS</span>
+                        </div>
+                    </div>
+
+                    <div class="wire-duct"><span>LOAD & 24VDC FIELD WIRING DUCT</span></div>
+                </div>
+            </div>
+
+            <!-- Interactive Digital Multimeter -->
+            <div id="multimeter-panel">
+                <div class="meter-brand">TRUE-RMS METER</div>
+                <div class="lcd-screen">
+                    <div class="lcd-mode" id="meter-mode-label">MODE: V~ AC</div>
+                    <div class="lcd-value" id="meter-readout">0.0 V</div>
+                    <div class="lcd-sub" id="meter-target-label">Drag Red & Black leads to lugs</div>
+                </div>
+
+                <div class="meter-modes">
+                    <button class="mode-btn active" onclick="setMeterMode('VAC', this)">V~ AC</button>
+                    <button class="mode-btn" onclick="setMeterMode('VDC', this)">V⎓ DC</button>
+                    <button class="mode-btn" onclick="setMeterMode('AMP', this)">A~ CLAMP</button>
+                    <button class="mode-btn" onclick="setMeterMode('OHM', this)">Ω CONT</button>
+                </div>
+
+                <!-- Dynamic Placement & Order Feedback Banner -->
+                <div class="guide-box" id="probe-guide-box">
+                    <div class="guide-header">
+                        <span id="guide-status-title">PROBE PLACEMENT GUIDE</span>
+                        <span id="guide-badge">READY</span>
+                    </div>
+                    <div id="guide-message">
+                        For <b>AC Voltage</b>, drag the <b>Red (V/Ω)</b> lead to a hot phase lug (e.g., L1 or X1) and the <b>Black (COM)</b> lead to another phase (L-L) or Neutral/Ground (L-N).
+                    </div>
+                </div>
+
+                <!-- Lead Origin Jacks -->
+                <div class="meter-jacks">
+                    <div class="jack-port" id="jack-com">
+                        <div class="jack-ring black"></div>
+                        <span>COM (-)</span>
+                    </div>
+                    <button class="reset-leads-btn" onclick="resetProbes()">Reset Leads</button>
+                    <div class="jack-port" id="jack-vohm">
+                        <div class="jack-ring red"></div>
+                        <span>V/Ω (+)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let disconnectClosed = false;
+        let showWires = true;
+        let meterMode = 'VAC';
+
+        const state = {
+            mccbClosed: true,
+            fusesOk: [true, true, true]
+        };
+
+        // Drag & Probe State
+        const probes = {
+            red: { attachedLugId: null, x: 0, y: 0 },
+            black: { attachedLugId: null, x: 0, y: 0 }
+        };
+        let draggingLead = null;
+
+        // Hardware Asset Map & Accurate Terminal Lug Coordinates (% relative to image)
+        const EQUIPMENT = {
+            disconnect: {
+                img: 'watermarked_img_3338455770331946747.png',
+                title: '480V DISCONNECT',
+                lugs: [
+                    { id: 'disc-L1', pin: 'L1', label: 'DISC L1 (BRN)', x: 36, y: 71 },
+                    { id: 'disc-L2', pin: 'L2', label: 'DISC L2 (ORG)', x: 49, y: 71 },
+                    { id: 'disc-L3', pin: 'L3', label: 'DISC L3 (YEL)', x: 63, y: 71 }
+                ]
+            },
+            mccb: {
+                img: 'watermarked_img_241201605643822303.png',
+                title: '480V MCCB',
+                lugs: [
+                    { id: 'mccb-L1', pin: 'L1', label: 'LINE L1 (BRN)', x: 31, y: 11 },
+                    { id: 'mccb-L2', pin: 'L2', label: 'LINE L2 (ORG)', x: 50, y: 11 },
+                    { id: 'mccb-L3', pin: 'L3', label: 'LINE L3 (YEL)', x: 69, y: 11 },
+                    { id: 'mccb-T1', pin: 'T1', label: 'LOAD T1 (BRN)', x: 31, y: 89 },
+                    { id: 'mccb-T2', pin: 'T2', label: 'LOAD T2 (ORG)', x: 50, y: 89 },
+                    { id: 'mccb-T3', pin: 'T3', label: 'LOAD T3 (YEL)', x: 69, y: 89 }
+                ]
+            },
+            fuseblock: {
+                img: 'watermarked_img_18142143275742874384.png',
+                title: '3P CLASS J FUSE',
+                lugs: [
+                    { id: 'fuse-L1', pin: 'L1', label: 'FUSE A IN', x: 26, y: 20 },
+                    { id: 'fuse-L2', pin: 'L2', label: 'FUSE B IN', x: 50, y: 20 },
+                    { id: 'fuse-L3', pin: 'L3', label: 'FUSE C IN', x: 74, y: 20 },
+                    { id: 'fuse-T1', pin: 'T1', label: 'FUSE A OUT', x: 26, y: 80 },
+                    { id: 'fuse-T2', pin: 'T2', label: 'FUSE B OUT', x: 50, y: 80 },
+                    { id: 'fuse-T3', pin: 'T3', label: 'FUSE C OUT', x: 74, y: 80 }
+                ]
+            },
+            xfmr: {
+                img: 'watermarked_img_18138052819730619413.png',
+                title: 'CTRL XFMR 480→120V',
+                lugs: [
+                    { id: 'xfmr-H1', pin: 'H1', label: 'PRI H1 (480V)', x: 28, y: 25 },
+                    { id: 'xfmr-H2', pin: 'H2', label: 'PRI H2 (480V)', x: 34, y: 25 },
+                    { id: 'xfmr-H3', pin: 'H3', label: 'PRI H3 (480V)', x: 40, y: 25 },
+                    { id: 'xfmr-X1', pin: 'X1', label: 'SEC X1 (120/208V)', x: 52, y: 25 },
+                    { id: 'xfmr-X2', pin: 'X2', label: 'SEC X2 (120/208V)', x: 58, y: 25 },
+                    { id: 'xfmr-X0', pin: 'X0', label: 'SEC X0 (NEUTRAL)', x: 70, y: 25 }
+                ]
+            },
+            starter: {
+                img: 'watermarked_img_2517165652660617511.png',
+                title: '480V MOTOR STARTER',
+                lugs: [
+                    { id: 'str-L1', pin: 'L1', label: '1 L1 LINE', x: 37, y: 11 },
+                    { id: 'str-L2', pin: 'L2', label: '3 L2 LINE', x: 48, y: 11 },
+                    { id: 'str-L3', pin: 'L3', label: '5 L3 LINE', x: 58, y: 11 },
+                    { id: 'str-T1', pin: 'T1', label: '2 T1 MTR', x: 38, y: 88 },
+                    { id: 'str-T2', pin: 'T2', label: '4 T2 MTR', x: 48, y: 88 },
+                    { id: 'str-T3', pin: 'T3', label: '6 T3 MTR', x: 58, y: 88 }
+                ]
+            },
+            plc: {
+                img: 'watermarked_img_2195311187009675462.png',
+                title: 'BMS / PLC I/O',
+                lugs: [
+                    { id: 'plc-VAC', pin: '120VAC', label: '120VAC L1', x: 26, y: 19 },
+                    { id: 'plc-NEU', pin: 'NEU', label: '120VAC NEU', x: 35, y: 19 },
+                    { id: 'plc-V24', pin: 'V+', label: '24VDC V+', x: 71, y: 19 },
+                    { id: 'plc-COM', pin: 'COM', label: '24VDC COM', x: 76, y: 19 }
+                ]
+            }
+        };
+
+        function buildLugPinsHtml(compKey) {
+            return EQUIPMENT[compKey].lugs.map(l => `
+                <div class="lug-pin" id="lug-${l.id}" data-comp="${compKey}" data-pin="${l.pin}" data-label="${l.label}"
+                     style="left: ${l.x}%; top: ${l.y}%;"
+                     onclick="hintForLug('${compKey}', '${l.pin}', '${l.label}')">
+                    <span class="lug-tag">${l.label}</span>
+                </div>
+            `).join('');
+        }
+
+        function addExternalComponent(type) {
+            const flange = document.getElementById('side-flange');
+            if (document.getElementById('comp-disc')) return alert("Main disconnect already installed.");
+            flange.insertAdjacentHTML('beforeend', `
+                <div class="hw-node flange-node" id="comp-disc">
+                    <span class="remove-mark" onclick="removeComponent('comp-disc')">×</span>
+                    <div class="hw-img-wrap">
+                        <img src="${EQUIPMENT.disconnect.img}" alt="480V Main Disconnect">
+                        <div class="interactive-zone" style="left:15%; top:26%; width:75%; height:24%;" title="Click handle to throw Disconnect" onclick="toggleDisconnect()"></div>
+                        ${buildLugPinsHtml('disconnect')}
+                    </div>
+                    <div class="hw-label-bar">
+                        <span>DISC</span>
+                        <span class="state-pill off" id="disc-pill" onclick="toggleDisconnect()">OFF</span>
+                    </div>
+                </div>
+            `);
+            drawWires();
+        }
+
+        function addInternalComponent(type) {
+            if (type === 'mccb') {
+                if (document.getElementById('comp-mccb')) return alert("MCCB already installed.");
+                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
+                    <div class="hw-node" id="comp-mccb">
+                        <span class="remove-mark" onclick="removeComponent('comp-mccb')">×</span>
+                        <div class="hw-img-wrap">
+                            <img src="${EQUIPMENT.mccb.img}" alt="480V MCCB">
+                            <div class="interactive-zone" style="left:36%; top:38%; width:28%; height:24%;" title="Click handle to trip/close MCCB" onclick="toggleBreaker()"></div>
+                            ${buildLugPinsHtml('mccb')}
+                        </div>
+                        <div class="hw-label-bar">
+                            <span>480V MCCB</span>
+                            <span class="state-pill" id="mccb-pill" onclick="toggleBreaker()">ON</span>
+                        </div>
+                    </div>
+                `);
+            } else if (type === 'fuseblock') {
+                if (document.getElementById('comp-fuse')) return alert("Fuse Block already installed.");
+                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
+                    <div class="hw-node" id="comp-fuse">
+                        <span class="remove-mark" onclick="removeComponent('comp-fuse')">×</span>
+                        <div class="hw-img-wrap">
+                            <img src="${EQUIPMENT.fuseblock.img}" alt="3-Pole Fuse Block">
+                            <div class="interactive-zone" id="fuse-zone-0" style="left:19%; top:34%; width:15%; height:32%;" title="Click to blow/replace Phase A Fuse" onclick="toggleFuse(0)"></div>
+                            <div class="interactive-zone" id="fuse-zone-1" style="left:43%; top:34%; width:15%; height:32%;" title="Click to blow/replace Phase B Fuse" onclick="toggleFuse(1)"></div>
+                            <div class="interactive-zone" id="fuse-zone-2" style="left:67%; top:34%; width:15%; height:32%;" title="Click to blow/replace Phase C Fuse" onclick="toggleFuse(2)"></div>
+                            ${buildLugPinsHtml('fuseblock')}
+                        </div>
+                        <div class="hw-label-bar">
+                            <span>CLASS J FUSE</span>
+                            <span class="state-pill" id="fuse-pill">3Ø OK</span>
+                        </div>
+                    </div>
+                `);
+            } else if (type === 'xfmr') {
+                if (document.getElementById('comp-xfmr')) return alert("Transformer already installed.");
+                document.getElementById('upper-rail').insertAdjacentHTML('beforeend', `
+                    <div class="hw-node" id="comp-xfmr">
+                        <span class="remove-mark" onclick="removeComponent('comp-xfmr')">×</span>
+                        <div class="hw-img-wrap">
+                            <img src="${EQUIPMENT.xfmr.img}" alt="Control Transformer">
+                            ${buildLugPinsHtml('xfmr')}
+                        </div>
+                        <div class="hw-label-bar">
+                            <span>480→120V XFMR</span>
+                            <span class="state-pill" style="background:#ffb300;">SEC</span>
+                        </div>
+                    </div>
+                `);
+            } else if (type === 'starter') {
+                if (document.getElementById('comp-starter')) return alert("Motor Starter already installed.");
+                document.getElementById('lower-rail').insertAdjacentHTML('beforeend', `
+                    <div class="hw-node" id="comp-starter">
+                        <span class="remove-mark" onclick="removeComponent('comp-starter')">×</span>
+                        <div class="hw-img-wrap">
+                            <img src="${EQUIPMENT.starter.img}" alt="Motor Starter">
+                            ${buildLugPinsHtml('starter')}
+                        </div>
+                        <div class="hw-label-bar">
+                            <span>480V STARTER</span>
+                            <span class="state-pill" style="background:#29b6f6;">25 HP</span>
+                        </div>
+                    </div>
+                `);
+            } else if (type === 'plc') {
+                if (document.getElementById('comp-plc')) return alert("BMS I/O Block already installed.");
+                document.getElementById('lower-rail').insertAdjacentHTML('beforeend', `
+                    <div class="hw-node" id="comp-plc">
+                        <span class="remove-mark" onclick="removeComponent('comp-plc')">×</span>
+                        <div class="hw-img-wrap">
+                            <img src="${EQUIPMENT.plc.img}" alt="BMS PLC I/O">
+                            ${buildLugPinsHtml('plc')}
+                        </div>
+                        <div class="hw-label-bar">
+                            <span>BMS / PLC I/O</span>
+                            <span class="state-pill">24VDC</span>
+                        </div>
+                    </div>
+                `);
+            }
+            drawWires();
+            evaluateProbes();
+        }
+
+        function removeComponent(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            ['red', 'black'].forEach(color => {
+                if (probes[color].attachedLugId && el.querySelector(`#${probes[color].attachedLugId}`)) {
+                    probes[color].attachedLugId = null;
+                }
+            });
+            el.remove();
+            resetProbes();
+            drawWires();
+        }
+
+        function toggleDisconnect() {
+            disconnectClosed = !disconnectClosed;
+            const pill = document.getElementById('disc-pill');
+            if (pill) {
+                pill.innerText = disconnectClosed ? 'ON' : 'OFF';
+                pill.classList.toggle('off', !disconnectClosed);
+            }
+            drawWires();
+            evaluateProbes();
+        }
+
+        function toggleBreaker() {
+            state.mccbClosed = !state.mccbClosed;
+            const pill = document.getElementById('mccb-pill');
+            if (pill) {
+                pill.innerText = state.mccbClosed ? 'ON' : 'TRIP';
+                pill.classList.toggle('off', !state.mccbClosed);
+            }
+            drawWires();
+            evaluateProbes();
+        }
+
+        function toggleFuse(idx) {
+            state.fusesOk[idx] = !state.fusesOk[idx];
+            const zone = document.getElementById(`fuse-zone-${idx}`);
+            if (zone) zone.classList.toggle('blown-tint', !state.fusesOk[idx]);
+            const pill = document.getElementById('fuse-pill');
+            const allOk = state.fusesOk.every(Boolean);
+            if (pill) {
+                pill.innerText = allOk ? '3Ø OK' : 'OPEN Ø';
+                pill.classList.toggle('off', !allOk);
+            }
+            drawWires();
+            evaluateProbes();
+        }
+
+        /* Guidance Hint When Clicking a Terminal Lug */
+        function hintForLug(comp, pin, label) {
+            const box = document.getElementById('probe-guide-box');
+            const title = document.getElementById('guide-status-title');
+            const badge = document.getElementById('guide-badge');
+            const msg = document.getElementById('guide-message');
+            box.className = 'guide-box';
+            title.innerText = `TARGET: ${label}`;
+            badge.innerText = 'TIP';
+
+            if (pin === 'V+' || pin === 'COM') {
+                msg.innerHTML = `To read <b>24VDC</b> here: Switch meter to <b>V⎓ DC</b>, drag <b>Red (V/Ω)</b> to <b>24VDC V+</b>, and <b>Black (COM)</b> to <b>24VDC COM</b>.`;
+            } else if (pin.startsWith('X')) {
+                msg.innerHTML = `Secondary <b>120/208VAC</b>: In <b>V~ AC</b> mode, place <b>Red</b> on <b>X1</b> and <b>Black</b> on <b>X0 (Neutral)</b> for 120V, or <b>Black</b> on <b>X2</b> for 208V.`;
+            } else {
+                msg.innerHTML = `480V 3-Phase Lug: In <b>V~ AC</b> mode, place <b>Red</b> on <b>${pin}</b> and <b>Black</b> on another phase (e.g., L2/L3) for <b>480V L-L</b>, or on <b>GND BUS</b> for <b>277V L-G</b>.`;
+            }
+        }
+
+        /* Drag-and-Drop Multimeter Leads Engine */
+        function startDragLead(color, e) {
+            e.preventDefault();
+            draggingLead = color;
+            probes[color].attachedLugId = null;
+            updateLugHighlights();
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            if (!draggingLead) return;
+            const canvasRect = document.getElementById('canvas').getBoundingClientRect();
+            probes[draggingLead].x = e.clientX - canvasRect.left;
+            probes[draggingLead].y = e.clientY - canvasRect.top;
+            renderLeadsSVG();
+
+            // Highlight nearest lug within snap radius
+            document.querySelectorAll('.lug-pin').forEach(el => el.classList.remove('drag-hover'));
+            const nearest = findNearestLug(e.clientX, e.clientY, 26);
+            if (nearest) nearest.classList.add('drag-hover');
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (!draggingLead) return;
+            document.querySelectorAll('.lug-pin').forEach(el => el.classList.remove('drag-hover'));
+            const nearest = findNearestLug(e.clientX, e.clientY, 28);
+            if (nearest) {
+                probes[draggingLead].attachedLugId = nearest.id;
+                snapProbeToLug(draggingLead);
+            } else {
+                parkSingleProbe(draggingLead);
+            }
+            draggingLead = null;
+            updateLugHighlights();
+            renderLeadsSVG();
+            evaluateProbes();
+        });
+
+        function findNearestLug(clientX, clientY, maxDist) {
+            let bestEl = null;
+            let bestDist = maxDist;
+            document.querySelectorAll('.lug-pin').forEach(el => {
+                const r = el.getBoundingClientRect();
+                const cx = r.left + r.width / 2;
+                const cy = r.top + r.height / 2;
+                const dist = Math.hypot(clientX - cx, clientY - cy);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestEl = el;
+                }
+            });
+            return bestEl;
+        }
+
+        function snapProbeToLug(color) {
+            const lugId = probes[color].attachedLugId;
+            if (!lugId) return;
+            const lugEl = document.getElementById(lugId);
+            const canvasEl = document.getElementById('canvas');
+            if (!lugEl || !canvasEl) return;
+            const r = lugEl.getBoundingClientRect();
+            const c = canvasEl.getBoundingClientRect();
+            probes[color].x = r.left - c.left + r.width / 2;
+            probes[color].y = r.top - c.top + r.height / 2 - 6;
+        }
+
+        function parkSingleProbe(color) {
+            const canvas = document.getElementById('canvas').getBoundingClientRect();
+            const jack = document.getElementById(color === 'red' ? 'jack-vohm' : 'jack-com').getBoundingClientRect();
+            probes[color].attachedLugId = null;
+            probes[color].x = jack.left - canvas.left + (color === 'red' ? 28 : -16);
+            probes[color].y = jack.top - canvas.top - 36;
+        }
+
+        function resetProbes() {
+            parkSingleProbe('black');
+            parkSingleProbe('red');
+            updateLugHighlights();
+            renderLeadsSVG();
+            evaluateProbes();
+        }
+
+        function updateLugHighlights() {
+            document.querySelectorAll('.lug-pin').forEach(el => {
+                el.classList.remove('probed-red', 'probed-black');
+            });
+            if (probes.red.attachedLugId) {
+                const el = document.getElementById(probes.red.attachedLugId);
+                if (el) el.classList.add('probed-red');
+            }
+            if (probes.black.attachedLugId) {
+                const el = document.getElementById(probes.black.attachedLugId);
+                if (el) el.classList.add('probed-black');
+            }
+        }
+
+        function renderLeadsSVG() {
+            const canvas = document.getElementById('canvas').getBoundingClientRect();
+            ['black', 'red'].forEach(color => {
+                if (probes[color].attachedLugId && draggingLead !== color) {
+                    snapProbeToLug(color);
+                }
+                const jack = document.getElementById(color === 'red' ? 'jack-vohm' : 'jack-com').getBoundingClientRect();
+                const startX = jack.left - canvas.left + jack.width / 2;
+                const startY = jack.top - canvas.top + 12;
+                const tipX = probes[color].x;
+                const tipY = probes[color].y;
+                const handleTopY = tipY - 26;
+
+                // Natural curved test lead path
+                const ctrl1X = startX;
+                const ctrl1Y = Math.max(startY + 70, handleTopY + 60);
+                const ctrl2X = tipX - 30;
+                const ctrl2Y = handleTopY - 40;
+                const d = `M ${startX} ${startY} C ${ctrl1X} ${ctrl1Y}, ${ctrl2X} ${ctrl2Y}, ${tipX} ${handleTopY}`;
+
+                document.getElementById(`lead-${color}-wire`).setAttribute('d', d);
+                document.getElementById(`lead-${color}-highlight`).setAttribute('d', d);
+                document.getElementById(`probe-${color}-handle`).setAttribute('transform', `translate(${tipX}, ${tipY})`);
+            });
+        }
+
+        function setMeterMode(mode, btn) {
+            meterMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const labels = {
+                VAC: 'MODE: V~ AC',
+                VDC: 'MODE: V⎓ DC',
+                AMP: 'MODE: A~ CLAMP',
+                OHM: 'MODE: Ω CONT'
+            };
+            document.getElementById('meter-mode-label').innerText = labels[mode];
+            evaluateProbes();
+        }
+
+        /* Electrical State & Probe Order Validation Engine */
+        function evaluateProbes() {
+            const readout = document.getElementById('meter-readout');
+            const sub = document.getElementById('meter-target-label');
+            const box = document.getElementById('probe-guide-box');
+            const title = document.getElementById('guide-status-title');
+            const badge = document.getElementById('guide-badge');
+            const msg = document.getElementById('guide-message');
+
+            const redEl = probes.red.attachedLugId ? document.getElementById(probes.red.attachedLugId) : null;
+            const blkEl = probes.black.attachedLugId ? document.getElementById(probes.black.attachedLugId) : null;
+
+            const setValid = (reading, subtitle, explanation) => {
+                readout.innerText = reading;
+                sub.innerText = subtitle;
+                box.className = 'guide-box valid';
+                title.innerText = 'CORRECT PROBE ORDER';
+                badge.innerText = 'GREEN • OK';
+                msg.innerHTML = explanation;
+            };
+
+            const setInvalid = (reading, subtitle, warning) => {
+                readout.innerText = reading;
+                sub.innerText = subtitle;
+                box.className = 'guide-box invalid';
+                title.innerText = 'INCORRECT MEASUREMENT';
+                badge.innerText = 'RED • ERROR';
+                msg.innerHTML = warning;
+            };
+
+            // Neither or only one lead placed
+            if (!redEl || !blkEl) {
+                box.className = 'guide-box';
+                title.innerText = 'PROBE PLACEMENT GUIDE';
+                badge.innerText = redEl || blkEl ? '1 LEAD SET' : 'READY';
+                readout.innerText = meterMode === 'OHM' ? 'OL Ω' : (meterMode === 'AMP' ? '0.0 A' : '0.0 V');
+                sub.innerText = !redEl && !blkEl ? 'Drag Red & Black leads to lugs' : 'Attach second lead to complete circuit';
+
+                if (meterMode === 'VAC') {
+                    msg.innerHTML = '<b>AC Voltage:</b> Place <b>Red (V/Ω)</b> on a phase lug (L1/L2/L3 or X1) and <b>Black (COM)</b> on a reference phase, Neutral (X0), or Ground Bus.';
+                } else if (meterMode === 'VDC') {
+                    msg.innerHTML = '<b>DC Control Voltage:</b> Place <b>Red (V/Ω)</b> on <b>24VDC V+</b> and <b>Black (COM)</b> on <b>24VDC COM</b> on the BMS/PLC module.';
+                } else if (meterMode === 'OHM') {
+                    msg.innerHTML = '<b>Continuity (Ω):</b> Turn <b>Disconnect OFF</b> first! Place Red on Line side (L1) and Black on Load side (T1) of a fuse or breaker.';
+                } else {
+                    msg.innerHTML = '<b>Current Clamp:</b> Place leads across a live load terminal (Starter T1/T2/T3 or MCCB T1/T2/T3) to read running amperage.';
+                }
+                return;
+            }
+
+            // Same terminal check
+            if (redEl.id === blkEl.id) {
+                setInvalid('0.00', 'Shorted on same lug', 'Both Red and Black probes are on <b>' + redEl.dataset.label + '</b>. Move the Black (COM) lead to a separate phase, neutral, or load terminal.');
+                return;
+            }
+
+            const rComp = redEl.dataset.comp;
+            const bComp = blkEl.dataset.comp;
+            const rPin = redEl.dataset.pin;
+            const bPin = blkEl.dataset.pin;
+
+            const hasLine = disconnectClosed && Boolean(document.getElementById('comp-disc'));
+            const hasMccb = hasLine && (!document.getElementById('comp-mccb') || state.mccbClosed);
+            const allFusesOk = state.fusesOk.every(Boolean);
+
+            // Helper: determine if a lug is energized
+            const isLugLive = (comp, pin) => {
+                if (!hasLine) return false;
+                if (comp === 'disconnect') return true;
+                if (comp === 'mccb') return pin.startsWith('L') ? hasLine : hasMccb;
+                if (comp === 'fuseblock') {
+                    const idx = pin.endsWith('1') ? 0 : (pin.endsWith('2') ? 1 : 2);
+                    return pin.startsWith('L') ? hasMccb : (hasMccb && state.fusesOk[idx]);
+                }
+                if (comp === 'xfmr' || comp === 'starter' || comp === 'plc') {
+                    return hasMccb && allFusesOk;
+                }
+                return false;
+            };
+
+            const redLive = isLugLive(rComp, rPin);
+            const blkLive = isLugLive(bComp, bPin);
+
+            // MODE 1: V~ AC
+            if (meterMode === 'VAC') {
+                if (rPin === 'V+' || rPin === 'COM' || bPin === 'V+' || bPin === 'COM') {
+                    setInvalid('0.0 V', 'DC circuit selected in AC mode', 'You are probing <b>24VDC</b> control terminals while the meter is set to <b>V~ AC</b>. Switch the meter to <b>V⎓ DC</b>.');
+                    return;
+                }
+                if (rPin === 'GND' && bPin !== 'GND') {
+                    setInvalid('-277.0 V', 'Reversed reference order', 'Put the <b>Black (COM)</b> lead on the <b>GND BUS</b> and the <b>Red (V/Ω)</b> lead on the hot phase lug.');
+                    return;
+                }
+                // Secondary Transformer / PLC 120V/208V
+                if (rComp === 'xfmr' && rPin.startsWith('X')) {
+                    const live = isLugLive('xfmr', rPin);
+                    if (bPin === 'X0' || bPin === 'GND') {
+                        setValid(live ? '120.1 V' : '0.0 V', `${redEl.dataset.label} → ${blkEl.dataset.label}`,
+                            live ? 'Valid <b>120VAC Line-to-Neutral</b> secondary measurement.' : 'Correct lead placement, but primary 480V power is currently OFF.');
+                    } else if (bComp === 'xfmr' && bPin.startsWith('X')) {
+                        setValid(live ? '208.2 V' : '0.0 V', `${redEl.dataset.label} → ${blkEl.dataset.label}`,
+                            live ? 'Valid <b>208VAC Line-to-Line</b> secondary measurement.' : 'Correct lead placement, but primary 480V power is currently OFF.');
+                    } else {
+                        setInvalid('ERR', 'Cross-voltage reference', 'Do not reference a <b>120/208V secondary</b> terminal against a 480V primary lug. Keep Black on <b>X0</b> or <b>X2</b>.');
+                    }
+                    return;
+                }
+                if (rComp === 'plc' && rPin === '120VAC') {
+                    const live = isLugLive('plc', '120VAC');
+                    if (bPin === 'NEU' || bPin === 'GND') {
+                        setValid(live ? '120.0 V' : '0.0 V', 'BMS 120VAC Supply',
+                            live ? 'Valid <b>120VAC</b> control power reading across L1 and Neutral.' : 'Correct lead placement; energize upstream disconnect/breaker to read 120VAC.');
+                    } else {
+                        setInvalid('ERR', 'Invalid neutral reference', 'Place the <b>Black (COM)</b> lead on <b>120VAC NEU</b> or <b>GND BUS</b> to measure BMS control voltage.');
+                    }
+                    return;
+                }
+                // 480V Line-to-Ground
+                if (bPin === 'GND') {
+                    setValid(redLive ? '277.1 V' : '0.0 V', `${redEl.dataset.label} → GND`,
+                        redLive ? 'Valid <b>277VAC Phase-to-Ground</b> reading on a 480Y/277V system.' : 'Valid probe order (Phase to Ground). Circuit is currently de-energized (0V).');
+                    return;
+                }
+                // 480V Line-to-Line
+                const bothLive = redLive && blkLive;
+                setValid(bothLive ? '480.3 V' : (redLive || blkLive ? '277.0 V (1Ø)' : '0.0 V'),
+                    `${redEl.dataset.label} → ${blkEl.dataset.label}`,
+                    bothLive ? 'Valid <b>480VAC Phase-to-Phase</b> measurement.' :
+                    (redLive || blkLive ? '<b>Open phase detected!</b> One phase is live while the other is dead (check blown fuse or tripped breaker).' :
+                    'Valid probe order, but upstream disconnect/breaker is OFF (0.0 V).'));
+                return;
+            }
+
+            // MODE 2: V⎓ DC
+            if (meterMode === 'VDC') {
+                if (rPin === 'V+' && bPin === 'COM') {
+                    const live = isLugLive('plc', 'V+');
+                    setValid(live ? '24.02 V' : '0.00 V', 'BMS 24VDC Power',
+                        live ? 'Valid <b>+24.02 VDC</b> reading with proper polarity (Red on V+, Black on COM).' : 'Correct lead placement; turn on main power to energize the 24VDC supply.');
+                } else if (rPin === 'COM' && bPin === 'V+') {
+                    setInvalid('-24.02 V', 'Reversed DC polarity', 'Leads are backwards! Place <b>Red (V/Ω)</b> on <b>24VDC V+</b> and <b>Black (COM)</b> on <b>24VDC COM</b>.');
+                } else {
+                    setInvalid('0.00 V', 'AC terminals probed in DC mode', 'These are <b>AC power lugs</b>. Either switch meter to <b>V~ AC</b> or move leads to <b>24VDC V+ / COM</b>.');
+                }
+                return;
+            }
+
+            // MODE 3: Ω CONT
+            if (meterMode === 'OHM') {
+                if (redLive || blkLive) {
+                    setInvalid('HAZARD!', 'LIVE CIRCUIT IN OHM MODE', '<b>STOP:</b> Never check continuity on an energized circuit! Open the <b>480V Disconnect</b> first so power is OFF.');
+                    return;
+                }
+                if (rComp === bComp && rPin.startsWith('L') && bPin.startsWith('T') && rPin[1] === bPin[1]) {
+                    let intact = true;
+                    if (rComp === 'mccb') intact = state.mccbClosed;
+                    if (rComp === 'fuseblock') {
+                        const idx = parseInt(rPin[1], 10) - 1;
+                        intact = state.fusesOk[idx];
+                    }
+                    setValid(intact ? '0.1 Ω' : 'OL (OPEN)', `${redEl.dataset.label} → ${blkEl.dataset.label}`,
+                        intact ? 'Valid continuity check with power isolated: <b>Closed path (0.1 Ω)</b>.' :
+                        'Valid continuity check: <b>Open circuit (OL)</b> — fuse is blown or breaker is tripped.');
+                } else {
+                    setInvalid('OL Ω', 'Invalid continuity path', 'To test continuity across a protective device, place <b>Red on Line (L)</b> and <b>Black on Load (T)</b> of the <b>same phase</b> (e.g., L1 to T1).');
+                }
+                return;
+            }
+
+            // MODE 4: A~ CLAMP
+            if (meterMode === 'AMP') {
+                const running = hasMccb && allFusesOk && Boolean(document.getElementById('comp-starter'));
+                if (rComp === 'starter' || rComp === 'mccb' || rComp === 'fuseblock') {
+                    setValid(running ? '28.4 A' : '0.0 A', `Load Current (${redEl.dataset.label})`,
+                        running ? 'Valid 3-phase motor load current reading (<b>28.4 A</b>).' : 'Valid load test point; energize disconnect and install/close starter to draw current.');
+                } else {
+                    setInvalid('0.0 A', 'No load current on control/ground lug', 'Move leads to a <b>480V MCCB, Fuse, or Motor Starter</b> power lug to measure running current.');
+                }
+            }
+        }
+
+        function toggleWiring() {
+            showWires = !showWires;
+            const btnSmall = document.querySelector('#wire-toggle-btn small');
+            btnSmall.innerText = showWires ? 'ON' : 'OFF';
+            btnSmall.style.color = showWires ? '#4caf50' : '#f44336';
+            drawWires();
+        }
+
+        function drawWires() {
+            const svg = document.getElementById('wire-layer');
+            svg.innerHTML = '';
+            if (!showWires) return;
+
+            const backplateRect = document.getElementById('backplate').getBoundingClientRect();
+            const getCenter = (id) => {
+                const el = document.getElementById(id);
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return {
+                    x: r.left - backplateRect.left + r.width / 2,
+                    y: r.top - backplateRect.top + r.height / 2
+                };
+            };
+
+            const disc = getCenter('comp-disc');
+            const mccb = getCenter('comp-mccb');
+            const fuse = getCenter('comp-fuse');
+            const xfmr = getCenter('comp-xfmr');
+            const starter = getCenter('comp-starter');
+            const plc = getCenter('comp-plc');
+
+            const draw480VRun = (p1, p2) => {
+                if (!p1 || !p2) return;
+                const activeColors = ['#8d5524', '#ff6f00', '#ffd600'];
+                const deadColors = ['#5c432c', '#6e4726', '#6e6426'];
+                [-6, 0, 6].forEach((offset, idx) => {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const midY = (p1.y + p2.y) / 2 + offset;
+                    const d = `M ${p1.x + offset} ${p1.y} L ${p1.x + offset} ${midY} L ${p2.x + offset} ${midY} L ${p2.x + offset} ${p2.y}`;
+                    path.setAttribute('d', d);
+                    path.setAttribute('stroke', disconnectClosed ? activeColors[idx] : deadColors[idx]);
+                    path.setAttribute('stroke-width', '3');
+                    path.setAttribute('fill', 'none');
+                    svg.appendChild(path);
+                });
+            };
+
+            const draw208StepDownRun = (p1, p2) => {
+                if (!p1 || !p2) return;
+                const energized = disconnectClosed && state.mccbClosed;
+                const activeColors = ['#18181b', '#d50000', '#2979ff', '#f5f5f5'];
+                const deadColors = ['#333', '#5c2222', '#233b5c', '#757575'];
+                [-9, -3, 3, 9].forEach((offset, idx) => {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const midY = (p1.y + p2.y) / 2 + offset;
+                    const d = `M ${p1.x + offset} ${p1.y} L ${p1.x + offset} ${midY} L ${p2.x + offset} ${midY} L ${p2.x + offset} ${p2.y}`;
+                    path.setAttribute('d', d);
+                    path.setAttribute('stroke', energized ? activeColors[idx] : deadColors[idx]);
+                    path.setAttribute('stroke-width', '2.5');
+                    path.setAttribute('fill', 'none');
+                    svg.appendChild(path);
+                });
+            };
+
+            if (disc && mccb) draw480VRun({ x: 0, y: disc.y }, mccb);
+            if (mccb && fuse) draw480VRun(mccb, fuse);
+            if (fuse && xfmr) draw480VRun(fuse, xfmr);
+            else if (mccb && xfmr) draw480VRun(mccb, xfmr);
+
+            if (fuse && starter) draw480VRun(fuse, starter);
+            else if (mccb && starter) draw480VRun(mccb, starter);
+
+            if (xfmr && plc) draw208StepDownRun(xfmr, plc);
+
+            const gndX = backplateRect.width - 55;
+            const gndY = backplateRect.height - 46;
+            [mccb, xfmr, starter, plc].forEach(comp => {
+                if (!comp) return;
+                const gPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                const d = `M ${comp.x + 25} ${comp.y + 20} L ${gndX} ${comp.y + 20} L ${gndX} ${gndY}`;
+                gPath.setAttribute('d', d);
+                gPath.setAttribute('stroke', '#00c853');
+                gPath.setAttribute('stroke-width', '1.8');
+                gPath.setAttribute('opacity', '0.75');
+                gPath.setAttribute('fill', 'none');
+                svg.appendChild(gPath);
+            });
+
+            renderLeadsSVG();
+        }
+
+        function clearEnclosure() {
+            ['comp-disc', 'comp-mccb', 'comp-fuse', 'comp-xfmr', 'comp-starter', 'comp-plc'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.remove();
+            });
+            disconnectClosed = false;
+            state.mccbClosed = true;
+            state.fusesOk = [true, true, true];
+            resetProbes();
+            drawWires();
+        }
+
+        function loadCabinet(type) {
+            clearEnclosure();
+            addExternalComponent('disconnect');
+            addInternalComponent('mccb');
+            addInternalComponent('fuseblock');
+            if (type === 'chiller') {
+                addInternalComponent('starter');
+            } else {
+                addInternalComponent('xfmr');
+                addInternalComponent('plc');
+            }
+            setTimeout(() => {
+                drawWires();
+                resetProbes();
+            }, 60);
+        }
+
+        window.addEventListener('resize', () => {
+            drawWires();
+            renderLeadsSVG();
+        });
+
+        window.addEventListener('load', () => {
+            loadCabinet('boiler');
+        });
+    </script>
+</body>
+</html>
