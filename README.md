@@ -9,6 +9,12 @@ An interactive 480V control cabinet for practicing safe multimeter checks. Open 
 - Switch to **clamp** mode and click a wire to read its current.
 - Flip the disconnect and breaker, turn the HAND/OFF selector, blow fuses or trip the overload to create faults.
 
+## Getting around
+- Point at any part (or tap it on a phone) for a quick summary, then **Learn more** for a full breakdown.
+- In a close-up, drag to move the drawing, and use **＋ / －**, the mouse wheel or a pinch to zoom. **⤢ Full cabinet** (or Esc) goes back.
+- **Highlight** buttons above the cabinet show one circuit at a time: 480V power, 120V control, 24V DC or ground.
+- **Theme** follows your device's light or dark setting. Press it to pick light or dark yourself.
+
 ## Wiring used
 Feeder → flange disconnect → main breaker → Class J branch fuses → starter (contactor + overload) → motor terminals.
 The control transformer (480V → 120V, fused primary) is tapped off the main breaker. X1 (red) feeds HAND/OFF → coil A1, A2 → OL 95-96 → X2 (white, bonded to ground). A 24VDC supply feeds the BMS controller (blue). Equipment grounds are green.
