@@ -261,7 +261,7 @@
   .zoom-ctrls button.exit:hover { background: #00a3b3; }
 
   /* Inside-the-contactor view in the starter close-up */
-  #inside-view { display: none; position: absolute; left: 10px; bottom: 10px; z-index: 30; width: 270px; background: #fafafa; color: #1b1b1b; border: 2px solid #15151d; border-radius: 10px; box-shadow: 0 6px 16px rgba(0,0,0,0.4); font-size: 0.7rem; line-height: 1.35; }
+  #inside-view { display: none; margin: 0 0 10px; background: #fafafa; color: #1b1b1b; border: 3px solid #15151d; border-radius: 10px; font-size: 0.7rem; line-height: 1.35; }
   #inside-view.show { display: block; }
   #inside-view.collapsed .iv-body { display: none; }
   .iv-head { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; background: #263238; color: #fff; border-radius: 8px 8px 0 0; }
@@ -283,7 +283,9 @@
   #part-tip.show { display: block; }
   #part-tip b { color: #ffcc66; }
   .tip-actions { display: flex; gap: 6px; margin-top: 8px; }
-  .tip-actions button { margin: 0; justify-content: center; font-size: 0.72rem; padding: 6px 8px; background: #37474f; }
+  .tip-actions { flex-wrap: wrap; }
+  .tip-actions button { margin: 0; justify-content: center; font-size: 0.72rem; padding: 8px 8px; background: #37474f; flex: 1 1 auto; min-height: 34px; }
+  .tip-actions button.tip-remove { background: #8e2424; }
   #learn { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
   #learn.show { display: flex; }
   .cons-card { background: #fff; color: #1b1b1b; border-radius: 14px; max-width: 460px; width: 100%; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
@@ -387,6 +389,16 @@
   .lug-pin.probed-red .lug-tag, .lug-pin.probed-black .lug-tag { display: block; }
   body.zoomed .hw-node.focus .lug-tag { display: block; font-size: 0.45rem; padding: 1px 3px; bottom: 17px; }
   body.zoomed .hw-node.focus .lug-pin.low .lug-tag { bottom: auto; top: 17px; }
+  /* Labels that stay on screen show just the terminal name, so they never cover their neighbours.
+     Pointing at a terminal shows its full label on top of everything. */
+  .lug-tag .lt-short { display: none; }
+  .lug-pin.probed-red .lt-full, .lug-pin.probed-black .lt-full,
+  body.zoomed .hw-node.focus .lt-full { display: none; }
+  .lug-pin.probed-red .lt-short, .lug-pin.probed-black .lt-short,
+  body.zoomed .hw-node.focus .lt-short { display: inline; }
+  .lug-pin:hover { z-index: 25; }
+  .lug-pin:hover .lt-full, .lug-pin.drag-hover .lt-full { display: inline !important; }
+  .lug-pin:hover .lt-short, .lug-pin.drag-hover .lt-short { display: none !important; }
 
   .remove-mark {
     position: absolute; top: -10px; right: -10px; z-index: 5;
@@ -681,7 +693,6 @@
       </svg>
 
       <div id="frame-wrap">
-        <div id="inside-view"></div>
         <div class="zoom-ctrls">
           <button onclick="zoomBy(1.25)" title="Zoom in" aria-label="Zoom in">＋</button>
           <button onclick="zoomBy(0.8)" title="Zoom out" aria-label="Zoom out">－</button>
@@ -710,6 +721,8 @@
           <button class="mode-btn" data-mode="OHM" onclick="setMeterMode('OHM', this)">Ω CONT</button>
           <button class="mode-btn off" data-mode="OFF" onclick="setMeterMode('OFF', this)">OFF</button>
         </div>
+        <!-- shown beside the drawing in the starter close-up, so it never covers the cabinet -->
+        <div id="inside-view"></div>
         <div class="guide-box" id="probe-guide-box">
           <div class="guide-header">
             <span id="guide-status-title">PROBE PLACEMENT GUIDE</span>
@@ -759,10 +772,10 @@ const OUTER_W = FRAME_W + 2 * BORDER, OUTER_H = FRAME_H + 2 * BORDER;
 
 // Horizontal wire ducts (y = top edge). Rows of parts sit between them.
 const DUCTS = {
-  DA: { y: 14,  h: 30, label: 'LINE DUCT' },
-  DB: { y: 252, h: 30, label: '480V LOAD / 120VAC CONTROL DUCT' },
-  DC: { y: 528, h: 30, label: 'MOTOR LOAD / 24VDC / GROUND DUCT' },
-  DD: { y: 800, h: 30, label: 'FIELD WIRING DUCT' }
+  DA: { y: 14,  h: 30, label: 'LINE DUCT', short: 'LINE' },
+  DB: { y: 252, h: 30, label: '480V LOAD / 120VAC CONTROL DUCT', short: '480V / 120V' },
+  DC: { y: 528, h: 30, label: 'MOTOR LOAD / 24VDC / GROUND DUCT', short: 'MOTOR / 24V / GND' },
+  DD: { y: 800, h: 30, label: 'FIELD WIRING DUCT', short: 'FIELD' }
 };
 const VDUCT = { x: 146, w: 30 };       // left vertical duct
 const DUCT_X0 = 146, DUCT_X1 = 862;
@@ -1435,7 +1448,7 @@ function renderStatic() {
   const bp = document.getElementById('backplate');
   let h = '';
   Object.values(DUCTS).forEach(d => {
-    h += `<div class="duct" style="left:${DUCT_X0 - 140}px; top:${d.y - 6}px; width:${DUCT_X1 - DUCT_X0}px; height:${d.h}px;"><span>${d.label}</span></div>`;
+    h += `<div class="duct" style="left:${DUCT_X0 - 140}px; top:${d.y - 6}px; width:${DUCT_X1 - DUCT_X0}px; height:${d.h}px;"></div>`;
   });
   h += `<div class="duct v" style="left:${VDUCT.x - 140}px; top:${DUCTS.DA.y - 6}px; width:${VDUCT.w}px; height:${DUCTS.DD.y + DUCTS.DD.h - DUCTS.DA.y}px;"></div>`;
   bp.innerHTML = h;
@@ -1452,14 +1465,13 @@ function renderParts() {
       el.className = 'hw-node';
       el.dataset.key = k;
       el.style.cssText = `left:${p.slot.x}px; top:${p.slot.y}px; width:${p.slot.w}px; height:${p.slot.h}px;`;
-      let inner = `<div class="art"></div><div class="part-tag">${p.short} · ${p.title}</div>`;
+      let inner = `<div class="art"></div>`;   // the part's name shows in its summary bubble
       p.zones.forEach(z => {
         inner += `<div class="zone" title="${z.title}" style="left:${z.x}px; top:${z.y}px; width:${z.w}px; height:${z.h}px;" onclick="zoneAction('${z.action}')"></div>`;
       });
       p.lugs.forEach(l => {
-        inner += `<div class="lug-pin${l.y > p.slot.h / 2 ? ' low' : ''}" data-lug="${k}.${l.pin}" style="left:${l.x}px; top:${l.y}px;" onclick="hintForLug('${k}.${l.pin}')"><span class="lug-tag">${l.label}</span></div>`;
+        inner += `<div class="lug-pin${l.y > p.slot.h / 2 ? ' low' : ''}" data-lug="${k}.${l.pin}" style="left:${l.x}px; top:${l.y}px;" onclick="hintForLug('${k}.${l.pin}')"><span class="lug-tag"><span class="lt-full">${l.label}</span><span class="lt-short">${l.pin}</span></span></div>`;
       });
-      inner += `<span class="remove-mark" title="Remove ${p.title}" onclick="toggleComponent('${k}')">×</span>`;
       el.innerHTML = inner;
       el.querySelector('.art').addEventListener('click', ev => partArtClick(k, ev.currentTarget));
       wirePartTips(el, k);
@@ -1496,11 +1508,37 @@ function routeWire(w, lanes) {
   return `M ${A.x} ${A.y} V ${yA} H ${vx} V ${yB} H ${B.x} V ${B.y}`;
 }
 
+// Duct names go in the free stretch at the right end of each duct, past the last wire,
+// so no wire ever runs over them. A shorter name is used when space is tight.
+function ductLabels(routes) {
+  const segs = [];
+  routes.forEach(d => {
+    let x = 0, y = 0;
+    (d.match(/[MVH]\s*-?[\d.]+(?:\s+-?[\d.]+)?/g) || []).forEach(c => {
+      const n = c.slice(1).trim().split(/\s+/).map(Number);
+      if (c[0] === 'M') { x = n[0]; y = n[1]; }
+      else if (c[0] === 'V') { segs.push([x, Math.min(y, n[0]), x, Math.max(y, n[0])]); y = n[0]; }
+      else { segs.push([Math.min(x, n[0]), y, Math.max(x, n[0]), y]); x = n[0]; }
+    });
+  });
+  const CH = 5.4;   // width of one character at this size
+  let h = '';
+  Object.values(DUCTS).forEach(dd => {
+    const top = dd.y - 6, bot = top + dd.h;
+    let maxX = DUCT_X0;
+    segs.forEach(([x0, y0, x1, y1]) => { if (y0 <= bot && y1 >= top) maxX = Math.max(maxX, x1); });
+    const right = DUCT_X1 - 8, room = right - (maxX + 8);
+    const text = dd.label.length * CH <= room ? dd.label : dd.short.length * CH <= room ? dd.short : '';
+    if (text) h += `<text x="${right}" y="${top + dd.h / 2 + 3}" font-size="8.8" font-weight="800" font-family="Segoe UI, Arial, sans-serif" text-anchor="end" fill="#3a3a3a" letter-spacing="0.5" pointer-events="none">${text}</text>`;
+  });
+  return h;
+}
+
 function drawWires() {
   const svg = document.getElementById('wire-layer');
-  if (!S.showWires) { svg.innerHTML = ''; return; }
+  if (!S.showWires) { svg.innerHTML = ductLabels([]); return; }
   const lanes = {};
-  let h = '';
+  let h = '', sleeves = '';   // wire number sleeves go on top of every wire, so none gets covered
   // the highlighted circuit is drawn last, so it sits on top
   const order = wires.map((w, i) => i).sort((a, b) =>
     (CIRCUIT_OF[wires[a].kind] === S.circuit) - (CIRCUIT_OF[wires[b].kind] === S.circuit) || a - b);
@@ -1522,16 +1560,20 @@ function drawWires() {
     // wire number sleeve next to the terminal it lands on
     const A = lugPos(w.b);
     if (A.y > 0) {
-      const ty = lugDef(w.b).side === 'top' ? A.y - 15 : A.y + 15;
-      h += `<g pointer-events="none"><rect x="${A.x - 11}" y="${ty - 5}" width="22" height="10" rx="2" fill="#fff" stroke="${OUT}" stroke-width="1"/>` +
+      // sits just outside the part, so it never covers the drawing
+      const ty = lugDef(w.b).side === 'top' ? A.y - 21 : A.y + 21;
+      const sw = Math.max(14, String(w.label).length * 4.6 + 6);
+      sleeves += `<g pointer-events="none" opacity="${op}"><rect x="${A.x - sw / 2}" y="${ty - 5}" width="${sw}" height="10" rx="2" fill="#fff" stroke="${OUT}" stroke-width="1"/>` +
            `<text x="${A.x}" y="${ty + 2.5}" font-size="7" font-weight="800" font-family="Arial" text-anchor="middle" fill="${OUT}">${w.label}</text></g>`;
     }
     h += `</g>`;
   });
+  h += sleeves;
   // feeder entry hub
   const disc = S.present.has('disc');
   h += `<rect x="${disc ? 14 : 142}" y="-8" width="${disc ? 82 : 40}" height="10" rx="3" fill="#78909c" stroke="${OUT}" stroke-width="2"/>`;
-  h += `<text x="${disc ? 55 : 162}" y="10" font-size="7" font-weight="800" fill="${disc ? '#cfd8dc' : '#37474f'}" text-anchor="middle" font-family="Arial">FEEDER</text>`;
+  // beside the entry hub, clear of the feeder wires
+  h += `<text x="${disc ? 100 : 186}" y="0" font-size="7" font-weight="800" fill="${disc ? '#cfd8dc' : '#37474f'}" text-anchor="start" font-family="Arial">FEEDER</text>`;
   if (S.clamp && meterMode === 'AMP') {
     const { x, y } = S.clamp;
     h += `<g transform="translate(${x} ${y})" pointer-events="none">` +
@@ -1539,7 +1581,7 @@ function drawWires() {
          `<path d="M -14 0 A 14 14 0 1 1 14 0" stroke="${OUT}" stroke-width="2" fill="none"/>` +
          `<rect x="-6" y="10" width="12" height="18" rx="3" fill="#f5b800" stroke="${OUT}" stroke-width="2"/></g>`;
   }
-  svg.innerHTML = h;
+  svg.innerHTML = ductLabels(routes) + h;
 }
 
 function renderCodeCheck() {
@@ -2654,13 +2696,13 @@ function showTip(k, anchor) {
   if (!p || !info) return;
   tipKey = k;
   tip.innerHTML = `<b>${p.short} · ${p.title}</b><div>${info.summary}</div>
-    <div class="tip-actions"><button class="solid" onclick="tipZoom()">🔍 Close-up</button><button class="solid" onclick="openLearn('${k}')">📖 Learn more</button></div>`;
+    <div class="tip-actions"><button class="solid" onclick="tipZoom()">🔍 Close-up</button><button class="solid" onclick="openLearn('${k}')">📖 Learn more</button>${T.lesson ? '' : `<button class="solid tip-remove" onclick="tipRemove()" title="Take this part out of the cabinet">✕ Remove</button>`}</div>`;
   tip.classList.add('show');
   const r = anchor.getBoundingClientRect();
   const tw = tip.offsetWidth || 240, th = tip.offsetHeight || 110;
   let x = r.left + r.width / 2 - tw / 2;
-  let y = r.top - th - 8;
-  if (y < 6) y = r.bottom + 8;
+  let y = r.top - th + 6;            // touches the part, so there's no gap to cross on the way to it
+  if (y < 6) y = r.bottom - 6;
   x = Math.max(6, Math.min(x, window.innerWidth - tw - 6));
   y = Math.max(6, Math.min(y, window.innerHeight - th - 6));
   tip.style.left = x + 'px';
@@ -2671,6 +2713,15 @@ function hideTip(delay = 0) {
   tipTimer = setTimeout(() => { document.getElementById('part-tip').classList.remove('show'); tipKey = null; }, delay);
 }
 function tipZoom() { const k = tipKey; hideTip(); if (k) zoomTo(k); }
+function tipRemove() { const k = tipKey; hideTip(); if (k && S.present.has(k)) toggleComponent(k); }
+// The bubble stays open while the pointer is on it, and for a moment after leaving the part,
+// so there's time to reach Learn more.
+let tipIntent = null;
+(function keepTipOpen() {
+  const tip = document.getElementById('part-tip');
+  tip.addEventListener('pointerenter', () => { clearTimeout(tipTimer); clearTimeout(tipIntent); });
+  tip.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(350); });
+})();
 // Mouse: hover shows the summary, click zooms. Touch: first tap shows the summary, a second tap zooms.
 function partArtClick(k, el) {
   if (panMoved) { panMoved = false; return; }
@@ -2680,8 +2731,14 @@ function partArtClick(k, el) {
 }
 function wirePartTips(el, k) {
   const art = el.querySelector('.art');
-  art.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !draggingLead && !panning) showTip(k, art); });
-  art.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(250); });
+  art.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse' || draggingLead || panning) return;
+    clearTimeout(tipIntent);
+    if (tipKey === k) { clearTimeout(tipTimer); return; }
+    // a short pause before opening, so passing over a part on the way to a bubble doesn't swap it
+    tipIntent = setTimeout(() => showTip(k, art), tipKey ? 300 : 120);
+  });
+  art.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(tipIntent); if (tipKey === k) hideTip(500); } });
 }
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest || (!e.target.closest('#part-tip') && !e.target.closest('.hw-node .art'))) hideTip();
