@@ -25,6 +25,8 @@ Dangerous mistakes, like using the ohms setting on a live circuit, the DC settin
 
 ## Wiring used
 Feeder → flange disconnect → main breaker → Class J branch fuses → starter (contactor + overload) → motor terminals.
-The control transformer (480V → 120V, fused primary) is tapped off the main breaker. X1 (red) feeds HAND/OFF → coil A1, A2 → OL 95-96 → X2 (white, bonded to ground). A 24VDC supply feeds the BMS controller (blue). Equipment grounds are green.
+The control transformer (480V → 120V, fused primary) is tapped off the main breaker. X1 (red) feeds the HAND/OFF/AUTO selector → coil A1, A2 → OL 95-96 → X2 (white, bonded to ground). In AUTO the selector feeds the BMS relay output DO1, which powers the coil when the BMS run command is on (click the controller's screen). A 24VDC supply feeds the BMS controller (blue). Equipment grounds are green.
+
+The **Starter coil** button switches the coil between 120VAC (from the control transformer) and 24VDC (from the 24V supply, wired in blue). Lessons always use the 120VAC coil.
 
 The **Code Check** panel notes the NEC sections behind the layout (430.52, 430.72(C), 430.102, 250.119, 200.6). Phase colors brown/orange/yellow are industry practice, not an NEC rule. This is a training aid, not a substitute for the code book.

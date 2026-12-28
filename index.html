@@ -589,6 +589,7 @@
     <button id="btn-tb" onclick="toggleComponent('tb')"><span>🔩 Motor Terminals</span><small>Field</small></button>
     <button id="btn-gnd" onclick="toggleComponent('gnd')"><span>⏚ Ground Bus</span><small>EGC</small></button>
   </div>
+  <button id="btn-coil" onclick="toggleCoilV()" title="Switch the starter coil between 120VAC and 24VDC"><span>🧲 Starter coil</span><small>120VAC</small></button>
 
   <div class="section-label">View</div>
   <button onclick="toggleWiring()" id="wire-toggle-btn"><span>〰️ Show Wiring</span><small style="color:#4caf50">ON</small></button>
@@ -920,33 +921,35 @@ const PARTS = {
       { pin: 'L1', x: 24, y: 14, side: 'top', label: 'M1 L1 (1)', desc: 'Contactor line terminal 1, phase A.' },
       { pin: 'L2', x: 52, y: 14, side: 'top', label: 'M1 L2 (3)', desc: 'Contactor line terminal 3, phase B.' },
       { pin: 'L3', x: 80, y: 14, side: 'top', label: 'M1 L3 (5)', desc: 'Contactor line terminal 5, phase C.' },
-      { pin: '1',  x: 124, y: 14, side: 'top', label: 'HOA in (wire 1)', desc: 'HAND/OFF selector input, fed from CPT X1.' },
-      { pin: 'A1', x: 150, y: 14, side: 'top', label: 'Coil A1 (120V control)', desc: 'Contactor coil A1. Gets 120V control power when the selector is in HAND, and that pulls the contactor in.', inside: 'inside the starter, from the HAND/OFF selector' },
-      { pin: 'A2', x: 176, y: 14, side: 'top', label: 'Coil A2 (control return)', desc: 'Contactor coil A2. Factory jumpered to overload contact 95.', inside: 'factory jumper to OL 95' },
+      { pin: '1',  x: 120, y: 14, side: 'top', label: 'HOA in (wire 1)', desc: 'HAND/OFF/AUTO selector input, fed from the coil\'s control power: CPT X1 for a 120V coil, PS1 +24V for a 24V coil.' },
+      { pin: '3',  x: 141, y: 14, side: 'top', label: 'HOA AUTO out (wire 3)', desc: 'Selector AUTO contact output. In AUTO it sends control power to the BMS relay output, and the BMS decides when the motor runs.' },
+      { pin: 'A1', x: 162, y: 14, side: 'top', label: 'Coil A1', desc: 'Contactor coil A1. Gets control voltage in HAND, or from the BMS output in AUTO, and that pulls the contactor in.', inside: 'inside the starter, from the selector\'s HAND contact' },
+      { pin: 'A2', x: 183, y: 14, side: 'top', label: 'Coil A2 (control return)', desc: 'Contactor coil A2. Factory jumpered to overload contact 95.', inside: 'factory jumper to OL 95' },
       { pin: 'T1', x: 24, y: 200, side: 'bottom', label: 'OL T1 (2)', desc: 'Overload output T1 to the motor, phase A.' },
       { pin: 'T2', x: 52, y: 200, side: 'bottom', label: 'OL T2 (4)', desc: 'Overload output T2 to the motor, phase B.' },
       { pin: 'T3', x: 80, y: 200, side: 'bottom', label: 'OL T3 (6)', desc: 'Overload output T3 to the motor, phase C.' },
       { pin: '95', x: 150, y: 200, side: 'none', label: 'OL 95 (NC)', desc: 'Overload normally-closed contact 95. Opens when the overload trips.', inside: 'factory jumper from coil A2' },
-      { pin: '96', x: 176, y: 200, side: 'bottom', label: 'OL 96 (NC)', desc: 'Overload contact 96, returns to CPT X2.' }
+      { pin: '96', x: 176, y: 200, side: 'bottom', label: 'OL 96 (NC)', desc: 'Overload contact 96, the coil circuit\'s return: CPT X2 for a 120V coil, PS1 0V for a 24V coil.' }
     ],
     zones: [
-      { x: 128, y: 40, w: 50, h: 50, title: 'Turn the HAND / OFF selector', action: 'hoa' },
+      { x: 128, y: 40, w: 23, h: 50, title: 'Turn the selector toward HAND (or back to OFF)', action: 'hoa' },
+      { x: 151, y: 40, w: 27, h: 50, title: 'Turn the selector toward AUTO (or back to OFF)', action: 'hoaAuto' },
       { x: 100, y: 146, w: 44, h: 34, title: 'Trip / reset the overload', action: 'ol' }
     ],
     draw: (S) => {
-      const hand = S.hoa === 'HAND', pulled = S.coil;
+      const hand = S.hoa === 'HAND', auto = S.hoa === 'AUTO', pulled = S.coil;
       let g = shadow(6, 26, 104, 110) + box(6, 26, 104, 110, '#e3e3e3', 10) + shine(6, 26, 104, 110);
       g += box(4, 2, 104, 26, '#37474f', 6);
       [24, 52, 80].forEach(x => { g += lugSeat(x, 14); });
       g += box(18, 40, 80, 40, '#bdbdbd', 6, 2.5) + box(30, pulled ? 52 : 46, 56, 18, pulled ? '#43a047' : '#9e9e9e', 4, 2.5);
       g += txt(58, pulled ? 64 : 58, pulled ? 'PULLED IN' : 'OPEN', 7, '#fff');
-      g += txt(58, 100, 'CONTACTOR', 8) + txt(58, 112, 'NEMA 2 · 120V COIL', 6.5, '#555');
-      g += box(110, 2, 82, 26, '#37474f', 6) + lugSeat(124, 14) + lugSeat(150, 14) + lugSeat(176, 14);
+      g += txt(58, 100, 'CONTACTOR', 8) + txt(58, 112, S.coilV === '24' ? 'NEMA 2 · 24VDC COIL' : 'NEMA 2 · 120V COIL', 6.5, '#555');
+      g += box(109, 2, 86, 26, '#37474f', 6) + lugSeat(120, 14) + lugSeat(141, 14) + lugSeat(162, 14) + lugSeat(183, 14);
       g += box(112, 34, 78, 64, '#263238', 8);
       g += `<circle cx="151" cy="66" r="19" fill="#15151d" stroke="#90a4ae" stroke-width="3"/>`;
-      g += `<g transform="rotate(${hand ? -45 : 0} 151 66)"><rect x="147" y="48" width="8" height="26" rx="3" fill="#eceff1" stroke="${OUT}" stroke-width="1.5"/></g>`;
-      g += txt(126, 44, 'HAND', 6.5, hand ? '#69f0ae' : '#90a4ae') + txt(151, 94, 'OFF', 6.5, hand ? '#90a4ae' : '#ff8a80');
-      g += `<path d="M 176 26 C 194 40 194 170 152 190" stroke="#f5f5f5" stroke-width="2.5" fill="none" stroke-dasharray="4 3"/>`;
+      g += `<g transform="rotate(${hand ? -45 : auto ? 45 : 0} 151 66)"><rect x="147" y="48" width="8" height="26" rx="3" fill="#eceff1" stroke="${OUT}" stroke-width="1.5"/></g>`;
+      g += txt(126, 44, 'HAND', 6.5, hand ? '#69f0ae' : '#90a4ae') + txt(151, 94, 'OFF', 6.5, !hand && !auto ? '#ff8a80' : '#90a4ae') + txt(177, 44, 'AUTO', 6.5, auto ? '#69f0ae' : '#90a4ae');
+      g += `<path d="M 183 26 C 198 40 194 170 152 190" stroke="#f5f5f5" stroke-width="2.5" fill="none" stroke-dasharray="4 3"/>`;
       g += shadow(6, 138, 186, 50) + box(6, 138, 186, 50, '#42a5f5', 8) + shine(6, 138, 186, 50);
       g += txt(48, 158, 'OVERLOAD', 8, '#0d1b2a') + txt(48, 170, 'FLA 28A', 7, '#0d1b2a');
       g += box(104, 148, 36, 30, S.olTripped ? '#ff6d00' : '#e53935', 8, 2.5) + txt(122, 167, S.olTripped ? 'TRIP' : 'RESET', 6.5, '#fff');
@@ -986,18 +989,19 @@ const PARTS = {
       { pin: '24V', x: 26, y: 176, side: 'bottom', label: 'BMS 24V+', desc: 'Controller 24VDC supply, positive.' },
       { pin: '0V', x: 58, y: 176, side: 'bottom', label: 'BMS 0V', desc: 'Controller 24VDC common.' },
       { pin: 'DI1', x: 110, y: 176, side: 'none', label: 'BMS DI1', desc: 'Digital input 1 (not wired in this panel).' },
-      { pin: 'DO1', x: 150, y: 176, side: 'none', label: 'BMS DO1', desc: 'Relay output 1 (a dry contact that closes when the controller runs).' },
-      { pin: 'DOC', x: 182, y: 176, side: 'none', label: 'BMS DO COM', desc: 'Relay output common.' }
+      { pin: 'DO1', x: 150, y: 176, side: 'bottom', label: 'BMS DO1', desc: 'Relay output 1, a dry contact. It closes when the BMS commands the motor to run, and in AUTO that powers the starter coil.' },
+      { pin: 'DOC', x: 182, y: 176, side: 'bottom', label: 'BMS DO COM', desc: 'Relay output common, fed from the selector\'s AUTO contact.' }
     ],
-    zones: [],
+    zones: [{ x: 20, y: 22, w: 112, h: 54, title: 'Turn the BMS run command on or off', action: 'bms' }],
     draw: (S) => {
       const on = S.plcOn;
       let g = shadow(6, 6, 198, 156) + box(6, 6, 198, 156, '#37474f', 12) + shine(6, 6, 198, 156);
       g += box(20, 22, 112, 54, '#102027', 6, 2.5);
       g += txt(76, 44, on ? 'RUN' : '- - -', 13, on ? '#69f0ae' : '#37474f');
-      g += txt(76, 64, on ? 'SUPPLY 24.0V' : 'NO POWER', 8, on ? '#69f0ae' : '#546e7a', 700);
+      g += txt(76, 58, on ? 'SUPPLY 24.0V' : 'NO POWER', 8, on ? '#69f0ae' : '#546e7a', 700);
+      if (on) g += txt(76, 70, S.bmsRun ? 'PUMP CMD: RUN' : 'PUMP CMD: STOP', 7.5, S.bmsRun ? '#69f0ae' : '#ffca28', 700);
       ['PWR', 'RUN', 'DI1', 'DO1'].forEach((l, i) => {
-        const lit = on && i !== 2;
+        const lit = on && i !== 2 && (i !== 3 || S.bmsRun);
         g += `<circle cx="${152 + (i % 2) * 28}" cy="${32 + Math.floor(i / 2) * 26}" r="6" fill="${lit ? '#76ff03' : '#263238'}" stroke="${OUT}" stroke-width="2"/>`;
         g += txt(152 + (i % 2) * 28, 47 + Math.floor(i / 2) * 26, l, 6, '#cfd8dc');
       });
@@ -1071,6 +1075,8 @@ const S = {
   fuseOk: [true, true, true],
   cptFuseOk: [true, true],
   hoa: 'OFF',
+  coilV: '120',          // starter coil: '120' VAC from the control transformer, or '24' VDC from PS1
+  bmsRun: true,          // BMS run command, used when the selector is in AUTO
   olTripped: false,
   coil: false,
   psuOn: false,
@@ -1144,6 +1150,15 @@ function buildWires() {
     src = P.map(n => 'mccb.T' + n);
   }
   const mainOut = src.slice();
+  // Starter control circuit: power -> selector (HAND to A1, or AUTO through the BMS relay to A1) -> coil -> OL 95-96 -> return
+  function starterControl(hot, ret, hotColor, retColor, kind, labels) {
+    add(hot, 'starter.1', hotColor, kind, labels[0]);
+    add('starter.96', ret, retColor, kind, labels[1], retColor === DC_BLUE ? { dash: true } : {});
+    if (has('plc')) {
+      add('starter.3', 'plc.DOC', hotColor, kind, '3');
+      add('plc.DO1', 'starter.A1', hotColor, kind, '4');
+    }
+  }
 
   let br = mainOut.slice();
   if (has('fuse')) {
@@ -1161,16 +1176,14 @@ function buildWires() {
   if (has('cpt')) {
     add(mainOut[0], 'cpt.FU1', PHASE_COLORS[0], 'cptpri', 'H1');
     add(mainOut[1], 'cpt.FU2', PHASE_COLORS[1], 'cptpri', 'H4');
-    if (has('starter')) {
-      add('cpt.X1', 'starter.1', CTRL_HOT, 'coil', '1');
-      add('starter.96', 'cpt.X2', CTRL_GND, 'coil', 'X2');
-    }
+    if (has('starter') && S.coilV === '120') starterControl('cpt.X1', 'cpt.X2', CTRL_HOT, CTRL_GND, 'coil', ['1', 'X2']);
     if (has('psu')) {
       add('cpt.X1', 'psu.L', CTRL_HOT, 'psuac', '1');
       add('cpt.X2', 'psu.N', CTRL_GND, 'psuac', 'X2');
     }
     if (has('gnd')) add('cpt.X2', 'gnd.G1', EGC, 'gnd', 'BOND');
   }
+  if (has('starter') && S.coilV === '24' && has('psu')) starterControl('psu.+V', 'psu.-V', DC_BLUE, DC_BLUE, 'dccoil', ['+24', '0V']);
   if (has('psu') && has('plc')) {
     add('psu.+V', 'plc.24V', DC_BLUE, 'dc', '+24');
     add('psu.-V', 'plc.0V', DC_BLUE, 'dc', '0V', { dash: true });
@@ -1197,7 +1210,9 @@ function codeCheck() {
     has('disc') ? ok('Disconnect in sight of the motor controller (430.102)') : warn('Add a disconnect for the motor and controller (430.102)');
     (has('fuse') || has('mccb')) ? ok('Short-circuit protection ahead of the motor (430.52)') : warn('Add fuses or a breaker ahead of the motor (430.52)');
     if (has('tb')) has('starter') ? ok('Motor has a controller with overload protection (430.32)') : warn('The motor needs a controller with overload protection (430.32, Part VII)');
-    if (has('starter') && !has('cpt')) warn('The starter coil needs 120V control power: add the control transformer');
+    if (has('starter') && S.coilV === '120' && !has('cpt')) warn('The starter coil needs 120V control power: add the control transformer');
+    if (has('starter') && S.coilV === '24' && !has('psu')) warn('The 24VDC starter coil needs the 24VDC supply');
+    if (has('starter') && has('plc')) ok('BMS output DO1 starts the motor when the selector is in AUTO');
   }
   if (has('cpt')) {
     ok('Control transformer primary is fused (430.72(C))');
@@ -1255,10 +1270,11 @@ function buildNets(coilClosed, plcOn) {
   if (has('starter')) {
     uf.union('starter.A2', 'starter.95');                 // factory jumper
     if (S.hoa === 'HAND') uf.union('starter.1', 'starter.A1');
+    if (S.hoa === 'AUTO') uf.union('starter.1', 'starter.3');
     if (!S.olTripped) uf.union('starter.95', 'starter.96');
   }
   if (has('gnd')) for (let n = 2; n <= 5; n++) uf.union('gnd.G1', 'gnd.G' + n);
-  if (has('plc') && plcOn) uf.union('plc.DO1', 'plc.DOC');
+  if (has('plc') && plcOn && S.bmsRun) uf.union('plc.DO1', 'plc.DOC');
   return uf;
 }
 
@@ -1313,15 +1329,6 @@ function solve() {
       }
     }
 
-    // Starter coil
-    let coilV = 0;
-    if (has('starter')) {
-      const a1 = net('starter.A1'), a2 = net('starter.A2');
-      const a = ac.get(a1), b = ac.get(a2);
-      if (a && b && a.g === b.g && a1 !== a2) coilV = cAbs(cSub(a.v, b.v));
-      backfeed(a1, a2);
-    }
-    const newCoil = has('starter') && coilV >= 100;
 
     // 24VDC supply and controller
     let psuOn = false, plcOn = false;
@@ -1339,6 +1346,21 @@ function solve() {
       const p = dc.get(net('plc.24V')), z = dc.get(net('plc.0V'));
       plcOn = !!(p && z && p.g === z.g && p.v - z.v >= 20);
     }
+
+    // Starter coil: 120VAC from the control transformer, or 24VDC from PS1
+    let coilV = 0;
+    if (has('starter')) {
+      const a1 = net('starter.A1'), a2 = net('starter.A2');
+      if (S.coilV === '24') {
+        const p = dc.get(a1), z = dc.get(a2);
+        if (p && z && p.g === z.g && a1 !== a2) coilV = p.v - z.v;
+      } else {
+        const a = ac.get(a1), b = ac.get(a2);
+        if (a && b && a.g === b.g && a1 !== a2) coilV = cAbs(cSub(a.v, b.v));
+        backfeed(a1, a2);
+      }
+    }
+    const newCoil = has('starter') && (S.coilV === '24' ? coilV >= 20 : coilV >= 100);
 
     res = { uf, net, ac, dc, coilV, cptOn, psuOn, plcOn, motorLive };
     if (newCoil === coil && plcOn === plc) break;
@@ -1370,10 +1392,11 @@ function solve() {
     }, 5000);
   } else if (olTimer) { clearTimeout(olTimer); olTimer = null; }
 
-  const coilI = S.coil ? 0.21 : 0;
-  const psuI = S.psuOn ? (S.plcOn ? 0.85 : 0.25) : 0;
+  const coilI = S.coil && S.coilV === '120' ? 0.21 : 0;
+  const dcCoilI = S.coil && S.coilV === '24' ? 0.45 : 0;   // a 24VDC coil draws its current from PS1
+  const psuI = S.psuOn ? (S.plcOn ? 0.85 : 0.25) + dcCoilI * 0.25 : 0;
   const cptPri = res.cptOn ? (coilI + psuI) / 4 + 0.04 : 0;
-  res.currents = { motorI, coilI, psuI, cptPri, dcI: S.plcOn ? 1.6 : 0 };
+  res.currents = { motorI, coilI, dcCoilI, psuI, cptPri, dcI: S.plcOn ? 1.6 : 0 };
   solved = res;
   return res;
 }
@@ -1385,6 +1408,7 @@ function wireCurrent(w) {
     case 'motor': return c.motorI[w.phase];
     case 'cptpri': return c.cptPri;
     case 'coil': return c.coilI;
+    case 'dccoil': return c.dcCoilI;
     case 'psuac': return c.psuI;
     case 'dc': return c.dcI;
     default: return 0;
@@ -1613,7 +1637,9 @@ function zoneAction(a) {
   else if (a === 'mccb') S.mccbOn = !S.mccbOn;
   else if (a.startsWith('cptfuse')) { const i = +a.slice(7); S.cptFuseOk[i] = !S.cptFuseOk[i]; }
   else if (a.startsWith('fuse')) { const i = +a.slice(4); S.fuseOk[i] = !S.fuseOk[i]; }
-  else if (a === 'hoa') S.hoa = S.hoa === 'HAND' ? 'OFF' : 'HAND';
+  else if (a === 'hoa') S.hoa = S.hoa === 'OFF' ? 'HAND' : 'OFF';
+  else if (a === 'hoaAuto') S.hoa = S.hoa === 'OFF' ? 'AUTO' : 'OFF';
+  else if (a === 'bms') S.bmsRun = !S.bmsRun;
   else if (a === 'ol') S.olTripped = !S.olTripped;
   refresh();
 }
@@ -1637,6 +1663,16 @@ function loadCabinet(type) {
   resetProbes();
 }
 
+function toggleCoilV() {
+  S.coilV = S.coilV === '24' ? '120' : '24';
+  if (S.coilV === '24') ['cpt', 'psu'].forEach(k => S.present.add(k));   // a 24V coil runs from PS1, which runs from the CPT
+  syncCoilButton();
+  refresh();
+}
+function syncCoilButton() {
+  const b = document.querySelector('#btn-coil small');
+  if (b) b.innerText = S.coilV === '24' ? '24VDC' : '120VAC';
+}
 function toggleWiring() {
   S.showWires = !S.showWires;
   const s = document.querySelector('#wire-toggle-btn small');
@@ -1800,7 +1836,7 @@ function resistance(nr, nb) {
   const has = k => S.present.has(k);
   const net = solved.net;
   const edges = [];
-  if (has('starter')) edges.push([net('starter.A1'), net('starter.A2'), 42]);
+  if (has('starter')) edges.push([net('starter.A1'), net('starter.A2'), S.coilV === '24' ? 48 : 42]);
   if (has('cpt')) { edges.push([net('cpt.H1'), net('cpt.H4'), 9.6]); edges.push([net('cpt.X1'), net('cpt.X2'), 0.7]); }
   if (has('tb')) {
     const m = ['tb.M1', 'tb.M2', 'tb.M3'].map(net);
@@ -2249,7 +2285,7 @@ function lessonAllowsZone(a) {
     if (S.discOn && S.motorRunning) T.flags.underLoad = true;   // warned after the switch moves
     return true;
   }
-  if (a === 'hoa') return true;
+  if (a === 'hoa' || a === 'hoaAuto') return true;
   if (a === 'ol') {
     if (!S.olTripped) { T.feedback = 'The overload trips by itself when the motor draws too much current. You can only reset it.'; renderTraining(); return false; }
     return true;
@@ -2339,6 +2375,8 @@ function startLesson(id) {
   zoomOut();
   T.lesson = null;                       // no lesson checks while it sets up
   S.hideFaults = false;
+  S.coilV = '120'; S.bmsRun = true;      // lessons are written for the 120V coil
+  syncCoilButton();
   L.setup();
   S.dimDead = false;                     // the meter, not the wire colors, should find the fault
   Object.assign(T, { lesson: L, step: 0, flags: {}, tests: new Set(), fuseV: {}, crit: [], mist: [], done: false, feedback: '' });
@@ -2468,7 +2506,7 @@ function buildInsideView() {
   g += `</g></svg>`;
   el.innerHTML = `<div class="iv-head"><b>INSIDE THE CONTACTOR</b><button onclick="toggleInside()" id="iv-hide" title="Hide or show">－</button></div>
     <div class="iv-body">${g}<div class="iv-status" id="iv-status"></div>
-    <div class="iv-note">In this panel the coil runs on 120VAC from the control transformer through the HAND/OFF selector. Many starters use a 24V coil switched by a BMS or PLC output instead. It pulls in the same way: coil voltage on A1-A2 closes the main contacts.</div></div>`;
+    <div class="iv-note" id="iv-note"></div></div>`;
 }
 let insideHidden = false;
 function toggleInside() {
@@ -2488,8 +2526,12 @@ function updateInside() {
   document.getElementById('iv-carrier').style.transform = pulled ? 'translateX(-16px)' : 'translateX(0)';
   document.getElementById('iv-field').setAttribute('opacity', pulled ? 1 : 0);
   const a1Live = isNetLive(net('starter.A1'));
-  document.getElementById('iv-a1').setAttribute('stroke', a1Live ? CTRL_HOT : '#9e9e9e');
-  document.getElementById('iv-a2').setAttribute('stroke', pulled ? CTRL_GND : '#9e9e9e');
+  const dcCoil = S.coilV === '24';
+  document.getElementById('iv-a1').setAttribute('stroke', a1Live ? (dcCoil ? DC_BLUE : CTRL_HOT) : '#9e9e9e');
+  document.getElementById('iv-a2').setAttribute('stroke', pulled ? (dcCoil ? DC_BLUE : CTRL_GND) : '#9e9e9e');
+  document.getElementById('iv-note').innerHTML = dcCoil
+    ? 'This starter has a <b>24VDC coil</b>, powered from the 24V supply PS1. In HAND the selector feeds it directly. In AUTO the BMS relay output DO1 switches it, so the BMS decides when the motor runs.'
+    : 'This starter has a <b>120VAC coil</b>, powered from the control transformer. In HAND the selector feeds it directly. In AUTO the BMS relay output DO1 switches it. Many starters use a 24V coil instead: switch it with <b>Starter coil</b> in the parts list.';
   [0, 1, 2].forEach(i => {
     const lineLive = isNetLive(net('starter.L' + (i + 1)));
     const loadLive = pulled && lineLive;
@@ -2499,8 +2541,8 @@ function updateInside() {
   });
   const lineAny = [1, 2, 3].some(n => isNetLive(net('starter.L' + n)));
   document.getElementById('iv-status').innerHTML = pulled
-    ? `<b style="color:#2e7d32">Coil energized:</b> ${coilV.toFixed(0)} VAC across A1-A2. The armature pulls in and the contacts close${lineAny ? ', so 480V passes through to T1-T3 and the motor.' : ', but no 480V is reaching the line side.'}`
-    : `<b style="color:#c62828">Coil off:</b> ${coilV.toFixed(0)} V across A1-A2. A spring holds the contacts open, so T1-T3 are cut off${lineAny ? ' even though L1-L3 are live.' : '.'} Turn the selector to HAND to pull it in.`;
+    ? `<b style="color:#2e7d32">Coil energized:</b> ${coilV.toFixed(0)} ${dcCoil ? 'VDC' : 'VAC'} across A1-A2. The armature pulls in and the contacts close${lineAny ? ', so 480V passes through to T1-T3 and the motor.' : ', but no 480V is reaching the line side.'}`
+    : `<b style="color:#c62828">Coil off:</b> ${coilV.toFixed(0)} V across A1-A2. A spring holds the contacts open, so T1-T3 are cut off${lineAny ? ' even though L1-L3 are live.' : '.'} ${S.hoa === 'AUTO' ? 'The selector is in AUTO, so the coil waits for the BMS run command.' : 'Turn the selector to HAND to pull it in.'}`;
 }
 
 /* =====================================================================
@@ -2551,7 +2593,9 @@ const PART_INFO = {
     summary: 'A contactor that switches the motor on and off, plus an overload relay that trips if the motor draws too much current.',
     learn: [
       ['What it does', 'When its 120V coil (A1, A2) is powered, the contactor pulls in and connects L1, L2, L3 to the motor. The overload relay below it watches motor current and opens its contact 95-96 to drop the coil if the motor runs too hot.'],
-      ['Terminals', '<b>L1 to L3</b>: line from the fuses. <b>T1 to T3</b>: to the motor.<br><b>1</b>: HAND/OFF selector input from X1. <b>A1, A2</b>: coil. <b>95, 96</b>: the overload\'s normally closed contact, back to X2.'],
+      ['Terminals', '<b>L1 to L3</b>: line from the fuses. <b>T1 to T3</b>: to the motor.<br><b>1</b>: selector input, from control power. <b>3</b>: the selector\'s AUTO output, to the BMS relay. <b>A1, A2</b>: coil. <b>95, 96</b>: the overload\'s normally closed contact, back to the control return.'],
+      ['HAND, OFF, AUTO', 'HAND runs the motor no matter what the BMS says. AUTO hands control to the BMS: its relay output DO1 closes to power the coil. OFF stops it either way.'],
+      ['Coil voltage', 'Coils come in 120VAC, 24VAC and 24VDC. A 120VAC coil runs from the control transformer. A 24VDC coil runs from a 24V supply and is common when a BMS or PLC switches it. Use the <b>Starter coil</b> button in the parts list to try both.'],
       ['How to test it', 'With the selector in HAND, A1 to A2 reads 120 V. A pulled-in contactor reads about 0 V from line to load on each phase. Dead, on Ω, the coil reads tens of ohms.'],
       ['Safety', 'After the overload trips, find out why before you reset it. Common causes are a lost phase, a bad bearing or a pump that\'s binding.'],
       ['Code', 'NEC 430.32 covers motor overload protection, and Part VII of Article 430 covers motor controllers.']
@@ -2570,7 +2614,7 @@ const PART_INFO = {
   plc: {
     summary: 'The building automation (BMS) controller. It runs on 24VDC, reads inputs and switches outputs to run the equipment.',
     learn: [
-      ['What it does', 'Runs the equipment\'s sequence and talks to the building automation network. Here its relay output DO1 is a spare dry contact.'],
+      ['What it does', 'Runs the equipment\'s sequence and talks to the building automation network. Its relay output DO1 starts the pump when the starter\'s selector is in AUTO. Click the screen to turn the run command on or off.'],
       ['Terminals', '<b>24V+, 0V</b>: power from the 24V supply. <b>DI1</b>: digital input. <b>DO1, DO COM</b>: relay output contact.'],
       ['How to test it', 'On V⎓ DC, 24V+ to 0V should read close to 24 V. If it does and the controller still drops out, look at the controller or its network next.'],
       ['Safety', 'The controller is low voltage, but it sits in a panel with 480V parts, so the same PPE rules apply.'],
@@ -2656,7 +2700,7 @@ function closeLearn() { document.getElementById('learn').classList.remove('show'
 /* =====================================================================
    CIRCUIT FILTER: highlight one circuit and fade the rest
    ===================================================================== */
-const CIRCUIT_OF = { feed: '480', motor: '480', cptpri: '480', coil: '120', psuac: '120', dc: '24', gnd: 'gnd' };
+const CIRCUIT_OF = { feed: '480', motor: '480', cptpri: '480', coil: '120', psuac: '120', dc: '24', dccoil: '24', gnd: 'gnd' };
 function setCircuit(c, btn) {
   S.circuit = c;
   document.querySelectorAll('.circ-btn').forEach(b => b.classList.toggle('active', b === btn));
