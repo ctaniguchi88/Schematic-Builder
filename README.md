@@ -30,3 +30,9 @@ The control transformer (480V → 120V, fused primary) is tapped off the main br
 The **Starter coil** button switches the coil between 120VAC (from the control transformer) and 24VDC (from the 24V supply, wired in blue). Lessons always use the 120VAC coil.
 
 The **Code Check** panel notes the NEC sections behind the layout (430.52, 430.72(C), 430.102, 250.119, 200.6). Phase colors brown/orange/yellow are industry practice, not an NEC rule. This is a training aid, not a substitute for the code book.
+
+## Chiller plant module
+`chiller.html` (linked from the cabinet page's toolbar) shows a generic water-cooled chiller plant in the same drawn style: the air handler, chilled water pump and loop, the chiller's evaporator, compressor, condenser and expansion valve, the condenser water pump and loop, and the cooling tower.
+- Turn the chiller, both pumps and the tower fan on and off, and watch flow, temperatures and the chiller's status. With no chilled water or condenser water flow the chiller trips, the same way a real one protects itself.
+- Take the tour for the cycle step by step, or point at (or tap) any part for a summary and Learn more.
+- Temperatures are typical design values (44/54°F chilled water, 85/95°F condenser water), not readings from a real plant.
