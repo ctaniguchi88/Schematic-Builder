@@ -36,3 +36,11 @@ The **Code Check** panel notes the NEC sections behind the layout (430.52, 430.7
 - Turn the chiller, both pumps and the tower fan on and off, and watch flow, temperatures and the chiller's status. With no chilled water or condenser water flow the chiller trips, the same way a real one protects itself.
 - Take the tour for the cycle step by step, or point at (or tap) any part for a summary and Learn more.
 - Temperatures are typical design values (44/54°F chilled water, 85/95°F condenser water), not readings from a real plant.
+
+## Boiler module
+`boiler.html` (linked from the cabinet page's toolbar and the chiller page) shows a generic building boiler in the same drawn style.
+- Switch between a **hot water** heating system (circulator, expansion tank, air separator, heating coils) and a **low-pressure steam** system (pressure control, gauge glass, radiators, steam trap, condensate receiver and feed pump).
+- Switch between **fire-tube** and **water-tube** construction to see the difference.
+- Fire the burner, stop the pump and test the low water cutoff. With no circulation a hot water boiler trips on its high limit, and with no feed water a steam boiler's level falls until the low water cutoff shuts the burner off.
+- Take the tour, or point at (or tap) any part for a summary and Learn more.
+- Temperatures and pressures are typical values (180/160°F hot water, about 2 psi steam), not settings for a real boiler.
