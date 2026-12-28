@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Schematic-Builder - Steam and Hot Water Boilers</title>
+<meta name="claude:search" content="An interactive drawing of a generic building boiler, switchable between a hot water heating system and a low-pressure steam system, and between fire-tube and water-tube construction. Learners fire the burner, run the pumps, test the low water cutoff and watch temperatures, pressure and water level, with a guided tour and a summary for every part.">
+<script>
+  try {
+    const t = localStorage.getItem('sb-theme') || 'auto';
+    const light = t === 'light' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  } catch (e) { /* keep the dark default */ }
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f0f14; --panel: #2e2e38; --panel-2: #22222b; --border: #1a1a24;
+    --text: #ffffff; --text-2: #d0d0dc; --text-3: #a0a0b0; --accent: #ff9900; --accent-text: #ff9900;
+    --btn: #3f3f4e; --btn-hover: #555566; --stage: #18181f; --ok: #66bb6a; --bad: #ff8a80;
+    --hw-s: #e53935; --hw-r: #ff8a65; --steam: #eceff1; --cond: #4fc3f7; --gas: #fdd835;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #eef0f4; --panel: #ffffff; --panel-2: #f6f7fa; --border: #c9ccd6;
+    --text: #1b1d24; --text-2: #33363f; --text-3: #5d6170; --accent-text: #b45309;
+    --btn: #eef0f4; --btn-hover: #e2e5ec; --stage: #dfe3ea; --ok: #2e7d32; --bad: #c62828; --steam: #b0bec5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+  #side { width: 320px; flex-shrink: 0; background: var(--panel); border-right: 3px solid var(--border); padding: 16px; overflow-y: auto; max-height: 100vh; }
+  h1 { font-size: 1.2rem; color: var(--accent-text); margin: 0 0 4px; }
+  .sub { font-size: 0.76rem; color: var(--text-3); margin-bottom: 10px; line-height: 1.4; }
+  .label { font-weight: bold; margin: 14px 0 6px; font-size: 0.72rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.5px; }
+  button { width: 100%; padding: 8px 11px; margin-bottom: 6px; background: var(--btn); border: 1px solid var(--border); color: var(--text); border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.8rem; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  button:hover { background: var(--btn-hover); border-color: var(--accent); }
+  button small { font-weight: 800; }
+  button small.on { color: var(--ok); } button small.off { color: var(--bad); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg button { justify-content: center; margin: 0; }
+  .seg button.active { background: var(--accent); color: #1b1b1b; border-color: var(--accent); }
+  .box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.76rem; line-height: 1.45; color: var(--text-2); margin-top: 8px; }
+  .box b { color: var(--text); }
+  .reading { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--border); }
+  .reading span:last-child { font-weight: 800; font-family: 'Courier New', monospace; color: var(--text); }
+  #status { font-weight: 800; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 0.8rem; line-height: 1.35; }
+  #status.ok { background: #1b5e20; color: #fff; } #status.warn { background: #e65100; color: #fff; } #status.trip { background: #b71c1c; color: #fff; } #status.off { background: #455a64; color: #fff; }
+  a.back { display: block; color: var(--accent-text); font-size: 0.78rem; margin-bottom: 4px; text-decoration: none; font-weight: bold; }
+
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 0.78rem; color: var(--text-3); }
+  #bar button { width: auto; margin: 0; }
+  #stage { flex: 1; background: var(--stage); padding: 12px; overflow: auto; }
+  #plant { width: 100%; max-width: 1100px; display: block; margin: 0 auto; color: var(--text); }
+  #plant text { font-family: 'Segoe UI', Arial, sans-serif; }
+  .comp { cursor: pointer; }
+  .comp:hover > .body, .comp.lit > .body { filter: drop-shadow(0 0 6px #ffab00); }
+  .comp.lit > .body { stroke: #ffab00; }
+  .pipe-o { fill: none; stroke: #15151d; stroke-linejoin: round; stroke-linecap: round; }
+  .pipe { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .flow { fill: none; stroke: rgba(255,255,255,0.75); stroke-width: 2; stroke-dasharray: 6 14; opacity: 0; }
+  .flowing .flow { opacity: 1; animation: flow 0.9s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -20; } }
+  .spin { transform-box: fill-box; transform-origin: center; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .flame { transform-box: fill-box; transform-origin: bottom; animation: flicker 0.35s ease-in-out infinite alternate; }
+  @keyframes flicker { to { transform: scaleY(0.82) scaleX(1.06); } }
+  .water-level { transition: y 1.5s ease, height 1.5s ease; }
+  @media (prefers-reduced-motion: reduce) { .flowing .flow, .spin, .flame { animation: none !important; } }
+  .temp { font-size: 13px; font-weight: 800; }
+  .tag-bg { fill: #15151d; }
+
+  #tip { display: none; position: fixed; z-index: 90; width: 260px; background: #15151d; color: #fff; border: 2px solid var(--accent); border-radius: 10px; padding: 9px 10px; font-size: 0.78rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+  #tip.show { display: block; }
+  #tip b { color: #ffcc66; }
+  #tip button { margin: 8px 0 0; justify-content: center; background: #37474f; color: #fff; font-size: 0.74rem; }
+  #learn { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
+  #learn.show { display: flex; }
+  .card { background: #fff; color: #1b1b1b; border-radius: 14px; max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+  .card-head { background: #c62828; color: #fff; padding: 12px 16px; font-weight: 900; }
+  .card-head small { display: block; font-weight: 600; margin-top: 2px; opacity: 0.9; }
+  .card-body { padding: 12px 16px; font-size: 0.86rem; line-height: 1.45; }
+  .card-body h4 { margin: 10px 0 2px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: #555; }
+  .card-body p { margin: 0; }
+  .card-body button { margin-top: 14px; justify-content: center; background: #263238; color: #fff; }
+  #tour-box { display: none; }
+  #tour-box.show { display: block; }
+  .tour-nav { display: flex; gap: 6px; margin-top: 8px; }
+  .tour-nav button { margin: 0; justify-content: center; }
+  @media (max-width: 860px) {
+    body { flex-direction: column; }
+    #side { width: 100%; max-height: none; border-right: none; border-bottom: 3px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<div id="side">
+  <a class="back" href="index.html">← Back to the cabinet trainer</a>
+  <a class="back" href="chiller.html">❄️ How a chiller plant works</a>
+  <h1>Steam and hot water boilers</h1>
+  <div class="sub">A generic building boiler. Switch between a hot water heating system and a low-pressure steam system, and between the two ways boilers are built.</div>
+
+  <div class="label">System</div>
+  <div class="seg"><button id="m-hw" onclick="setMode('hw')">🔥 Hot water</button><button id="m-steam" onclick="setMode('steam')">♨️ Steam</button></div>
+  <div class="label">Boiler type</div>
+  <div class="seg"><button id="t-fire" onclick="setType('fire')">Fire-tube</button><button id="t-water" onclick="setType('water')">Water-tube</button></div>
+  <div class="box" id="type-note"></div>
+
+  <div class="label">Run it</div>
+  <button onclick="toggle('burner')" id="b-burner"><span>🔥 Burner (call for heat)</span><small></small></button>
+  <button onclick="toggle('pump')" id="b-pump"><span id="pump-name"></span><small></small></button>
+  <button onclick="lwcoTest()" id="b-lwco"><span>🧪 Test the low water cutoff</span></button>
+  <div id="status"></div>
+
+  <div class="label">Readings</div>
+  <div class="box" id="readings"></div>
+
+  <div class="label">Learn</div>
+  <button onclick="startTour()"><span>▶ Take the tour</span></button>
+  <div class="box" id="tour-box">
+    <div id="tour-text"></div>
+    <div class="tour-nav"><button onclick="tourStep(-1)">← Back</button><button onclick="tourStep(1)" id="tour-next">Next →</button><button onclick="endTour()">✕</button></div>
+  </div>
+</div>
+
+<div id="main">
+  <div id="bar">
+    <span id="hint">Point at any part for a quick summary. Click it to learn more.</span>
+    <button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button>
+  </div>
+  <div id="stage">
+    <svg id="plant" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boiler system drawing"></svg>
+  </div>
+</div>
+
+<div id="tip" role="tooltip"></div>
+<div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
+  <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
+</div>
+
+<script>
+{
+const OUT = '#15151d';
+const rect = (x, y, w, h, fill, r = 8, sw = 3, cls = '') => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${OUT}" stroke-width="${sw}"/>`;
+const txt = (x, y, s, size = 12, fill = 'currentColor', weight = 800, anchor = 'middle') =>
+  `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${s}</text>`;
+const tagT = (x, y, s, w) => `<rect class="tag-bg" x="${x - w / 2}" y="${y - 12}" width="${w}" height="17" rx="5"/>${txt(x, y + 1, s, 11, '#fff')}`;
+
+/* =====================================================================
+   STATE (typical teaching values, not a real boiler's settings)
+   ===================================================================== */
+const S = { mode: 'hw', type: 'fire', burner: true, pump: true, lwcoTest: false };
+function sim() {
+  const hw = S.mode === 'hw';
+  const lowWater = S.lwcoTest || (!hw && !S.pump);
+  let status, cls, firing = false;
+  const R = {};
+  if (lowWater) {
+    status = S.lwcoTest
+      ? 'Low water cutoff test: the float chamber is drained, so the cutoff shut the burner off. That\'s a pass. It resets when the water comes back.'
+      : 'LOW WATER: the feed pump is off, so the water level fell as steam left. The low water cutoff shut the burner off before the level reached the tubes.';
+    cls = S.lwcoTest ? 'warn' : 'trip';
+  } else if (!S.burner) {
+    status = 'No call for heat. The burner is off and the system is cooling down.'; cls = 'off';
+  } else if (hw && !S.pump) {
+    status = 'TRIPPED on high limit: with no water moving, the heat stayed in the boiler until it hit the high limit, which shut the burner off.'; cls = 'trip';
+  } else {
+    firing = true;
+    status = hw ? 'Heating normally: 180°F water goes out to the building and comes back at 160°F.' : 'Making steam at about 2 psi. Condensate returns to the receiver and the feed pump keeps the water level up.';
+    cls = 'ok';
+  }
+  if (hw) {
+    R.supply = S.pump ? (firing ? 180 : 120) : null;
+    R.ret = S.pump ? (firing ? 160 : 115) : null;
+    R.boiler = !S.pump && S.burner && !lowWater ? 200 : firing ? 180 : 120;
+    R.press = 12;
+  } else {
+    R.steam = firing ? 2 : 0;
+    R.steamT = firing ? 218 : null;
+    R.level = lowWater ? 'LOW' : 'Normal';
+    R.cond = firing ? 'Returning' : 'Stopped';
+  }
+  return { hw, lowWater, firing, status, cls, R };
+}
+
+/* =====================================================================
+   PART TEXT
+   ===================================================================== */
+const COMMON = {
+  boiler: { name: 'Boiler', short: 'BLR',
+    summary: () => S.type === 'fire'
+      ? 'A fire-tube boiler: hot gases from the burner pass through tubes, and the water surrounds them.'
+      : 'A water-tube boiler: water and steam travel inside the tubes, and the fire surrounds them.',
+    learn: [['Fire-tube', 'Hot combustion gases run through tubes inside a shell full of water. Simple, sturdy and common in buildings, but slow to heat up and limited to lower pressures. Scotch marine and firebox boilers are fire-tube types.'],
+      ['Water-tube', 'Water runs inside the tubes and the fire wraps around them. It heats up fast, holds less water and handles high pressures, so it\'s used for large and high-pressure plants. Many small copper-fin and modular hot water boilers are water-tube too.'],
+      ['Hot water or steam', 'Either type can make hot water or steam. A hot water boiler stays full of water. A steam boiler is only partly full, with steam space above the water line.'],
+      ['Code', 'Building heating boilers are built to ASME Section IV: low-pressure steam up to 15 psi, and hot water up to 160 psi and 250°F. Larger power boilers follow ASME Section I.']] },
+  burner: { name: 'Burner and flame safeguard', short: 'BURNER',
+    summary: 'Mixes gas and air and burns it. The flame safeguard proves the flame, and locks the burner out if it can\'t.',
+    learn: [['Start-up', 'On a call for heat the blower purges the firebox with air, the pilot or igniter lights, and the main gas valve opens only after the flame is proven.'],
+      ['Flame proving', 'A flame rod or UV scanner watches the flame. If the flame goes out, the safeguard closes the gas valves within seconds.'],
+      ['Safety', 'A burner in lockout is telling you something. Find the cause before you reset it, and never jumper out a safety.']] },
+  gas: { name: 'Gas train', short: 'GAS',
+    summary: 'The valves and switches that feed gas to the burner: manual shutoff, regulator, safety shutoff valves and gas pressure switches.',
+    learn: [['What it does', 'Drops the gas to the right pressure and lets it through only when every safety is made.'],
+      ['Parts', 'A manual shutoff valve, a pressure regulator, two automatic safety shutoff valves in series, and low and high gas pressure switches.'],
+      ['Safety', 'Close the manual valve and lock it out before working on the burner.']] },
+  stack: { name: 'Flue and stack', short: 'STACK',
+    summary: 'Carries the combustion gases out of the building.',
+    learn: [['What it does', 'Takes the burner\'s exhaust outside. A blocked or leaking flue can push carbon monoxide into the boiler room.'],
+      ['Checks', 'Stack temperature is a quick efficiency check: much hotter than usual can mean dirty tubes or too much firing rate.']] },
+  lwco: { name: 'Low water cutoff', short: 'LWCO',
+    summary: 'Shuts the burner off if the water level drops too low, before the heating surfaces run dry.',
+    learn: [['Why it matters', 'Firing a boiler without enough water overheats the metal. It can crack sections, burn out tubes or cause an explosion. Steam boilers must have a low water cutoff, and many hot water boilers need one too, depending on size and local code.'],
+      ['How it\'s tested', 'With the burner firing, open the cutoff\'s blowdown valve to drain its float chamber. The burner should shut off. Test it as often as the manufacturer and your site\'s procedure call for.'],
+      ['Safety', 'If you find a boiler hot and dry, shut the burner off and let it cool. Never add cold water to a hot, dry boiler.']] }
+};
+const HW_PARTS = {
+  aquastat: { name: 'Operating control and high limit', short: 'AQUASTAT',
+    summary: 'Temperature controls. The operating control cycles the burner to hold the water temperature, and the high limit is the backup.',
+    learn: [['What they do', 'The operating control turns the burner on and off around its setpoint, here 180°F. The manual-reset high limit trips if the water gets hotter than it should.'],
+      ['When it trips', 'No flow is the usual cause: a stopped circulator, a closed valve or air in the system.']] },
+  relief: { name: 'Relief valve', short: 'RV',
+    summary: 'Opens if pressure climbs too high, so the boiler can\'t over-pressurize. Small hot water systems often use 30 psi.',
+    learn: [['What it does', 'An ASME-rated valve set at or below the boiler\'s maximum allowed working pressure. Its discharge is piped down to near the floor.'],
+      ['Safety', 'Never cap or plug a relief valve. A valve that drips often can point to an expansion tank problem.']] },
+  pump: { name: 'Circulator pump', short: 'PUMP',
+    summary: 'Moves hot water from the boiler out to the coils and radiators and back.',
+    learn: [['What it does', 'Keeps water moving through the loop. Larger systems use 3-phase motors with a starter or VFD, wired like the cabinet trainer.'],
+      ['When it stops', 'The heat stays in the boiler, the water temperature climbs and the high limit trips. The building gets no heat.']] },
+  tank: { name: 'Expansion tank', short: 'EXP TANK',
+    summary: 'Gives the water room to expand as it heats, so the pressure doesn\'t climb to the relief valve setting.',
+    learn: [['What it does', 'Water expands as it heats. The tank holds an air cushion, usually behind a rubber bladder, that squeezes to take up that extra water.'],
+      ['Troubleshooting', 'A waterlogged tank lets pressure spike every time the boiler fires, and the relief valve may weep.']] },
+  separator: { name: 'Air separator', short: 'AIR SEP',
+    summary: 'Pulls air bubbles out of the water. Air in a hot water system causes noise, poor heat and corrosion.',
+    learn: [['What it does', 'Slows the water so bubbles rise and vent out through an automatic air vent on top.']] },
+  load: { name: 'Heating coils and radiators', short: 'LOAD',
+    summary: 'Where the heat goes into the building: air handler heating coils, fan coils, baseboard or radiators.',
+    learn: [['What it does', 'Hot water gives up heat to the air. It comes in at about 180°F and leaves at about 160°F.'],
+      ['Condensing boilers', 'Modern condensing boilers run cooler, often with returns under 130°F, so they can condense the flue gas and reach higher efficiency.']] }
+};
+const STEAM_PARTS = {
+  pressuretrol: { name: 'Pressure control (pressuretrol)', short: 'PRESSURE',
+    summary: 'Cycles the burner to hold the steam pressure. Building heating steam usually runs at 2 psi or less.',
+    learn: [['What it does', 'Turns the burner off at its cut-out pressure and back on at the cut-in. A second, manual-reset control is the high limit.'],
+      ['Pigtail', 'It sits on a looped pipe (pigtail) that fills with water, so live steam can\'t reach the control.']] },
+  safety: { name: 'Safety valve', short: 'SV',
+    summary: 'Pops open if steam pressure goes too high. A low-pressure steam boiler\'s safety valve is set at 15 psi or less.',
+    learn: [['What it does', 'An ASME-rated pop-type valve. It opens fully and fast to release steam.'],
+      ['Safety', 'Never plug or cap it, and keep its discharge pipe clear and pointed to a safe spot.']] },
+  glass: { name: 'Gauge glass', short: 'GLASS',
+    summary: 'Shows the water level inside the boiler at a glance.',
+    learn: [['What it does', 'A glass tube connected to the steam space and the water space, so the water in it sits at the same level as in the boiler.'],
+      ['Checks', 'The level should bounce slightly while firing. A level that doesn\'t move can mean a plugged glass connection. Blow the glass down to check it.']] },
+  load: { name: 'Radiators and heat exchangers', short: 'LOAD',
+    summary: 'Steam gives up its heat here and turns back into water (condensate).',
+    learn: [['What it does', 'Steam carries a lot of heat for its weight. When it condenses on a cooler surface it releases that heat, and the condensate drains away.']] },
+  trap: { name: 'Steam trap', short: 'TRAP',
+    summary: 'Lets condensate and air out of the radiator but holds the steam in.',
+    learn: [['What it does', 'Thermostatic, float or bucket traps open for water and close for steam.'],
+      ['Troubleshooting', 'A trap stuck open blows steam into the return, wasting energy and causing water hammer. A trap stuck shut floods the radiator, which goes cold.']] },
+  receiver: { name: 'Condensate receiver', short: 'RECEIVER',
+    summary: 'A tank that collects the condensate coming back from the building.',
+    learn: [['What it does', 'Holds the returned condensate until the feed pump sends it back into the boiler. A vent lets air out.']] },
+  pump: { name: 'Boiler feed pump', short: 'FEED PUMP',
+    summary: 'Puts water back into the boiler as steam leaves, controlled by the boiler\'s water level.',
+    learn: [['What it does', 'A level control on the boiler starts the pump when the water drops and stops it when the level is back.'],
+      ['When it stops', 'Steam keeps leaving but nothing replaces it, so the level falls until the low water cutoff shuts the burner off.']] }
+};
+const parts = () => Object.assign({}, COMMON, S.mode === 'hw' ? HW_PARTS : STEAM_PARTS);
+const summaryOf = c => typeof c.summary === 'function' ? c.summary() : c.summary;
+
+/* =====================================================================
+   DRAWING
+   ===================================================================== */
+const pipe = (d, color, w, flowing, dash = '') =>
+  `<g class="${flowing ? 'flowing' : ''}"><path class="pipe-o" d="${d}" stroke-width="${w + 4}"/><path class="pipe" d="${d}" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/><path class="flow" d="${d}"/></g>`;
+
+function boilerBody(P) {
+  // shell at x 300-540, y 250-470
+  let g = `<g class="comp" data-c="boiler"><rect class="body" x="300" y="250" width="240" height="220" rx="16" fill="#b0bec5" stroke="${OUT}" stroke-width="3"/>`;
+  const waterTop = P.hw ? 262 : (P.lowWater ? 400 : 320);
+  g += `<rect class="water-level" x="312" y="${waterTop}" width="216" height="${458 - waterTop}" rx="8" fill="#4fc3f7" opacity="0.55"/>`;
+  if (!P.hw) g += `<rect x="312" y="262" width="216" height="${waterTop - 262}" rx="8" fill="#eceff1" opacity="0.35"/>` + txt(420, 290, 'steam space', 10, OUT, 700);
+  if (S.type === 'fire') {
+    // furnace tube with hot gas, then fire tubes through the water
+    g += rect(330, 395, 180, 34, P.firing ? '#ff7043' : '#78909c', 17, 2.5);
+    for (let i = 0; i < 6; i++) g += rect(336 + i * 30, 340, 20, 20, P.firing ? '#ffab91' : '#90a4ae', 10, 2);
+    g += txt(420, 386, 'hot gases go through the tubes', 9, OUT, 700);
+  } else {
+    // drums and tubes with fire around them
+    g += rect(330, 268, 180, 22, '#90caf9', 11, 2.5) + rect(330, 432, 180, 22, '#90caf9', 11, 2.5);
+    if (P.firing) g += `<rect x="318" y="296" width="204" height="130" rx="8" fill="#ff7043" opacity="0.6"/>`;
+    for (let i = 0; i < 8; i++) g += `<line x1="${342 + i * 22}" y1="290" x2="${342 + i * 22}" y2="432" stroke="${OUT}" stroke-width="7"/><line x1="${342 + i * 22}" y1="290" x2="${342 + i * 22}" y2="432" stroke="#4fc3f7" stroke-width="4"/>`;
+    g += txt(420, 470 - 4, 'water goes through the tubes', 9, OUT, 700);
+  }
+  g += tagT(420, 490, (S.type === 'fire' ? 'FIRE-TUBE' : 'WATER-TUBE') + (P.hw ? ' HOT WATER BOILER' : ' STEAM BOILER'), 230) + '</g>';
+  return g;
+}
+
+function draw() {
+  const P = sim(), R = P.R;
+  let g = `<rect x="0" y="560" width="1000" height="40" fill="rgba(0,0,0,0.12)"/>` + txt(420, 585, 'BOILER ROOM', 12, 'var(--text-3)') + txt(840, 585, 'BUILDING', 12, 'var(--text-3)');
+
+  // stack
+  g += `<g class="comp" data-c="stack"><rect class="body" x="452" y="172" width="30" height="78" rx="4" fill="#78909c" stroke="${OUT}" stroke-width="3"/>${P.firing ? '<path d="M460 168 C 452 160, 468 156, 460 150 M474 168 C 482 160, 466 156, 474 150" stroke="#9e9e9e" stroke-width="3" fill="none"/>' : ''}${txt(488, 200, 'FLUE', 10, 'currentColor', 800, 'start')}</g>`;
+
+  if (P.hw) {
+    g += pipe('M520 250 V160 H600 M640 160 H780', 'var(--hw-s)', 10, !!R.supply);
+    g += pipe('M860 290 V500 H676 M640 500 H560 V450 H540', 'var(--hw-r)', 10, !!R.ret);
+  } else {
+    g += pipe('M420 250 V140 H780', 'var(--steam)', 12, P.firing);
+    g += pipe('M860 300 V330 M860 350 V420 H740', 'var(--cond)', 6, P.firing, '8 5');
+    g += pipe('M660 470 H632 M596 500 H560 V440 H540', 'var(--cond)', 7, S.pump && !P.lowWater);
+  }
+  // gas line to burner
+  g += pipe('M40 520 H200 V430 H260', 'var(--gas)', 7, P.firing);
+  g += `<g class="comp" data-c="gas"><rect class="body" x="120" y="508" width="50" height="24" rx="4" fill="#fdd835" stroke="${OUT}" stroke-width="2.5"/>${txt(145, 548, 'GAS TRAIN', 10)}</g>`;
+  // burner
+  g += `<g class="comp" data-c="burner"><rect class="body" x="230" y="400" width="70" height="60" rx="8" fill="#546e7a" stroke="${OUT}" stroke-width="3"/>`;
+  g += `<circle cx="252" cy="430" r="14" fill="#cfd8dc" stroke="${OUT}" stroke-width="2"/><g class="${P.firing ? 'spin' : ''}"><path d="M252 418 V442 M240 430 H264" stroke="${OUT}" stroke-width="3"/></g>`;
+  if (P.firing) g += `<path class="flame" d="M302 430 C 315 412, 330 418, 340 412 C 332 426, 338 438, 340 448 C 330 442, 315 448, 302 430 Z" fill="#ff9800" stroke="#e65100" stroke-width="2"/>`;
+  g += tagT(265, 392, 'BURNER', 70) + '</g>';
+  g += boilerBody(P);
+  // low water cutoff
+  g += `<g class="comp" data-c="lwco"><rect class="body" x="548" y="${P.hw ? 300 : 360}" width="34" height="46" rx="6" fill="${P.lowWater ? '#e53935' : '#43a047'}" stroke="${OUT}" stroke-width="2.5"/>${txt(565, (P.hw ? 300 : 360) + 62, 'LWCO', 10)}</g>`;
+
+  if (P.hw) {
+    g += `<g class="comp" data-c="aquastat"><rect class="body" x="356" y="200" width="64" height="30" rx="5" fill="#eceff1" stroke="${OUT}" stroke-width="2.5"/>${txt(388, 219, R.boiler + '°F', 11, OUT)}<line x1="388" y1="230" x2="388" y2="250" stroke="${OUT}" stroke-width="3"/>${txt(388, 194, 'TEMP CONTROL', 9)}</g>`;
+    g += `<g class="comp" data-c="relief"><rect class="body" x="318" y="214" width="22" height="22" rx="4" fill="#ffca28" stroke="${OUT}" stroke-width="2.5"/><line x1="329" y1="236" x2="329" y2="250" stroke="${OUT}" stroke-width="3"/>${txt(312, 210, 'RELIEF', 9, 'currentColor', 800, 'end')}</g>`;
+    g += `<g class="comp" data-c="separator"><rect class="body" x="600" y="140" width="40" height="40" rx="8" fill="#b0bec5" stroke="${OUT}" stroke-width="2.5"/>${txt(620, 132, 'AIR SEP', 9)}</g>`;
+    g += `<g class="comp" data-c="tank"><line x1="620" y1="180" x2="620" y2="214" stroke="${OUT}" stroke-width="3"/><rect class="body" x="596" y="214" width="48" height="70" rx="22" fill="#e0e0e0" stroke="${OUT}" stroke-width="2.5"/>${txt(620, 300, 'EXP TANK', 9)}</g>`;
+    g += `<g class="comp" data-c="pump"><circle class="body" cx="658" cy="500" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/><g class="${S.pump ? 'spin' : ''}"><path d="M658 486 V514 M644 500 H672" stroke="#fff" stroke-width="3"/></g>${tagT(658, 474, 'CIRCULATOR', 90)}</g>`;
+    g += `<g class="comp" data-c="load"><rect class="body" x="780" y="130" width="120" height="160" rx="8" fill="#ffccbc" stroke="${OUT}" stroke-width="3"/>`;
+    for (let y = 146; y < 280; y += 12) g += `<line x1="792" y1="${y}" x2="888" y2="${y}" stroke="#d84315" stroke-width="3"/>`;
+    g += tagT(840, 122, 'HEATING COILS', 116) + '</g>';
+    const tl = (x, y, v, color, label, a = 'middle') => v === null ? txt(x, y, label + ': no flow', 12, 'var(--text-3)', 800, a) : `<text class="temp" x="${x}" y="${y}" fill="${color}" text-anchor="${a}">${label} ${v}°F</text>`;
+    g += tl(700, 152, R.supply, 'var(--hw-s)', 'Supply');
+    g += tl(870, 530, R.ret, 'var(--hw-r)', 'Return');
+  } else {
+    g += `<g class="comp" data-c="pressuretrol"><path d="M380 250 V236 a8 8 0 1 1 0 -1 V226" stroke="${OUT}" stroke-width="3" fill="none"/><rect class="body" x="358" y="196" width="46" height="30" rx="5" fill="#eceff1" stroke="${OUT}" stroke-width="2.5"/>${txt(381, 215, R.steam + ' psi', 10, OUT)}${txt(381, 190, 'PRESSURE', 9)}</g>`;
+    g += `<g class="comp" data-c="safety"><rect class="body" x="318" y="214" width="22" height="22" rx="4" fill="#ffca28" stroke="${OUT}" stroke-width="2.5"/><line x1="329" y1="236" x2="329" y2="250" stroke="${OUT}" stroke-width="3"/>${txt(312, 210, 'SAFETY 15 PSI', 9, 'currentColor', 800, 'end')}</g>`;
+    const lvl = P.lowWater ? 380 : 330;
+    g += `<g class="comp" data-c="glass"><rect class="body" x="548" y="280" width="18" height="70" rx="4" fill="#eceff1" stroke="${OUT}" stroke-width="2.5"/><rect class="water-level" x="551" y="${lvl > 347 ? 347 : lvl}" width="12" height="${lvl > 347 ? 0 : 347 - lvl}" fill="#29b6f6"/>${txt(572, 276, 'GAUGE GLASS', 9, 'currentColor', 800, 'start')}</g>`;
+    g += `<g class="comp" data-c="load"><rect class="body" x="780" y="110" width="120" height="180" rx="8" fill="#cfd8dc" stroke="${OUT}" stroke-width="3"/>`;
+    for (let x = 796; x < 890; x += 14) g += rect(x, 126, 8, 150, '#90a4ae', 4, 1.5);
+    g += tagT(840, 102, 'RADIATORS', 90) + '</g>';
+    g += `<g class="comp" data-c="trap"><rect class="body" x="846" y="330" width="28" height="20" rx="4" fill="#8d6e63" stroke="${OUT}" stroke-width="2.5"/>${txt(882, 345, 'TRAP', 9, 'currentColor', 800, 'start')}</g>`;
+    g += `<g class="comp" data-c="receiver"><rect class="body" x="660" y="420" width="90" height="70" rx="10" fill="#90a4ae" stroke="${OUT}" stroke-width="3"/><rect x="666" y="${P.firing ? 452 : 466}" width="78" height="${P.firing ? 32 : 18}" rx="6" fill="#4fc3f7" opacity="0.7"/>${tagT(705, 412, 'RECEIVER', 80)}</g>`;
+    g += `<g class="comp" data-c="pump"><circle class="body" cx="614" cy="500" r="18" fill="#26a69a" stroke="${OUT}" stroke-width="3"/><g class="${S.pump ? 'spin' : ''}"><path d="M614 488 V512 M602 500 H626" stroke="#fff" stroke-width="3"/></g>${txt(614, 534, 'FEED PUMP', 10)}</g>`;
+    g += P.firing ? `<text class="temp" x="600" y="130" fill="var(--steam)" text-anchor="middle">Steam ${R.steam} psi, ~${R.steamT}°F</text>` : txt(600, 130, 'No steam', 12, 'var(--text-3)');
+    g += txt(800, 445, 'condensate', 11, 'var(--cond)', 800, 'start');
+  }
+
+  const svg = document.getElementById('plant');
+  svg.innerHTML = g;
+  svg.querySelectorAll('.comp').forEach(wireComp);
+  if (tourIdx >= 0 && TOUR()[tourIdx]) highlight(TOUR()[tourIdx].c);
+
+  // side panel
+  document.getElementById('m-hw').classList.toggle('active', P.hw);
+  document.getElementById('m-steam').classList.toggle('active', !P.hw);
+  document.getElementById('t-fire').classList.toggle('active', S.type === 'fire');
+  document.getElementById('t-water').classList.toggle('active', S.type === 'water');
+  document.getElementById('type-note').innerHTML = S.type === 'fire'
+    ? '<b>Fire-tube:</b> fire inside the tubes, water around them. Common in buildings.'
+    : '<b>Water-tube:</b> water inside the tubes, fire around them. Heats fast, handles high pressure.';
+  document.getElementById('pump-name').textContent = P.hw ? '💧 Circulator pump' : '💧 Boiler feed pump';
+  ['burner', 'pump'].forEach(k => {
+    const s = document.querySelector(`#b-${k} small`);
+    s.textContent = S[k] ? 'ON' : 'OFF'; s.className = S[k] ? 'on' : 'off';
+  });
+  const st = document.getElementById('status');
+  st.className = P.cls; st.textContent = P.status;
+  const r = (l, v) => `<div class="reading"><span>${l}</span><span>${v}</span></div>`;
+  document.getElementById('readings').innerHTML = P.hw
+    ? r('Supply water', R.supply === null ? 'no flow' : R.supply + '°F') + r('Return water', R.ret === null ? 'no flow' : R.ret + '°F') + r('Boiler water', R.boiler + '°F') + r('System pressure', R.press + ' psi') + r('Burner', P.firing ? 'Firing' : 'Off')
+    : r('Steam pressure', R.steam + ' psi') + r('Water level', R.level) + r('Condensate', R.cond) + r('Burner', P.firing ? 'Firing' : 'Off');
+}
+function toggle(k) { S[k] = !S[k]; draw(); }
+function setMode(m) { S.mode = m; S.pump = true; S.burner = true; S.lwcoTest = false; if (tourIdx >= 0) { tourIdx = 0; showTour(); } draw(); }
+function setType(t) { S.type = t; draw(); }
+let lwcoTimer = null;
+function lwcoTest() {
+  S.lwcoTest = true; draw();
+  clearTimeout(lwcoTimer);
+  lwcoTimer = setTimeout(() => { S.lwcoTest = false; draw(); }, 5000);
+}
+
+/* =====================================================================
+   SUMMARIES AND LEARN MORE
+   ===================================================================== */
+let tipKey = null, tipTimer = null;
+const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
+function wireComp(el) {
+  const k = el.dataset.c;
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(k, el); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(250); });
+  el.addEventListener('click', e => {
+    if (e.pointerType === 'mouse' || (e.pointerType === undefined && canHover())) { openLearn(k); return; }
+    if (tipKey === k) openLearn(k); else showTip(k, el);
+  });
+}
+function showTip(k, el) {
+  clearTimeout(tipTimer);
+  const c = parts()[k], tip = document.getElementById('tip');
+  tipKey = k;
+  tip.innerHTML = `<b>${c.short} · ${c.name}</b><div>${summaryOf(c)}</div><button onclick="openLearn('${k}')">📖 Learn more</button>`;
+  tip.classList.add('show');
+  const r = el.getBoundingClientRect(), tw = tip.offsetWidth || 260, th = tip.offsetHeight || 110;
+  let x = r.left + r.width / 2 - tw / 2, y = r.top - th - 8;
+  if (y < 6) y = r.bottom + 8;
+  tip.style.left = Math.max(6, Math.min(x, innerWidth - tw - 6)) + 'px';
+  tip.style.top = Math.max(6, Math.min(y, innerHeight - th - 6)) + 'px';
+}
+function hideTip(delay = 0) {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { document.getElementById('tip').classList.remove('show'); tipKey = null; }, delay);
+}
+document.getElementById('tip').addEventListener('pointerenter', () => clearTimeout(tipTimer));
+document.getElementById('tip').addEventListener('pointerleave', () => hideTip(200));
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#tip') && !e.target.closest('.comp')) hideTip(); });
+function openLearn(k) {
+  hideTip();
+  const c = parts()[k];
+  document.getElementById('learn-title').innerHTML = `📖 ${c.name}<small>${summaryOf(c)}</small>`;
+  document.getElementById('learn-body').innerHTML = c.learn.map(([h, t]) => `<h4>${h}</h4><p>${t}</p>`).join('');
+  document.getElementById('learn').classList.add('show');
+}
+function closeLearn() { document.getElementById('learn').classList.remove('show'); }
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeLearn(); hideTip(); } });
+
+/* =====================================================================
+   TOUR
+   ===================================================================== */
+const TOUR_HW = [
+  { c: 'gas', t: '<b>1. Gas train.</b> Gas comes in through a manual valve, a regulator and two safety shutoff valves, which open only when every safety is made.' },
+  { c: 'burner', t: '<b>2. Burner.</b> On a call for heat the blower purges the firebox, the flame lights and the flame safeguard proves it.' },
+  { c: 'boiler', t: '<b>3. Boiler.</b> The heat passes through the boiler\'s metal into the water. Switch between fire-tube and water-tube to see the two ways it\'s done.' },
+  { c: 'aquastat', t: '<b>4. Temperature control.</b> The operating control holds about 180°F. The high limit is the backup if the water overheats.' },
+  { c: 'separator', t: '<b>5. Air separator and expansion tank.</b> The separator pulls air out of the water, and the expansion tank takes up the water as it expands when heated.' },
+  { c: 'load', t: '<b>6. Heating coils.</b> 180°F water gives up its heat to the building and leaves at about 160°F.' },
+  { c: 'pump', t: '<b>7. Circulator.</b> It pushes the 160°F return water back into the boiler. If it stops, the heat stays in the boiler and the high limit trips.' },
+  { c: 'lwco', t: '<b>8. Low water cutoff and relief valve.</b> The cutoff shuts the burner off on low water, and the relief valve opens if pressure climbs too high.' }
+];
+const TOUR_STEAM = [
+  { c: 'burner', t: '<b>1. Burner.</b> The burner fires and heats the water in the boiler.' },
+  { c: 'boiler', t: '<b>2. Boiler.</b> A steam boiler is only partly full. Water boils, and steam collects in the space above the water line.' },
+  { c: 'pressuretrol', t: '<b>3. Pressure control.</b> It cycles the burner to hold the steam pressure, here about 2 psi. The safety valve opens at 15 psi or less.' },
+  { c: 'load', t: '<b>4. Radiators.</b> Steam travels out to the building, gives up its heat on the radiators and turns back into water (condensate).' },
+  { c: 'trap', t: '<b>5. Steam trap.</b> The trap lets condensate and air out but holds the steam in the radiator.' },
+  { c: 'receiver', t: '<b>6. Condensate receiver.</b> Condensate drains back to this tank.' },
+  { c: 'pump', t: '<b>7. Feed pump.</b> When the boiler\'s water level drops, the feed pump pushes condensate back in. Turn it off to see what happens.' },
+  { c: 'glass', t: '<b>8. Gauge glass and low water cutoff.</b> The glass shows the water level. If the level falls too low, the cutoff shuts the burner off before the boiler runs dry. Try the cutoff test.' }
+];
+const TOUR = () => S.mode === 'hw' ? TOUR_HW : TOUR_STEAM;
+let tourIdx = -1;
+function highlight(k) { document.querySelectorAll('.comp').forEach(el => el.classList.toggle('lit', el.dataset.c === k)); }
+function startTour() { tourIdx = 0; document.getElementById('tour-box').classList.add('show'); showTour(); }
+function tourStep(d) { tourIdx = Math.max(0, Math.min(TOUR().length - 1, tourIdx + d)); showTour(); }
+function endTour() { tourIdx = -1; highlight(null); document.getElementById('tour-box').classList.remove('show'); }
+function showTour() {
+  const t = TOUR()[tourIdx];
+  document.getElementById('tour-text').innerHTML = t.t;
+  document.getElementById('tour-next').disabled = tourIdx === TOUR().length - 1;
+  highlight(t.c);
+}
+
+/* =====================================================================
+   THEME (shared with the other pages)
+   ===================================================================== */
+const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+let pref = (() => { try { return localStorage.getItem('sb-theme') || 'auto'; } catch (e) { return 'auto'; } })();
+function applyTheme() {
+  const light = pref === 'light' || (pref === 'auto' && !!(mq && mq.matches));
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  document.getElementById('theme-btn').textContent = { auto: '🌗 Theme: Device', light: '☀️ Theme: Light', dark: '🌙 Theme: Dark' }[pref];
+}
+function cycleTheme() {
+  pref = { auto: 'light', light: 'dark', dark: 'auto' }[pref] || 'auto';
+  try { localStorage.setItem('sb-theme', pref); } catch (e) { /* private browsing */ }
+  applyTheme();
+}
+if (mq && mq.addEventListener) mq.addEventListener('change', applyTheme);
+
+Object.assign(window, { toggle, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR });
+if (!canHover()) document.getElementById('hint').textContent = 'Tap any part for a quick summary. Tap it again to learn more.';
+applyTheme();
+draw();
+}
+</script>
+</body>
+</html>
