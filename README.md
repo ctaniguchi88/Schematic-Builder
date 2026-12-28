@@ -31,6 +31,11 @@ Press **🔧 Wire it yourself** in the toolbar and pick a panel: the chiller pum
 - **Highlight** buttons above the cabinet show one circuit at a time: 480V power, 120V control, 24V DC or ground.
 - **Theme** follows your device's light or dark setting. Press it to pick light or dark yourself.
 
+## On a phone
+- The parts, lessons and wiring tools sit in a panel along the bottom of the screen. Tap its bar to open or close it.
+- Use **＋** and **－** in the corner of the cabinet, or pinch, to zoom in on the full cabinet, then drag to move around. **⤢ Full cabinet** goes back to normal size.
+- In Wire it yourself, tapping close to a terminal picks it, and picking a wire color closes the panel so you can reach the terminals.
+
 ## Wiring used
 Feeder → flange disconnect → main breaker → Class J branch fuses → starter (contactor + overload) → motor terminals.
 The control transformer (480V → 120V, fused primary) is tapped off the main breaker. X1 (red) feeds the HAND/OFF/AUTO selector → coil A1, A2 → OL 95-96 → X2 (white, bonded to ground). In AUTO the selector feeds the BMS relay output DO1, which powers the coil when the BMS run command is on (click the controller's screen). A 24VDC supply feeds the BMS controller (blue). Equipment grounds are green.
