@@ -9,6 +9,14 @@ An interactive 480V control cabinet for practicing safe multimeter checks. Open 
 - Switch to **clamp** mode and click a wire to read its current.
 - Flip the disconnect and breaker, turn the HAND/OFF selector, blow fuses or trip the overload to create faults.
 
+## Training mode
+Press **🎓 Training** in the toolbar to turn guided lessons on. Pick a lesson, and each step tells you which meter setting to use and which terminals to test (the targets pulse on the cabinet). Lessons:
+1. **Prove the panel dead:** stop the pump, open and lock the disconnect, then live-dead-live.
+2. **Find the blown fuse:** the pump tripped on overload. Find the open fuse with the meter, lock out, prove dead, confirm with ohms, replace it and restart.
+3. **Check 24V control power:** read the 24VDC supply and the controller, then the 120VAC input and the grounded conductor.
+
+Dangerous mistakes, like using the ohms setting on a live circuit, the DC setting on live AC, testing without PPE, skipping live-dead-live or switching on a locked-out disconnect, turn the meter display red and show what that mistake could cost in the field. A lesson only counts as passed with no grave mistakes. Progress is saved in your browser.
+
 ## Getting around
 - Point at any part (or tap it on a phone) for a quick summary, then **Learn more** for a full breakdown.
 - In a close-up, drag to move the drawing, and use **＋ / －**, the mouse wheel or a pinch to zoom. **⤢ Full cabinet** (or Esc) goes back.
