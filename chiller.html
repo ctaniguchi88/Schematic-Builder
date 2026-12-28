@@ -68,7 +68,7 @@
   #tip { display: none; position: fixed; z-index: 90; width: 260px; background: #15151d; color: #fff; border: 2px solid var(--accent); border-radius: 10px; padding: 9px 10px; font-size: 0.78rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
   #tip.show { display: block; }
   #tip b { color: #ffcc66; }
-  #tip button { margin: 8px 0 0; justify-content: center; background: #37474f; color: #fff; font-size: 0.74rem; }
+  #tip button { margin: 8px 0 0; justify-content: center; background: #37474f; color: #fff; font-size: 0.74rem; min-height: 34px; }
   #learn { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
   #learn.show { display: flex; }
   .card { background: #fff; color: #1b1b1b; border-radius: 14px; max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
@@ -256,7 +256,7 @@ function draw() {
   g += `<circle cx="85" cy="385" r="34" fill="#cfd8dc" stroke="${OUT}" stroke-width="3"/>`;
   g += `<g class="spin"><path d="M85 355 L85 415 M55 385 L115 385 M64 364 L106 406 M106 364 L64 406" stroke="${OUT}" stroke-width="4"/></g>`;
   g += tagT(115, 292, 'AHU · AIR HANDLER', 130) + '</g>';
-  g += `<path d="M10 330 H40" fill="none" stroke="#e57373" stroke-width="5" marker-end="url(#arr)"/>` + txt(20, 320, '75°F', 11, '#e57373');
+  g += `<path d="M10 330 H40" fill="none" stroke="#e57373" stroke-width="5" marker-end="url(#arr)"/>` + txt(2, 318, '75°F', 11, '#e57373', 800, 'start');
   g += `<path d="M200 470 V510 H140" fill="none" stroke="${P.supplyAir < 60 ? '#4fc3f7' : '#e57373'}" stroke-width="5" marker-end="url(#arr)"/>` + txt(110, 515, `${P.supplyAir}°F air`, 11, P.supplyAir < 60 ? '#4fc3f7' : '#e57373');
 
   // Chilled water pump
@@ -269,9 +269,9 @@ function draw() {
   // Chiller frame
   g += rect(360, 200, 280, 250, 'rgba(120,144,156,0.25)', 14, 2) + txt(500, 196, 'CHILLER', 13);
   // Condenser
-  g += `<g class="comp" data-c="cond"><rect class="body" x="380" y="228" width="240" height="56" rx="28" fill="#ef9a9a" stroke="${OUT}" stroke-width="3"/>${txt(500, 258, 'CONDENSER', 12, OUT)}</g>`;
+  g += `<g class="comp" data-c="cond"><rect class="body" x="380" y="228" width="240" height="56" rx="28" fill="#ef9a9a" stroke="${OUT}" stroke-width="3"/>${txt(500, 258, 'CONDENSER', 12, OUT)}${P.running ? txt(500, 277, `refrigerant condenses at ~${T.cond}°F`, 9, OUT, 700) : ''}</g>`;
   // Evaporator
-  g += `<g class="comp" data-c="evap"><rect class="body" x="380" y="380" width="240" height="56" rx="28" fill="#90caf9" stroke="${OUT}" stroke-width="3"/>${txt(500, 410, 'EVAPORATOR', 12, OUT)}</g>`;
+  g += `<g class="comp" data-c="evap"><rect class="body" x="380" y="380" width="240" height="56" rx="28" fill="#90caf9" stroke="${OUT}" stroke-width="3"/>${txt(500, 410, 'EVAPORATOR', 12, OUT)}${P.running ? txt(500, 429, `refrigerant boils at ~${T.evap}°F`, 9, OUT, 700) : ''}</g>`;
   // Compressor
   g += `<g class="comp" data-c="comp"><circle class="body" cx="560" cy="330" r="32" fill="#78909c" stroke="${OUT}" stroke-width="3"/>`;
   g += `<g class="${P.running ? 'spin' : ''}"><path d="M560 305 L560 355 M535 330 L585 330" stroke="${OUT}" stroke-width="4"/></g>${txt(522, 334, 'COMPRESSOR', 10, 'currentColor', 800, 'end')}</g>`;
@@ -286,7 +286,7 @@ function draw() {
   g += `<g class="${S.fan && P.cwFlow ? 'spin' : ''}"><ellipse cx="850" cy="58" rx="42" ry="7" fill="#cfd8dc" stroke="${OUT}" stroke-width="2.5"/></g>`;
   if (P.cwFlow) for (let x = 806; x < 900; x += 14) g += `<path d="M${x} 132 l-4 12 M${x + 6} 132 l4 12" stroke="#4fc3f7" stroke-width="2"/>`;
   if (S.fan && P.cwFlow) g += `<path d="M830 40 C 820 20, 840 10, 830 -5 M870 40 C 880 20, 860 10, 870 -5" stroke="#cfd8dc" stroke-width="3" fill="none" opacity="0.8"/>`;
-  g += tagT(850, 320, 'COOLING TOWER', 120) + '</g>';
+  g += tagT(735, 80, 'COOLING TOWER', 120) + '</g>';
 
   // Condenser water pump
   g += `<g class="comp" data-c="cwPump"><circle class="body" cx="740" cy="520" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/>`;
@@ -300,7 +300,6 @@ function draw() {
   g += tl(350, 474, T.chwR, 'var(--chw-r)', 'CHW return', 'start');
   g += tl(700, 110, T.cwOut, 'var(--cw-h)', 'CW to tower');
   g += tl(920, 420, T.cwIn, 'var(--cw-c)', 'CW from tower');
-  if (P.running) g += txt(500, 429, `refrigerant boils at ~${T.evap}°F`, 9, OUT, 700) + txt(500, 277, `refrigerant condenses at ~${T.cond}°F`, 9, OUT, 700);
 
   const svg = document.getElementById('plant');
   svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>` + g;
@@ -328,12 +327,18 @@ function toggle(k) { S[k] = !S[k]; draw(); }
 /* =====================================================================
    SUMMARIES (hover or tap) AND LEARN MORE
    ===================================================================== */
-let tipKey = null, tipTimer = null;
+let tipKey = null, tipTimer = null, tipIntent = null;
 const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
 function wireComp(el) {
   const k = el.dataset.c;
-  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(k, el); });
-  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(250); });
+  el.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(tipIntent);
+    if (tipKey === k) { clearTimeout(tipTimer); return; }
+    // a short pause before opening, so passing over a part on the way to a bubble doesn't swap it
+    tipIntent = setTimeout(() => showTip(k, el), tipKey ? 300 : 120);
+  });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(tipIntent); if (tipKey === k) hideTip(500); } });
   el.addEventListener('click', e => {
     if (e.pointerType === 'mouse' || (e.pointerType === undefined && canHover())) { openLearn(k); return; }
     if (tipKey === k) openLearn(k); else showTip(k, el);
@@ -346,8 +351,8 @@ function showTip(k, el) {
   tip.innerHTML = `<b>${c.short} · ${c.name}</b><div>${c.summary}</div><button onclick="openLearn('${k}')">📖 Learn more</button>`;
   tip.classList.add('show');
   const r = el.getBoundingClientRect(), tw = tip.offsetWidth || 260, th = tip.offsetHeight || 110;
-  let x = r.left + r.width / 2 - tw / 2, y = r.top - th - 8;
-  if (y < 6) y = r.bottom + 8;
+  let x = r.left + r.width / 2 - tw / 2, y = r.top - th + 6;   // touches the part, so there's no gap to cross
+  if (y < 6) y = r.bottom - 6;
   tip.style.left = Math.max(6, Math.min(x, innerWidth - tw - 6)) + 'px';
   tip.style.top = Math.max(6, Math.min(y, innerHeight - th - 6)) + 'px';
 }
@@ -355,8 +360,8 @@ function hideTip(delay = 0) {
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => { document.getElementById('tip').classList.remove('show'); tipKey = null; }, delay);
 }
-document.getElementById('tip').addEventListener('pointerenter', () => clearTimeout(tipTimer));
-document.getElementById('tip').addEventListener('pointerleave', () => hideTip(200));
+document.getElementById('tip').addEventListener('pointerenter', () => { clearTimeout(tipTimer); clearTimeout(tipIntent); });
+document.getElementById('tip').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(350); });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#tip') && !e.target.closest('.comp')) hideTip(); });
 function openLearn(k) {
   hideTip();

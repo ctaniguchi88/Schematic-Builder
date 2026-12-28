@@ -73,7 +73,7 @@
   #tip { display: none; position: fixed; z-index: 90; width: 260px; background: #15151d; color: #fff; border: 2px solid var(--accent); border-radius: 10px; padding: 9px 10px; font-size: 0.78rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
   #tip.show { display: block; }
   #tip b { color: #ffcc66; }
-  #tip button { margin: 8px 0 0; justify-content: center; background: #37474f; color: #fff; font-size: 0.74rem; }
+  #tip button { margin: 8px 0 0; justify-content: center; background: #37474f; color: #fff; font-size: 0.74rem; min-height: 34px; }
   #learn { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
   #learn.show { display: flex; }
   .card { background: #fff; color: #1b1b1b; border-radius: 14px; max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
@@ -392,12 +392,18 @@ function lwcoTest() {
 /* =====================================================================
    SUMMARIES AND LEARN MORE
    ===================================================================== */
-let tipKey = null, tipTimer = null;
+let tipKey = null, tipTimer = null, tipIntent = null;
 const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
 function wireComp(el) {
   const k = el.dataset.c;
-  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(k, el); });
-  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(250); });
+  el.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(tipIntent);
+    if (tipKey === k) { clearTimeout(tipTimer); return; }
+    // a short pause before opening, so passing over a part on the way to a bubble doesn't swap it
+    tipIntent = setTimeout(() => showTip(k, el), tipKey ? 300 : 120);
+  });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(tipIntent); if (tipKey === k) hideTip(500); } });
   el.addEventListener('click', e => {
     if (e.pointerType === 'mouse' || (e.pointerType === undefined && canHover())) { openLearn(k); return; }
     if (tipKey === k) openLearn(k); else showTip(k, el);
@@ -410,8 +416,8 @@ function showTip(k, el) {
   tip.innerHTML = `<b>${c.short} · ${c.name}</b><div>${summaryOf(c)}</div><button onclick="openLearn('${k}')">📖 Learn more</button>`;
   tip.classList.add('show');
   const r = el.getBoundingClientRect(), tw = tip.offsetWidth || 260, th = tip.offsetHeight || 110;
-  let x = r.left + r.width / 2 - tw / 2, y = r.top - th - 8;
-  if (y < 6) y = r.bottom + 8;
+  let x = r.left + r.width / 2 - tw / 2, y = r.top - th + 6;   // touches the part, so there's no gap to cross
+  if (y < 6) y = r.bottom - 6;
   tip.style.left = Math.max(6, Math.min(x, innerWidth - tw - 6)) + 'px';
   tip.style.top = Math.max(6, Math.min(y, innerHeight - th - 6)) + 'px';
 }
@@ -419,8 +425,8 @@ function hideTip(delay = 0) {
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => { document.getElementById('tip').classList.remove('show'); tipKey = null; }, delay);
 }
-document.getElementById('tip').addEventListener('pointerenter', () => clearTimeout(tipTimer));
-document.getElementById('tip').addEventListener('pointerleave', () => hideTip(200));
+document.getElementById('tip').addEventListener('pointerenter', () => { clearTimeout(tipTimer); clearTimeout(tipIntent); });
+document.getElementById('tip').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(350); });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#tip') && !e.target.closest('.comp')) hideTip(); });
 function openLearn(k) {
   hideTip();

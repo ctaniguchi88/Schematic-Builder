@@ -18,7 +18,7 @@ Press **🎓 Training** in the toolbar to turn guided lessons on. Pick a lesson,
 Dangerous mistakes, like using the ohms setting on a live circuit, the DC setting on live AC, testing without PPE, skipping live-dead-live or switching on a locked-out disconnect, turn the meter display red and show what that mistake could cost in the field. A lesson only counts as passed with no grave mistakes. Progress is saved in your browser.
 
 ## Getting around
-- Point at any part (or tap it on a phone) for a quick summary, then **Learn more** for a full breakdown.
+- Point at any part (or tap it on a phone) for a quick summary, then **Learn more** for a full breakdown, or **Remove** to take it out of the cabinet. The bubble stays open while you move onto it.
 - In a close-up, drag to move the drawing, and use **＋ / －**, the mouse wheel or a pinch to zoom. **⤢ Full cabinet** (or Esc) goes back.
 - **Highlight** buttons above the cabinet show one circuit at a time: 480V power, 120V control, 24V DC or ground.
 - **Theme** follows your device's light or dark setting. Press it to pick light or dark yourself.
