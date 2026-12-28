@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Schematic-Builder - 480V Control Cabinet & Multimeter Trainer</title>
-<meta name="claude:search" content="An interactive trainer of a 480V industrial control cabinet drawn in clean 2D vector style. Learners drag red and black multimeter leads onto terminals to read AC volts, DC volts and ohms, clamp wires for current, and click parts for close-ups. Parts include a disconnect, breaker, fuses, control transformer, motor starter, 24VDC supply and BMS controller, wired to US practice.">
+<meta name="claude:search" content="An interactive trainer of a 480V industrial control cabinet drawn in clean 2D vector style. Learners drag red and black multimeter leads onto terminals to read AC volts, DC volts and ohms, clamp wires for current, and click parts for close-ups. Parts include a disconnect, breaker, fuses, control transformer, motor starter, 24VDC supply and BMS controller, wired to US practice. Training mode adds guided lessons (prove a panel dead, find a blown fuse, check 24V control power) with warnings for dangerous meter mistakes.">
 <style>
   /* Page colors. Dark is the default; [data-theme="light"] swaps them.
      The cabinet drawings and the meter keep their own colors in both. */
@@ -453,6 +453,99 @@
   .jack-ring.red { background: #d50000; }
   .reset-leads-btn { width: auto; margin: 0; background: #263238; color: #fff; }
 
+  .mode-btn.off { grid-column: span 2; background: #455a64; }
+  .mode-btn.off.active { color: #fff; }
+  .lcd-screen { position: relative; overflow: hidden; }
+
+  /* ---------- Training mode ---------- */
+  #train-toggle.on { background: #2e7d32; border-color: #a5d6a7; }
+  body.training .builder-only { display: none !important; }
+  body.training .remove-mark { display: none; }
+  #training-view { display: none; }
+  body.training #training-view { display: block; }
+
+  .lesson-card {
+    background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 10px;
+    padding: 10px; margin-bottom: 8px; font-size: 0.75rem; line-height: 1.4; color: var(--text-2);
+  }
+  .lesson-card h3 { margin: 0 0 4px; font-size: 0.88rem; color: var(--text-color); }
+  .lesson-card .meta { color: var(--text-3); font-size: 0.68rem; margin-bottom: 8px; }
+  .lesson-card button { margin: 6px 0 0; justify-content: center; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 8px; font-size: 0.64rem; font-weight: 800; }
+  .badge.passed { background: #2e7d32; color: #fff; }
+  .badge.failed { background: #c62828; color: #fff; }
+  .badge.new { background: var(--btn-bg); color: var(--text-3); border: 1px solid var(--border-dark); }
+  .start-btn { background: #1565c0; color: #fff; }
+  .start-btn:hover { background: #1e88e5; }
+
+  .scenario { font-size: 0.74rem; line-height: 1.4; color: var(--text-2); margin: 6px 0 10px; }
+  .step-list { list-style: none; margin: 0 0 8px; padding: 0; font-size: 0.72rem; }
+  .step-list li { padding: 4px 6px 4px 24px; position: relative; color: var(--text-3); border-radius: 6px; line-height: 1.3; }
+  .step-list li::before { content: '○'; position: absolute; left: 7px; }
+  .step-list li.done { color: var(--text-2); }
+  .step-list li.done::before { content: '✓'; color: var(--ok-text); font-weight: bold; }
+  .step-list li.now { color: var(--text-color); font-weight: bold; background: var(--step-now-bg); outline: 1px solid var(--step-now-border); }
+  .step-list li.now::before { content: '▶'; color: var(--accent-text); }
+
+  .step-detail {
+    background: var(--step-now-bg); border: 2px solid var(--step-now-border); border-radius: 10px;
+    padding: 10px; font-size: 0.76rem; line-height: 1.45; color: var(--text-color);
+  }
+  .step-detail .step-num { font-size: 0.64rem; font-weight: 800; color: var(--accent-text); letter-spacing: 0.5px; }
+  .step-detail p { margin: 4px 0 8px; }
+  .hint-row { display: flex; gap: 6px; align-items: flex-start; margin-top: 5px; font-size: 0.7rem; }
+  .chip { background: var(--chip-bg); color: var(--chip-text); padding: 1px 7px; border-radius: 6px; font-weight: 800; white-space: nowrap; }
+  .step-detail button { margin: 8px 0 0; justify-content: center; background: #1565c0; color: #fff; }
+  .step-detail button.choice { background: var(--btn-bg); color: var(--text-color); justify-content: flex-start; }
+  .test-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
+  .test-grid span { text-align: center; padding: 3px 0; border-radius: 5px; font-weight: 800; font-size: 0.68rem; background: var(--btn-bg); color: var(--text-3); border: 1px solid var(--border-dark); }
+  .test-grid span.got { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+  .step-feedback { margin-top: 8px; font-size: 0.72rem; color: var(--warn-text); min-height: 1em; }
+  .lesson-tools { display: flex; gap: 6px; margin-top: 10px; }
+  .lesson-tools button { margin: 0; justify-content: center; font-size: 0.72rem; }
+  .score-line { display: flex; gap: 8px; margin: 8px 0; font-size: 0.7rem; font-weight: 800; }
+  .score-line span { padding: 2px 8px; border-radius: 8px; }
+  .score-crit { background: #c62828; color: #fff; }
+  .score-mist { background: #ef6c00; color: #fff; }
+  .work-btn { background: #6a1b9a !important; color: #fff !important; justify-content: center !important; margin-top: 10px !important; }
+  label.hint-toggle { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--text-2); margin: 8px 0 0; cursor: pointer; }
+  .result-box { border-radius: 10px; padding: 10px; font-size: 0.76rem; line-height: 1.45; margin-top: 8px; }
+  .result-box.pass { background: #e8f5e9; color: #1b3d1f; border: 2px solid #2e7d32; }
+  .result-box.fail { background: #ffebee; color: #4a1010; border: 2px solid #c62828; }
+  .result-box h3 { margin: 0 0 4px; font-size: 0.9rem; }
+  .result-box ul { margin: 6px 0 0; padding-left: 18px; }
+
+  /* Test points and controls the current step wants you to use */
+  @keyframes target-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,171,0,0.9); } 50% { box-shadow: 0 0 0 7px rgba(255,171,0,0); } }
+  .lug-pin.target { border-color: #ffab00; background: rgba(255,171,0,0.35); animation: target-pulse 1.3s infinite; }
+  .lug-pin.target.probed-red { border-color: #ff1744; }
+  .zone.target { box-shadow: 0 0 0 3px #ffab00; animation: target-pulse 1.3s infinite; }
+  .mode-btn.target { animation: target-pulse 1.3s infinite; border-color: #ffab00; }
+
+  /* Meter display when a learner makes a dangerous mistake */
+  .lcd-alarm {
+    display: none; position: absolute; inset: 0; z-index: 2;
+    flex-direction: column; justify-content: center; align-items: center; text-align: center;
+    font-family: 'Segoe UI', Arial, sans-serif; padding: 4px;
+  }
+  .lcd-alarm.show { display: flex; }
+  .lcd-alarm.critical { background: #b71c1c; color: #fff; animation: lcd-flash 0.6s steps(2) 6; }
+  .lcd-alarm.caution { background: #ffb300; color: #1b1b1b; }
+  .lcd-alarm .a-top { font-size: 0.68rem; font-weight: 900; letter-spacing: 1px; }
+  .lcd-alarm .a-big { font-size: 1.6rem; font-weight: 900; line-height: 1.1; }
+  .lcd-alarm .a-sub { font-size: 0.66rem; font-weight: 700; }
+  @keyframes lcd-flash { 50% { background: #ff1744; } }
+  #multimeter-panel.shake { animation: shake 0.45s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+  #consequence {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.6); align-items: center; justify-content: center; padding: 16px;
+  }
+  #consequence.show { display: flex; }
+  .cons-card.critical .cons-head { background: #b71c1c; }
+  .cons-card.caution .cons-head { background: #e65100; }
+
   /* ---------- Small screens ---------- */
   @media (max-width: 860px) {
     body { flex-direction: column; height: auto; overflow: auto; }
@@ -476,6 +569,10 @@
 <div id="sidebar">
   <h2>Cabinet Builder</h2>
 
+  <!-- Training mode: lesson picker and the current lesson's steps -->
+  <div id="training-view"></div>
+
+  <div class="builder-only">
   <div class="section-label">Facility Templates</div>
   <button onclick="loadCabinet('chiller')">❄️ Chiller Pump Starter Panel (480V)</button>
   <button onclick="loadCabinet('boiler')">🔥 Boiler & BMS Control Panel</button>
@@ -532,6 +629,7 @@
       Brown/orange/yellow phases are common practice. Red and blue control wiring follow NFPA 79.
     </div>
   </div>
+  </div><!-- /builder-only -->
 </div>
 
 <!-- ========== Center: cabinet + meter ========== -->
@@ -542,10 +640,11 @@
       <span class="region-pill">480Y/277V 3Ø → 120VAC CONTROL → 24VDC</span>
     </div>
     <div class="toolbar-actions">
+      <button id="train-toggle" class="solid" style="background-color:#455a64;" onclick="toggleTraining()" title="Turn guided lessons on or off">🎓 Training: OFF</button>
       <button id="theme-toggle" class="solid" style="background-color:#455a64;" onclick="cycleTheme()" title="Switch between your device setting, light and dark">🌗 Theme: Device</button>
       <button id="zoom-back" class="solid" onclick="zoomOut()">← Full Cabinet</button>
       <button class="solid" onclick="resetProbes()" style="background-color:#37474f;">Retract Leads</button>
-      <button class="solid" onclick="clearEnclosure()" style="background-color:#c62828;">Clear Cabinet</button>
+      <button class="solid builder-only" onclick="clearEnclosure()" style="background-color:#c62828;">Clear Cabinet</button>
     </div>
   </div>
 
@@ -601,12 +700,14 @@
           <div class="lcd-mode" id="meter-mode-label">MODE: V~ AC</div>
           <div class="lcd-value" id="meter-readout">0.0 V</div>
           <div class="lcd-sub" id="meter-target-label">Drag Red & Black leads to lugs</div>
+          <div class="lcd-alarm" id="lcd-alarm"><div class="a-top" id="alarm-top"></div><div class="a-big" id="alarm-big"></div><div class="a-sub" id="alarm-sub"></div></div>
         </div>
         <div class="meter-modes">
           <button class="mode-btn active" data-mode="VAC" onclick="setMeterMode('VAC', this)">V~ AC</button>
           <button class="mode-btn" data-mode="VDC" onclick="setMeterMode('VDC', this)">V⎓ DC</button>
           <button class="mode-btn" data-mode="AMP" onclick="setMeterMode('AMP', this)">A~ CLAMP</button>
           <button class="mode-btn" data-mode="OHM" onclick="setMeterMode('OHM', this)">Ω CONT</button>
+          <button class="mode-btn off" data-mode="OFF" onclick="setMeterMode('OFF', this)">OFF</button>
         </div>
         <div class="guide-box" id="probe-guide-box">
           <div class="guide-header">
@@ -630,6 +731,19 @@
   <div class="cons-card">
     <div class="cons-head" id="learn-title"></div>
     <div class="cons-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div>
+  </div>
+</div>
+
+<!-- Shown when a learner makes a dangerous mistake in a lesson -->
+<div id="consequence" role="alertdialog" aria-modal="true" aria-labelledby="cons-title">
+  <div class="cons-card" id="cons-card">
+    <div class="cons-head" id="cons-title"></div>
+    <div class="cons-body">
+      <h4>What happened</h4><p id="cons-what"></p>
+      <h4>What it could cost you in the field</h4><p id="cons-cost"></p>
+      <h4>Do this instead</h4><p id="cons-fix"></p>
+      <button onclick="ackConsequence()">I understand</button>
+    </div>
   </div>
 </div>
 
@@ -755,7 +869,7 @@ const PARTS = {
       let g = shadow(6, 26, 112, 128) + box(6, 26, 112, 128, '#263238', 10);
       g += box(4, 4, 116, 26, '#37474f', 6) + box(4, 150, 116, 26, '#37474f', 6);
       [24, 62, 100].forEach((x, i) => {
-        const ok = S.fuseOk[i];
+        const ok = S.fuseOk[i] || S.hideFaults;   // lessons hide a blown fuse: find it with the meter
         g += lugSeat(x, 16) + lugSeat(x, 164);
         g += box(x - 13, 48, 26, 84, ok ? '#f4d58d' : '#8d6e63', 7) + shine(x - 13, 48, 26, 84, 5);
         g += box(x - 15, 42, 30, 12, '#cfd8dc', 3, 2.5) + box(x - 15, 126, 30, 12, '#cfd8dc', 3, 2.5);
@@ -965,6 +1079,7 @@ const S = {
   motorLabel: 'MOTOR 3Ø 25HP',
   showWires: true,
   dimDead: true,
+  hideFaults: false,
   circuit: 'all',
   clamp: null
 };
@@ -1472,7 +1587,7 @@ function showPartDetail(k) {
   showNote('CLOSE-UP: ' + p.title.toUpperCase(), `<button class="solid" style="background:#1565c0;justify-content:center" onclick="openLearn('${k}')">📖 Learn more about this part</button>Where the wires land:${rows}<br>Drag the leads onto any terminal to measure it. Drag the drawing to move it, and use ＋ and － or pinch to zoom. Press <b>⤢ Full cabinet</b> or Esc to go back.`, '');
 }
 window.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || consequenceOpen()) return;
   if (document.getElementById('learn').classList.contains('show')) closeLearn();
   else { hideTip(); zoomOut(); }
 });
@@ -1493,6 +1608,7 @@ function toggleComponent(k) {
 }
 
 function zoneAction(a) {
+  if (!lessonAllowsZone(a)) return;
   if (a === 'disc') S.discOn = !S.discOn;
   else if (a === 'mccb') S.mccbOn = !S.mccbOn;
   else if (a.startsWith('cptfuse')) { const i = +a.slice(7); S.cptFuseOk[i] = !S.cptFuseOk[i]; }
@@ -1650,7 +1766,7 @@ function setMeterMode(mode, btn) {
   btn.classList.add('active');
   document.body.classList.toggle('amp-mode', mode === 'AMP');
   document.getElementById('meter-mode-label').innerText =
-    { VAC: 'MODE: V~ AC', VDC: 'MODE: V⎓ DC', AMP: 'MODE: A~ CLAMP', OHM: 'MODE: Ω CONT' }[mode];
+    { VAC: 'MODE: V~ AC', VDC: 'MODE: V⎓ DC', AMP: 'MODE: A~ CLAMP', OHM: 'MODE: Ω CONT', OFF: 'MODE: OFF' }[mode];
   if (mode !== 'AMP') S.clamp = null;
   drawWires();
   evaluateProbes();
@@ -1728,6 +1844,10 @@ function describeAC(r, b, v, nr, nb) {
 }
 
 function evaluateProbes() {
+  evaluateMeter();
+  lessonTick();
+}
+function evaluateMeter() {
   if (!solved) return;
   const r = probes.red.lug, b = probes.black.lug;
 
@@ -1749,6 +1869,12 @@ function evaluateProbes() {
     else m = `<b>${amps.toFixed(2)} A</b> control current on ${name}.`;
     if (w.kind === 'feed' && amps > 0 && amps < 40 && w.phase < 2 && solved.currents.cptPri > 0) m += ' This phase also feeds the control transformer, so it reads slightly higher.';
     showNote('CLAMP READING', m, 'valid');
+    return;
+  }
+
+  if (meterMode === 'OFF') {
+    setLCD('', 'OFF: turn the dial to a function');
+    if (!zoomKey) showNote('METER OFF', 'Pick a function before you touch anything with the leads: <b>V~ AC</b> for AC voltage, <b>V⎓ DC</b> for DC voltage, <b>Ω</b> only on dead circuits, <b>A~ CLAMP</b> for current.', '');
     return;
   }
 
@@ -1840,10 +1966,471 @@ if (themeMq) {
   else if (themeMq.addListener) themeMq.addListener(applyTheme);
 }
 
+/* =====================================================================
+   TRAINING MODE: guided lessons
+   A lesson is a list of steps. After every lead move, dial change or
+   switch, lessonTick() checks the current step and the safety rules.
+   Grave mistakes (things that can kill you in the field) light up the
+   meter and must be acknowledged. A lesson only passes with none.
+   ===================================================================== */
+const T = { on: false, lesson: null, step: 0, flags: {}, tests: new Set(), fuseV: {}, crit: [], mist: [], done: false, feedback: '', hints: true, savedDim: true };
+const DEAD_PAIRS = ['AB', 'BC', 'AC', 'AG', 'BG', 'CG'];
+const DEAD_LABEL = { AB: 'A to B', BC: 'B to C', AC: 'A to C', AG: 'A to G', BG: 'B to G', CG: 'C to G' };
+const isGroundLug = id => id.startsWith('gnd.');
+const onBoth = (rd, test) => !!rd && (test(rd.r, rd.b) || test(rd.b, rd.r));
+const pairIs = (rd, a, b) => onBoth(rd, (x, y) => x === a && y === b);
+const curStep = () => T.lesson && T.lesson.steps[T.step];
+
+function reading() {
+  const r = probes.red.lug, b = probes.black.lug;
+  if (!solved || !r || !b) return null;
+  const nr = solved.net(r), nb = solved.net(b);
+  return { r, b, nr, nb, mode: meterMode, vac: acBetween(nr, nb), vdc: dcBetween(nr, nb) };
+}
+// Known live source: the line side of the disconnect stays live from the feeder
+function knownLive(rd) {
+  if (!rd || rd.mode !== 'VAC') return false;
+  const L = id => /^disc\.L[123]$/.test(id);
+  return (L(rd.r) && L(rd.b) && rd.vac > 470) || (onBoth(rd, (x, y) => L(x) && isGroundLug(y)) && rd.vac > 270);
+}
+// Which phase (downstream of the disconnect) or ground a terminal is on
+function deadClass(id) {
+  if (isGroundLug(id)) return 'G';
+  const n = solved.net(id);
+  for (let i = 0; i < 3; i++) if (n === solved.net('disc.T' + (i + 1))) return 'ABC'[i];
+  return null;
+}
+function deadTestStep(rd) {
+  if (rd) {
+    if (rd.mode !== 'VAC') T.feedback = 'Dead tests only count on V~ AC.';
+    else if (S.discOn) T.feedback = 'The disconnect is ON. Open and lock it before the dead test.';
+    else if (onBoth(rd, x => /^disc\.L/.test(x))) T.feedback = 'DISC L1, L2 and L3 are the line side, still live from the feeder. The dead test goes on the load side.';
+    else if (rd.vac > 1) T.feedback = `That reads ${rd.vac.toFixed(0)} V, so one lead is on a live point. The line side of the disconnect stays live. Test the load side.`;
+    else {
+      const a = deadClass(rd.r), b = deadClass(rd.b);
+      if (!a || !b) T.feedback = 'Put the leads on the phase terminals named in the step, or on the ground bus.';
+      else if (a === b) T.feedback = 'Both leads are on the same phase. Test between two different phases, or a phase and ground.';
+      else { T.tests.add([a, b].sort().join('')); T.feedback = ''; }
+    }
+  }
+  return DEAD_PAIRS.every(k => T.tests.has(k));
+}
+function deadGrid() {
+  return '<div class="test-grid">' + DEAD_PAIRS.map(k => `<span class="${T.tests.has(k) ? 'got' : ''}">${DEAD_LABEL[k]}</span>`).join('') + '</div>';
+}
+function checklist(items) {
+  return '<ul class="step-list" style="margin-top:6px">' + items.map(([ok, s]) => `<li class="${ok ? 'done' : ''}">${s}</li>`).join('') + '</ul>';
+}
+
+const PPE_STEP = {
+  title: 'Put on your PPE and check your meter',
+  text: 'This panel has exposed 480V parts, so testing in it is energized work. Put on arc-rated clothing, a face shield or arc hood, and voltage-rated gloves with leather protectors, as the panel\'s arc flash label calls for. Check that your meter is rated CAT III 600V or better and the leads aren\'t cracked.',
+  button: { label: '✅ My PPE is on and my meter is checked', act: () => { T.flags.ppe = true; return true; } }
+};
+const meterStep = (mode, label, why) => ({ title: `Set the meter to ${label}`, text: why, mode, tick: () => meterMode === mode });
+const liveStep = (again) => ({
+  title: again ? 'Live: prove your meter again' : 'Live: prove your meter on a known source',
+  text: again
+    ? 'Go back to the known live source. If the meter still reads 480 V, you know it was working when it read 0 V. This finishes live-dead-live.'
+    : 'A meter that reads 0 V could be broken. Prove it on something you know is live first. A proving unit is best. Here, use the line side of the disconnect: it stays live from the feeder even with the handle OFF.',
+  mode: 'VAC', targets: ['disc.L1', 'disc.L2'], expect: 'about 480 V',
+  tick: rd => knownLive(rd),
+  after: () => { T.flags[again ? 'live2' : 'live1'] = true; }
+});
+
+const LESSONS = [
+  {
+    id: 'prove-dead', title: 'Prove the panel dead', level: 'Beginner', ppe: true, workButton: true,
+    summary: 'Shut down and lock out the chilled water pump panel, then prove it dead with live-dead-live.',
+    scenario: 'The chilled water pump starter needs a new contactor, and the pump is running. Before anyone puts their hands in this panel, you have to shut it down, lock it out and prove it is dead.',
+    setup: () => { loadCabinet('chiller'); S.discOn = true; S.hoa = 'HAND'; },
+    steps: [
+      PPE_STEP,
+      meterStep('VAC', 'V~ AC', 'Turn the dial before the leads touch anything. V~ AC is the setting for proving a 480V circuit dead.'),
+      liveStep(false),
+      { title: 'Stop the pump with its normal control', text: 'Shut equipment down the normal way before you open its disconnect. Turn the HAND/OFF selector on the starter to OFF.', zones: ['hoa'], tick: () => S.hoa === 'OFF' && !S.motorRunning },
+      { title: 'Open the disconnect', text: 'Turn the disconnect handle to OFF.', zones: ['disc'], tick: () => !S.discOn },
+      { title: 'Lock and tag the disconnect', text: 'Put your own lock and tag on the disconnect handle, so nobody can turn it back on while you work.',
+        button: { label: '🔒 Put my lock and tag on', act: () => { if (S.discOn) { T.feedback = 'Turn the disconnect OFF first.'; return false; } T.flags.lock = true; return true; } } },
+      { title: 'Dead: test every phase', text: 'Test the load side of the disconnect phase to phase and each phase to ground. All six readings must be 0 V. Use DISC T1, T2 and T3 and the ground bus.',
+        mode: 'VAC', targets: ['disc.T1', 'disc.T2', 'disc.T3', 'gnd.G4'], expect: '0 V on all six', tick: deadTestStep, progress: deadGrid },
+      liveStep(true),
+      { title: 'Start work', final: true, text: 'The panel is locked out and proven dead with live-dead-live. Press <b>Start work in the panel</b>.' }
+    ]
+  },
+  {
+    id: 'blown-fuse', title: 'Find the blown fuse', level: 'Intermediate', ppe: true,
+    summary: 'The pump tripped on overload. Find the open fuse with your meter, lock out, replace it and restart.',
+    scenario: 'Operators say the chilled water pump stopped, and the overload on its starter shows TRIP. Find out why before anyone resets it. One part of this panel has failed, and only your meter can tell you which.',
+    setup: () => {
+      loadCabinet('chiller');
+      T.blown = Math.floor(Math.random() * 3);
+      Object.assign(S, { discOn: true, hoa: 'HAND', olTripped: true, hideFaults: true });
+      S.fuseOk[T.blown] = false;
+    },
+    steps: [
+      PPE_STEP,
+      meterStep('VAC', 'V~ AC', 'You\'re troubleshooting a live 480V circuit, so the dial goes to V~ AC before the leads go on.'),
+      liveStep(false),
+      { title: 'Check power coming into the fuses', text: 'Measure across the tops (line side) of two fuses. 480 V there proves power reaches the fuses.',
+        mode: 'VAC', targets: ['fuse.L1', 'fuse.L2', 'fuse.L3'], expect: 'about 480 V',
+        tick: rd => !!rd && rd.mode === 'VAC' && /^fuse\.L/.test(rd.r) && /^fuse\.L/.test(rd.b) && rd.vac > 470 },
+      { title: 'Check each fuse\'s load side to ground', text: 'Put the black lead on the ground bus and the red lead on the bottom (load side) of each fuse in turn. A good fuse passes 277 V to ground. Test all three.',
+        mode: 'VAC', targets: ['fuse.T1', 'fuse.T2', 'fuse.T3', 'gnd.G4'], expect: '277 V on a good fuse',
+        tick: rd => {
+          if (rd && rd.mode === 'VAC') {
+            [1, 2, 3].forEach(n => {
+              if (onBoth(rd, (x, y) => (x === 'fuse.T' + n || x === 'starter.L' + n) && isGroundLug(y))) T.fuseV[n] = rd.vac;
+            });
+          }
+          return [1, 2, 3].every(n => n in T.fuseV);
+        },
+        progress: () => '<div class="test-grid">' + [1, 2, 3].map(n => `<span class="${n in T.fuseV ? 'got' : ''}">FU${n}: ${n in T.fuseV ? T.fuseV[n].toFixed(0) + ' V' : '?'}</span>`).join('') + '</div>' },
+      { title: 'Which fuse is open?', text: 'Use your readings. Which fuse has power on its line side but none on its load side?',
+        progress: () => '<div class="test-grid">' + [1, 2, 3].map(n => `<span class="got">FU${n}: ${(T.fuseV[n] || 0).toFixed(0)} V</span>`).join('') + '</div>',
+        choices: () => [0, 1, 2].map(i => ({
+          label: `FU${i + 1} is blown`, correct: i === T.blown,
+          wrong: ['Picked the wrong fuse', `FU${i + 1} passes 277 V to ground, so it's good.`, 'Changing a good fuse wastes time and leaves the real fault in place. The motor would trip again the moment it restarts.', 'The open fuse is the one with 277 V on its line side and 0 V from its load side to ground.']
+        })) },
+      { title: 'Lock out the panel', text: 'Turn the selector to OFF so the pump can\'t restart when power returns, open the disconnect, then put your lock and tag on it.',
+        zones: ['hoa', 'disc'],
+        button: { label: '🔒 Put my lock and tag on', act: () => {
+          if (S.discOn) { T.feedback = 'Turn the disconnect OFF first.'; return false; }
+          T.flags.lock = true; return S.hoa === 'OFF';
+        } },
+        tick: () => S.hoa === 'OFF' && !S.discOn && !!T.flags.lock,
+        progress: () => checklist([[S.hoa === 'OFF', 'Selector OFF'], [!S.discOn, 'Disconnect OFF'], [!!T.flags.lock, 'Your lock and tag on']]) },
+      { title: 'Dead: test at the fuses', text: 'Before your hands go near the fuses, prove them dead. Test the line side of the fuses phase to phase and each phase to ground.',
+        mode: 'VAC', targets: ['fuse.L1', 'fuse.L2', 'fuse.L3', 'gnd.G4'], expect: '0 V on all six', tick: deadTestStep, progress: deadGrid },
+      Object.assign(liveStep(true), { after: () => { T.flags.live2 = true; T.flags.deadVerified = true; } }),
+      { title: 'Confirm the fuse with ohms', text: 'Now that the panel is proven dead, the Ω setting is safe. Measure across the fuse you picked, top to bottom. A blown fuse reads OL (open).',
+        mode: 'OHM', targets: () => ['fuse.L' + (T.blown + 1), 'fuse.T' + (T.blown + 1)], expect: 'OL',
+        tick: rd => !!rd && rd.mode === 'OHM' && pairIs(rd, 'fuse.L' + (T.blown + 1), 'fuse.T' + (T.blown + 1)) && resistance(rd.nr, rd.nb) === null },
+      { title: 'Replace the fuse', text: 'Click the blown fuse to pull it and put in a new Class J fuse with the same rating.',
+        zones: () => ['fuse' + T.blown], tick: () => S.fuseOk.every(Boolean) },
+      { title: 'Put the pump back in service', text: 'Take your lock off, close the disconnect, press RESET on the overload, then turn the selector to HAND.',
+        zones: ['disc', 'ol', 'hoa'],
+        button: { label: '🔓 Take my lock off', hidden: () => !T.flags.lock, act: () => { T.flags.lock = false; return false; } },
+        tick: () => !T.flags.lock && S.discOn && !S.olTripped && S.hoa === 'HAND' && S.motorRunning,
+        progress: () => checklist([[!T.flags.lock, 'Your lock off'], [S.discOn, 'Disconnect ON'], [!S.olTripped, 'Overload reset'], [S.hoa === 'HAND', 'Selector in HAND']]) },
+      { title: 'Check the running current', text: 'Switch to A~ CLAMP and click one of the motor wires (T1, T2 or T3). It should read close to the nameplate FLA of 28 A.',
+        mode: 'AMP', expect: 'about 28 A',
+        tick: () => meterMode === 'AMP' && !!S.clamp && !!wires[S.clamp.wire] && wires[S.clamp.wire].kind === 'motor' && S.motorRunning && wireCurrent(wires[S.clamp.wire]) > 20 }
+    ]
+  },
+  {
+    id: 'dc-check', title: 'Check 24V control power', level: 'Beginner', ppe: true,
+    summary: 'The boiler\'s BMS controller keeps dropping offline. Check its 24VDC supply and the 120VAC feeding it.',
+    scenario: 'The boiler\'s BMS controller keeps dropping offline. Before you blame the controller, check its 24VDC power and the 120VAC that feeds the power supply. The 480V parts in this panel are still live, so the PPE rules still apply.',
+    setup: () => { loadCabinet('boiler'); S.discOn = true; S.hoa = 'OFF'; },
+    steps: [
+      PPE_STEP,
+      meterStep('VDC', 'V⎓ DC', 'The controller runs on 24 volts DC, so turn the dial to V⎓ DC.'),
+      { title: 'Measure the power supply output', text: 'Put the <b>red</b> lead on PS1 +24V and the <b>black</b> lead on PS1 0V. On DC, polarity matters.',
+        mode: 'VDC', targets: ['psu.+V', 'psu.-V'], expect: '+24 V',
+        tick: rd => {
+          if (rd && rd.mode === 'VDC' && rd.vdc !== null && rd.vdc < -20) T.feedback = 'The reading is negative, so the leads are reversed. Red goes on +24V.';
+          return !!rd && rd.mode === 'VDC' && rd.vdc !== null && rd.vdc > 20 && pairIs(rd, 'psu.+V', 'psu.-V');
+        } },
+      { title: 'Measure at the controller', text: 'Now measure where the power is used: red on BMS 24V+, black on BMS 0V.',
+        mode: 'VDC', targets: ['plc.24V', 'plc.0V'], expect: '+24 V',
+        tick: rd => {
+          if (rd && rd.mode === 'VDC' && rd.vdc !== null && rd.vdc < -20) T.feedback = 'The reading is negative, so the leads are reversed. Red goes on 24V+.';
+          return !!rd && rd.mode === 'VDC' && rd.vdc !== null && rd.vdc > 20 && pairIs(rd, 'plc.24V', 'plc.0V');
+        } },
+      { title: 'What do the readings tell you?', text: 'The supply reads 24.0 V, and the controller reads 24.0 V too. What does that tell you?',
+        choices: () => [
+          { label: 'The 24V supply and its wiring are fine. Look at the controller or its network next.', correct: true },
+          { label: 'The power supply is failing and needs replacing.', wrong: ['Misread the 24V readings', 'You picked the power supply as the problem.', 'Replacing a good supply costs money and time, and the controller keeps dropping offline.', 'A failing supply reads low or drops out. 24.0 V is healthy.'] },
+          { label: 'There\'s a loose wire between the supply and the controller.', wrong: ['Misread the 24V readings', 'You picked the wiring as the problem.', 'Chasing a wiring fault that isn\'t there wastes the call.', 'A bad connection shows less voltage at the controller than at the supply. Both read the same.'] }
+        ] },
+      { title: 'Switch to V~ AC and check the 120V input', text: 'The supply runs on 120VAC from the control transformer. Turn the dial to V~ AC <b>before</b> the leads go on the AC terminals, then measure PS1 L to PS1 N.',
+        mode: 'VAC', targets: ['psu.L', 'psu.N'], expect: 'about 120 V',
+        tick: rd => !!rd && rd.mode === 'VAC' && pairIs(rd, 'psu.L', 'psu.N') && rd.vac > 110 && rd.vac < 130 },
+      { title: 'Check the grounded conductor', text: 'X2 of the control transformer is bonded to ground, so the white wire should read about 0 V to ground. Measure PS1 N to the ground bus.',
+        mode: 'VAC', targets: ['psu.N', 'gnd.G4'], expect: 'about 0 V',
+        tick: rd => !!rd && rd.mode === 'VAC' && onBoth(rd, (x, y) => x === 'psu.N' && isGroundLug(y)) && rd.vac < 1 }
+    ]
+  }
+];
+
+/* ---------- Mistakes and consequences ---------- */
+const CONSEQ = {
+  noPPE: ['Testing live parts without PPE', 'You put a test lead on an energized terminal before putting on your PPE.',
+    'An arc flash at 480V can throw molten metal and burn at thousands of degrees, and a slip of the probe can send current through your body. Without arc-rated clothing, face protection and voltage-rated gloves, that means severe burns, blindness or death.',
+    'Put on the PPE the arc flash label calls for, with voltage-rated gloves, before you open the panel or test anything (NFPA 70E). Then finish the PPE step.'],
+  ohmLive: ['Ohms setting on a live circuit', '',
+    'The Ω setting isn\'t made to measure voltage. Many meters protect that input, but if yours fails across 480V it can short out and cause an arc flash in your hands. The reading is also wrong, so you might trust a circuit that isn\'t safe.',
+    'Use Ω only after the circuit is proven dead with V~ AC, and set the dial before the leads touch anything.'],
+  dcOnAc: ['Wrong meter setting on live AC', '',
+    'On the wrong setting a live circuit can look dead. If you trusted that 0 V, you would put your hands on conductors that are live, and that can kill you.',
+    'Use V~ AC for anything fed by the 480V system or the 120V control transformer. Check the dial before you read the screen.'],
+  acOnDc: ['AC setting on a DC circuit', 'Your meter was on V~ AC across a 24VDC circuit, so it read about 0 V.',
+    '24V won\'t usually shock you, but the wrong answer sends troubleshooting the wrong way. You could replace good parts or miss a live circuit.',
+    'Use V⎓ DC on the 24V supply and the controller.'],
+  locked: ['Operating a locked-out disconnect', 'You tried to turn on a disconnect that has a lock and tag on it.',
+    'A lock means someone may have their hands in the equipment. Switching it on can electrocute them. OSHA 1910.147 says only the person who put the lock on may take it off.',
+    'Take your own lock off only when the work is done and everyone is clear. Never operate a disconnect that has a lock on it.'],
+  underLoad: ['Opened the disconnect under load', 'You opened the disconnect while the motor was running.',
+    'The disconnect had to break the motor\'s full running current. A worn or damaged switch can arc or fail when it does that, and the equipment stops without its normal shutdown.',
+    'Stop the equipment with its normal control first (here, the HAND/OFF selector), then open the disconnect (OSHA 1910.147(d)(2)).'],
+  fuseLive: ['Pulling a fuse in a live panel', 'You went to pull a fuse before the panel was locked out and proven dead.',
+    'Fuse clips on a live 480V circuit are bare metal at full voltage. Pulling or installing a fuse there can draw an arc at your hand or put current through you.',
+    'Lock out the panel and prove it dead with live-dead-live before you touch any fuse.'],
+  singlePhase: ['Restarted a motor with an open phase', 'The motor restarted with one fuse open, so it ran on two phases.',
+    'A single-phasing motor pulls about 1.7 times its normal current and overheats. Resetting and restarting it again and again can burn up the windings, a costly repair.',
+    'Find out why the overload tripped before you reset it.'],
+  earlyWork: ['Started work before proving the panel dead', '',
+    'If the panel or your meter isn\'t what you think, your hands are on live 480V conductors. Contact or an arc flash at this voltage can kill you.',
+    'Follow every step: stop, open, lock, prove the meter, test all phases dead, prove the meter again. Only then start work. A skipped step is how electricians get hurt.']
+};
+
+function retractLeads() {
+  parkSingleProbe('black'); parkSingleProbe('red');
+  updateLugHighlights(); renderLeadsSVG(); evaluateMeter();
+}
+function raise(level, key, whatOverride) {
+  const [title, what, cost, fix] = CONSEQ[key] || key;
+  (level === 'critical' ? T.crit : T.mist).push(title);
+  const crit = level === 'critical';
+  document.getElementById('lcd-alarm').className = 'lcd-alarm show ' + level;
+  document.getElementById('alarm-top').innerText = crit ? '⚠ GRAVE MISTAKE' : '⚠ CAUTION';
+  document.getElementById('alarm-big').innerText = crit ? 'DANGER' : 'MISTAKE';
+  document.getElementById('alarm-sub').innerText = title;
+  const mp = document.getElementById('multimeter-panel');
+  mp.classList.remove('shake'); void mp.offsetWidth; mp.classList.add('shake');
+  document.getElementById('cons-card').className = 'cons-card ' + level;
+  document.getElementById('cons-title').innerHTML = (crit ? '⚠ GRAVE MISTAKE' : '⚠ MISTAKE') +
+    `<small>${title}${crit ? '. In the field this can kill you or the person next to you.' : ''}</small>`;
+  document.getElementById('cons-what').innerHTML = whatOverride || what;
+  document.getElementById('cons-cost').innerHTML = cost;
+  document.getElementById('cons-fix').innerHTML = fix;
+  document.getElementById('consequence').classList.add('show');
+  document.querySelector('#consequence button').focus();
+  renderTraining();
+}
+const consequenceOpen = () => document.getElementById('consequence').classList.contains('show');
+function ackConsequence() {
+  document.getElementById('consequence').classList.remove('show');
+  document.getElementById('lcd-alarm').className = 'lcd-alarm';
+  evaluateProbes();
+}
+
+// Safety rules checked in every lesson. Returns true if one fired.
+function globalDangers(rd) {
+  const leads = ['red', 'black'].map(c => probes[c].lug).filter(Boolean);
+  if (T.lesson.ppe && !T.flags.ppe && leads.some(id => isNetLive(solved.net(id)))) {
+    retractLeads(); raise('critical', 'noPPE'); return true;
+  }
+  if (!rd) return false;
+  if (rd.mode === 'OHM' && (isNetLive(rd.nr) || isNetLive(rd.nb))) {
+    const v = Math.max(rd.vac, Math.abs(rd.vdc || 0));
+    retractLeads();
+    raise('critical', 'ohmLive', `Your meter was on Ω with the leads on ${v > 1 ? v.toFixed(0) + ' V of ' : ''}live terminals: ${lugDef(rd.r).label} and ${lugDef(rd.b).label}.`);
+    return true;
+  }
+  if (rd.mode === 'VDC' && rd.vac > 50) {
+    const v = rd.vac.toFixed(0);
+    retractLeads();
+    raise('critical', 'dcOnAc', `Your meter was on V⎓ DC across ${v} VAC, so it read about 0 V.`);
+    return true;
+  }
+  if (rd.mode === 'VAC' && rd.vdc !== null && Math.abs(rd.vdc) > 20) {
+    retractLeads(); raise('caution', 'acOnDc'); return true;
+  }
+  return false;
+}
+
+// Called by zoneAction(): returns false to block a switch during a lesson
+function lessonAllowsZone(a) {
+  if (!T.lesson || T.done) return true;
+  if (a === 'disc') {
+    if (T.flags.lock) { raise('critical', 'locked'); return false; }
+    if (S.discOn && S.motorRunning) T.flags.underLoad = true;   // warned after the switch moves
+    return true;
+  }
+  if (a === 'hoa') return true;
+  if (a === 'ol') {
+    if (!S.olTripped) { T.feedback = 'The overload trips by itself when the motor draws too much current. You can only reset it.'; renderTraining(); return false; }
+    return true;
+  }
+  if (a.startsWith('fuse') && T.lesson.id === 'blown-fuse') {
+    const i = +a.slice(4);
+    if (!(T.flags.lock && T.flags.deadVerified && !S.discOn)) { raise('critical', 'fuseLive'); return false; }
+    if (S.fuseOk[i]) { T.feedback = `FU${i + 1} is a good fuse, so leave it in.`; renderTraining(); return false; }
+    return true;
+  }
+  T.feedback = 'That control isn\'t part of this lesson.';
+  renderTraining();
+  return false;
+}
+
+function lessonTick() {
+  if (!T.lesson || T.done || !solved) { applyTargets(); return; }
+  if (consequenceOpen()) { applyTargets(); return; }
+  const rd = reading();
+  if (T.flags.underLoad) { T.flags.underLoad = false; raise('caution', 'underLoad'); return; }
+  if (globalDangers(rd)) return;
+  if (T.lesson.id === 'blown-fuse') {
+    const sp = S.coil && solved.currents.motorI.some(i => i > 40);
+    if (sp && !T.flags.spWarned) { T.flags.spWarned = true; raise('caution', 'singlePhase'); return; }
+    if (!sp) T.flags.spWarned = false;
+  }
+  for (let guard = 0; guard < 6 && !T.done; guard++) {
+    const st = curStep();
+    if (!st || !st.tick || !st.tick(rd)) break;
+    completeStep();
+  }
+  renderTraining();
+}
+function completeStep() {
+  const st = curStep();
+  if (st && st.after) st.after();
+  T.step++;
+  T.feedback = '';
+  if (T.step >= T.lesson.steps.length) finishLesson();
+}
+function lessonButton() {
+  const st = curStep();
+  if (st && st.button && st.button.act()) completeStep();
+  lessonTick();
+}
+function lessonChoice(i) {
+  const st = curStep();
+  const c = st.choices()[i];
+  if (c.correct) { completeStep(); lessonTick(); }
+  else raise('caution', c.wrong);
+}
+function workAttempt() {
+  const st = curStep();
+  if (st && st.final) { completeStep(); renderTraining(); return; }
+  let what;
+  if (S.discOn) what = 'You started work with the disconnect still ON. The panel is live at 480V.';
+  else if (!T.flags.lock) what = 'You started work without your lock on the disconnect. Anyone could switch it back on while your hands are inside.';
+  else if (!T.flags.live1) what = 'You started work without proving your meter on a known live source first.';
+  else if (!DEAD_PAIRS.every(k => T.tests.has(k))) what = 'You started work before testing all six combinations, phase to phase and phase to ground.';
+  else what = 'You started work without proving your meter on the known live source again after the dead test.';
+  raise('critical', 'earlyWork', what);
+}
+
+/* ---------- Progress (saved in this browser) ---------- */
+function loadProgress() { try { return JSON.parse(localStorage.getItem('sb-lessons')) || {}; } catch (e) { return {}; } }
+function saveResult(id, passed) {
+  const p = loadProgress();
+  const prev = p[id];
+  p[id] = { passed: passed || !!(prev && prev.passed), last: passed ? 'passed' : 'failed', crit: T.crit.length, mist: T.mist.length, at: Date.now() };
+  try { localStorage.setItem('sb-lessons', JSON.stringify(p)); } catch (e) { /* private browsing */ }
+}
+function finishLesson() {
+  T.done = true;
+  saveResult(T.lesson.id, T.crit.length === 0);
+}
+
+/* ---------- Starting, leaving and drawing lessons ---------- */
+function setMode(m) { setMeterMode(m, document.querySelector(`.mode-btn[data-mode="${m}"]`)); }
 function syncDimButton() {
   const s = document.querySelector('#live-toggle-btn small');
   s.innerText = S.dimDead ? 'ON' : 'OFF';
   s.style.color = S.dimDead ? '#4caf50' : '#f44336';
+}
+function startLesson(id) {
+  const L = LESSONS.find(l => l.id === id);
+  ackConsequence();
+  zoomOut();
+  T.lesson = null;                       // no lesson checks while it sets up
+  S.hideFaults = false;
+  L.setup();
+  S.dimDead = false;                     // the meter, not the wire colors, should find the fault
+  Object.assign(T, { lesson: L, step: 0, flags: {}, tests: new Set(), fuseV: {}, crit: [], mist: [], done: false, feedback: '' });
+  resetProbes(false);
+  setMode('OFF');                        // runs refresh-free checks; refresh below
+  refresh();
+  resetProbes();
+  document.getElementById('sidebar').scrollTop = 0;
+}
+function leaveLesson() {
+  ackConsequence();
+  T.lesson = null;
+  S.hideFaults = false;
+  S.dimDead = T.savedDim;
+  syncDimButton();
+  loadCabinet('chiller');
+  setMode('VAC');
+  renderTraining();
+}
+function toggleTraining() {
+  T.on = !T.on;
+  document.body.classList.toggle('training', T.on);
+  const b = document.getElementById('train-toggle');
+  b.innerText = T.on ? '🎓 Training: ON' : '🎓 Training: OFF';
+  b.classList.toggle('on', T.on);
+  if (T.on) { T.savedDim = S.dimDead; T.lesson = null; renderTraining(); }
+  else leaveLesson();
+}
+function toggleHints(on) { T.hints = on; renderTraining(); }
+
+function applyTargets() {
+  document.querySelectorAll('.lug-pin.target, .zone.target, .mode-btn.target').forEach(el => el.classList.remove('target'));
+  const st = curStep();
+  if (!st || T.done || !T.hints) return;
+  const val = v => (typeof v === 'function' ? v() : v) || [];
+  val(st.targets).forEach(id => { const el = lugEl(id); if (el) el.classList.add('target'); });
+  val(st.zones).forEach(a => document.querySelectorAll(`.zone[data-action="${a}"]`).forEach(el => el.classList.add('target')));
+  if (st.mode && meterMode !== st.mode) { const m = document.querySelector(`.mode-btn[data-mode="${st.mode}"]`); if (m) m.classList.add('target'); }
+}
+
+const MODE_LABEL = { VAC: 'V~ AC', VDC: 'V⎓ DC', AMP: 'A~ CLAMP', OHM: 'Ω', OFF: 'OFF' };
+function renderTraining() {
+  const v = document.getElementById('training-view');
+  if (!T.on) { v.innerHTML = ''; applyTargets(); return; }
+  if (!T.lesson) {
+    const prog = loadProgress();
+    v.innerHTML = `<div class="section-label">Guided lessons</div>
+      <div class="scenario">Pick what you want to learn. Each lesson walks you through a real task, step by step: which meter setting to use and which terminals to test. Grave mistakes light up the meter, and a lesson only counts as passed with none.</div>` +
+      LESSONS.map(L => {
+        const p = prog[L.id];
+        const badge = p ? (p.passed ? '<span class="badge passed">PASSED</span>' : '<span class="badge failed">NOT PASSED YET</span>') : '<span class="badge new">NEW</span>';
+        return `<div class="lesson-card"><h3>${L.title}</h3><div class="meta">${L.level} · ${L.steps.length} steps · ${badge}</div>${L.summary}
+          <button class="start-btn" onclick="startLesson('${L.id}')">${p ? 'Try again' : 'Start lesson'}</button></div>`;
+      }).join('');
+    applyTargets();
+    return;
+  }
+  const L = T.lesson, st = curStep();
+  let h = `<div class="section-label">Lesson · ${L.level}</div><h2 style="border:none;padding:0">${L.title}</h2>
+    <div class="scenario">${L.scenario}</div>`;
+  if (T.crit.length || T.mist.length) {
+    h += `<div class="score-line">${T.crit.length ? `<span class="score-crit">${T.crit.length} grave</span>` : ''}${T.mist.length ? `<span class="score-mist">${T.mist.length} mistake${T.mist.length > 1 ? 's' : ''}</span>` : ''}</div>`;
+  }
+  h += '<ol class="step-list">' + L.steps.map((s, i) =>
+    `<li class="${i < T.step ? 'done' : i === T.step && !T.done ? 'now' : ''}">${s.title}</li>`).join('') + '</ol>';
+
+  if (T.done) {
+    const pass = T.crit.length === 0;
+    h += `<div class="result-box ${pass ? 'pass' : 'fail'}"><h3>${pass ? '✅ Lesson passed' : '❌ Not passed yet'}</h3>` +
+      (pass ? `You finished every step with no grave mistakes${T.mist.length ? `, and ${T.mist.length} smaller mistake${T.mist.length > 1 ? 's' : ''} to learn from` : ''}.`
+            : `You finished the steps, but you made ${T.crit.length} grave mistake${T.crit.length > 1 ? 's' : ''}. On a real job, one is enough to get someone hurt. Try it again with none.`) +
+      ([...T.crit, ...T.mist].length ? '<ul>' + [...T.crit.map(t => `<li><b>Grave:</b> ${t}</li>`), ...T.mist.map(t => `<li>${t}</li>`)].join('') + '</ul>' : '') +
+      '</div>';
+  } else if (st) {
+    h += `<div class="step-detail"><div class="step-num">STEP ${T.step + 1} OF ${L.steps.length}</div><b>${st.title}</b><p>${st.text}</p>`;
+    if (T.hints) {
+      if (st.mode) h += `<div class="hint-row"><span>Meter:</span><span class="chip">${MODE_LABEL[st.mode]}</span>${meterMode === st.mode ? ' ✓' : ''}</div>`;
+      const tg = typeof st.targets === 'function' ? st.targets() : st.targets;
+      if (tg) h += `<div class="hint-row"><span>Test points:</span><span>${tg.map(id => `<span class="chip">${lugDef(id).label}</span>`).join(' ')}</span></div>`;
+      if (st.expect) h += `<div class="hint-row"><span>Expect:</span><span>${st.expect}</span></div>`;
+    }
+    if (st.progress) h += st.progress();
+    if (st.button && !(st.button.hidden && st.button.hidden())) h += `<button onclick="lessonButton()">${st.button.label}</button>`;
+    if (st.choices) h += st.choices().map((c, i) => `<button class="choice" onclick="lessonChoice(${i})">${c.label}</button>`).join('');
+    h += `<div class="step-feedback">${T.feedback || ''}</div>`;
+    if (L.workButton) h += `<button class="work-btn" onclick="workAttempt()">🔧 Start work in the panel</button>`;
+    h += '</div>';
+    h += `<label class="hint-toggle"><input type="checkbox" ${T.hints ? 'checked' : ''} onchange="toggleHints(this.checked)"> Show the meter setting and test points</label>`;
+  }
+  h += `<div class="lesson-tools"><button onclick="startLesson('${L.id}')">↻ Restart</button><button onclick="leaveLesson()">☰ All lessons</button></div>`;
+  v.innerHTML = h;
+  applyTargets();
 }
 
 /* =====================================================================
