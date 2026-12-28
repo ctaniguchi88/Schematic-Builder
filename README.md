@@ -17,6 +17,14 @@ Press **🎓 Training** in the toolbar to turn guided lessons on. Pick a lesson,
 
 Dangerous mistakes, like using the ohms setting on a live circuit, the DC setting on live AC, testing without PPE, skipping live-dead-live or switching on a locked-out disconnect, turn the meter display red and show what that mistake could cost in the field. A lesson only counts as passed with no grave mistakes. Progress is saved in your browser.
 
+## Wire it yourself
+Press **🔧 Wire it yourself** in the toolbar and pick a panel: the chiller pump starter, the boiler and BMS panel, or the boiler panel with a 24V coil. Every part is mounted but no wires are in. Pick a wire color, click the terminal where the wire starts, then click where it lands.
+
+- A right wire lands, with a line on why it goes there.
+- A wrong wire doesn't land. You get a short, plain reason (crossed phases, a phase on ground, 480V on a 120V part, a skipped fuse or overload, a backfed breaker, the wrong color, and more), and **🔎 Explain it in depth** opens the full breakdown with the code rule behind it. Mistakes that would hurt someone count as grave.
+- **💡 Show me the next wire** flashes both ends of the next wire, and **↶ Undo** takes the last one out.
+- The feeder stays locked out until every wire is in. Then switch the disconnect on, put the selector in HAND and test your work with the meter.
+
 ## Getting around
 - Point at any part (or tap it on a phone) for a quick summary, then **Learn more** for a full breakdown, or **Remove** to take it out of the cabinet. The bubble stays open while you move onto it.
 - In a close-up, drag to move the drawing, and use **＋ / －**, the mouse wheel or a pinch to zoom. **⤢ Full cabinet** (or Esc) goes back.
