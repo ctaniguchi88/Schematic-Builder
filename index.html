@@ -471,6 +471,34 @@
 
   /* ---------- Training mode ---------- */
   #train-toggle.on { background: #2e7d32; border-color: #a5d6a7; }
+  /* Wire it yourself */
+  #wire-mode-toggle.on { background: #2e7d32 !important; border-color: #a5d6a7; }
+  body.wiring .builder-only { display: none !important; }
+  #wiring-view { display: none; }
+  body.wiring #wiring-view { display: block; }
+  .wm-progress { height: 8px; background: var(--panel-border); border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
+  .wm-progress div { height: 100%; background: #2e7d32; transition: width .3s; }
+  .wm-count { font-size: 0.72rem; color: var(--text-2); margin-bottom: 8px; }
+  .wm-count .score-crit, .wm-count .score-mist { padding: 1px 6px; border-radius: 8px; font-size: 0.66rem; }
+  .wm-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+  .wm-colors .wm-color { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 0; text-align: left; justify-content: flex-start; }
+  .wm-color i { width: 24px; height: 12px; border-radius: 3px; border: 2px solid #15151d; flex: none; }
+  .wm-color span { display: flex; flex-direction: column; font-size: 0.74rem; line-height: 1.15; }
+  .wm-color small { opacity: .75; font-size: 0.62rem; }
+  .wm-colors .wm-color.on { outline: 3px solid #00e676; outline-offset: 1px; }
+  .wm-step { font-weight: 700; font-size: 0.76rem; margin: 6px 0; color: var(--text-color); }
+  .wm-fb { border-radius: 8px; padding: 8px 10px; font-size: 0.76rem; line-height: 1.4; margin: 8px 0; border: 2px solid; }
+  .wm-fb.ok { background: #e8f5e9; border-color: #2e7d32; color: #1b3d1f; }
+  .wm-fb.info { background: #e3f2fd; border-color: #1565c0; color: #0d2b4a; }
+  .wm-fb.mistake { background: #fff8e1; border-color: #f9a825; color: #4a3800; }
+  .wm-fb.grave { background: #ffebee; border-color: #c62828; color: #4a1010; }
+  .wm-fb button { margin: 8px 0 0; justify-content: center; }
+  .wm-n { float: right; font-size: 0.66rem; opacity: .8; }
+  .wm-list { margin: 6px 0 0; padding-left: 18px; font-size: 0.72rem; }
+  .wm-tools { flex-wrap: wrap; }
+  .wm-tools button { flex: 1 1 45%; }
+  .lug-pin.wire-start { border-color: #00e676; background: rgba(0,230,118,0.6); transform: scale(1.35); z-index: 26; }
+  .lug-pin.wire-next { border-color: #ffab00; background: rgba(255,171,0,0.35); animation: target-pulse 1.3s infinite; }
   body.training .builder-only { display: none !important; }
   body.training .remove-mark { display: none; }
   #training-view { display: none; }
@@ -583,6 +611,8 @@
 
   <!-- Training mode: lesson picker and the current lesson's steps -->
   <div id="training-view"></div>
+  <!-- Wire it yourself: panel picker, wire colors and feedback -->
+  <div id="wiring-view"></div>
 
   <div class="builder-only">
   <div class="section-label">Facility Templates</div>
@@ -654,6 +684,7 @@
     </div>
     <div class="toolbar-actions">
       <button id="train-toggle" class="solid" style="background-color:#455a64;" onclick="toggleTraining()" title="Turn guided lessons on or off">🎓 Training: OFF</button>
+      <button id="wire-mode-toggle" class="solid" style="background-color:#455a64;" onclick="toggleWireMode()" title="Land every wire in the cabinet yourself, with feedback on each one">🔧 Wire it yourself: OFF</button>
       <button id="theme-toggle" class="solid" style="background-color:#455a64;" onclick="cycleTheme()" title="Switch between your device setting, light and dark">🌗 Theme: Device</button>
       <button id="zoom-back" class="solid" onclick="zoomOut()">← Full Cabinet</button>
       <button class="solid" onclick="resetProbes()" style="background-color:#37474f;">Retract Leads</button>
@@ -1307,7 +1338,7 @@ function solve() {
       if (b && !a) setAC(x, b.v, b.g, false);
     };
 
-    PHASES.forEach((p, i) => setAC(net('feed.L' + (i + 1)), p, 'sys'));
+    if (!wireLockout()) PHASES.forEach((p, i) => setAC(net('feed.L' + (i + 1)), p, 'sys'));   // locked out while the panel is wired
     setAC(net('feed.G'), ZERO, 'sys');
     if (has('gnd')) setAC(net('gnd.G1'), ZERO, 'sys');
 
@@ -1481,6 +1512,15 @@ function renderParts() {
     el.classList.toggle('focus', zoomKey === k);
     el.querySelector('.art').innerHTML = p.draw(S);
   });
+  // In Wire it yourself, the feeder's ends get terminals too, so the first wires can be landed
+  let fp = host.querySelector('#feed-pins');
+  if (WM.panel) {
+    if (!fp) { fp = document.createElement('div'); fp.id = 'feed-pins'; host.appendChild(fp); }
+    fp.innerHTML = ['L1', 'L2', 'L3', 'G'].map(pin => {
+      const q = lugPos('feed.' + pin);
+      return `<div class="lug-pin feed-pin" data-lug="feed.${pin}" style="left:${q.x}px; top:${q.y}px;" onclick="hintForLug('feed.${pin}')"><span class="lug-tag"><span class="lt-full">${lugDef('feed.' + pin).label}</span><span class="lt-short">${pin}</span></span></div>`;
+    }).join('');
+  } else if (fp) fp.remove();
   Object.keys(PARTS).forEach(k => {
     const b = document.getElementById('btn-' + k);
     if (b) b.classList.toggle('installed', S.present.has(k));
@@ -1590,7 +1630,7 @@ function renderCodeCheck() {
 }
 
 function refresh() {
-  wires = buildWires();
+  wires = WM.panel ? WM.placed.map(p => p.w) : buildWires();   // in Wire it yourself, only the wires the learner landed
   solve();
   renderParts();
   drawWires();
@@ -1674,6 +1714,7 @@ function toggleComponent(k) {
 }
 
 function zoneAction(a) {
+  if (wireLockout() && a === 'disc') { wmMessage('info', 'The feeder stays locked out until every wire is in. Finish the wiring, then switch the disconnect on to test it.'); return; }
   if (!lessonAllowsZone(a)) return;
   if (a === 'disc') S.discOn = !S.discOn;
   else if (a === 'mccb') S.mccbOn = !S.mccbOn;
@@ -1729,6 +1770,7 @@ function toggleLiveHighlight() {
 }
 
 function hintForLug(id) {
+  if (wireLockout()) { wireClick(id); return; }
   const d = lugDef(id);
   showNote('TERMINAL: ' + d.label, d.desc + (meterMode === 'AMP' ? '<br><br>In clamp mode, click a <b>wire</b> instead of a terminal.' : '<br><br>Drag a lead onto it to take a reading.'), '');
 }
@@ -2439,6 +2481,7 @@ function leaveLesson() {
   renderTraining();
 }
 function toggleTraining() {
+  if (!T.on && WM.on) toggleWireMode();
   T.on = !T.on;
   document.body.classList.toggle('training', T.on);
   const b = document.getElementById('train-toggle');
@@ -2696,7 +2739,7 @@ function showTip(k, anchor) {
   if (!p || !info) return;
   tipKey = k;
   tip.innerHTML = `<b>${p.short} · ${p.title}</b><div>${info.summary}</div>
-    <div class="tip-actions"><button class="solid" onclick="tipZoom()">🔍 Close-up</button><button class="solid" onclick="openLearn('${k}')">📖 Learn more</button>${T.lesson ? '' : `<button class="solid tip-remove" onclick="tipRemove()" title="Take this part out of the cabinet">✕ Remove</button>`}</div>`;
+    <div class="tip-actions"><button class="solid" onclick="tipZoom()">🔍 Close-up</button><button class="solid" onclick="openLearn('${k}')">📖 Learn more</button>${T.lesson || WM.on ? '' : `<button class="solid tip-remove" onclick="tipRemove()" title="Take this part out of the cabinet">✕ Remove</button>`}</div>`;
   tip.classList.add('show');
   const r = anchor.getBoundingClientRect();
   const tw = tip.offsetWidth || 240, th = tip.offsetHeight || 110;
@@ -2812,6 +2855,513 @@ function zoomBy(f) {
   }, { passive: false });
   function pinchDist() { const [a, b] = [...pinch.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; }
 })();
+
+/* =====================================================================
+   WIRE IT YOURSELF
+   The learner lands every wire in an empty-wired cabinet. Each wire is
+   checked against the field wiring that buildWires() lays out. A wrong
+   wire gets a plain reason, plus an in-depth breakdown on request.
+   The feeder stays locked out until every wire is in.
+   ===================================================================== */
+const WIRE_PANELS = [
+  { id: 'chiller', title: 'Chiller pump starter', level: 'Start here', parts: 'chiller', coilV: '120',
+    summary: 'A disconnect, main breaker, fuses, a starter with a 120V coil, the motor terminals and the grounds.' },
+  { id: 'boiler', title: 'Boiler and BMS panel', level: 'Next step', parts: 'boiler', coilV: '120',
+    summary: 'Adds a 24V DC supply and a BMS controller that starts the motor when the selector is in AUTO.' },
+  { id: 'boiler24', title: 'Boiler panel with a 24V coil', level: 'Advanced', parts: 'boiler', coilV: '24',
+    summary: 'The same panel, but the starter coil runs on 24V DC from the power supply.' }
+];
+const WIRE_COLORS = [
+  { c: PHASE_COLORS[0], name: 'Brown', use: 'Ø A' },
+  { c: PHASE_COLORS[1], name: 'Orange', use: 'Ø B' },
+  { c: PHASE_COLORS[2], name: 'Yellow', use: 'Ø C' },
+  { c: CTRL_HOT, name: 'Red', use: '120V control' },
+  { c: CTRL_GND, name: 'White', use: '120V return' },
+  { c: DC_BLUE, name: 'Blue', use: '24V DC' },
+  { c: EGC, name: 'Green', use: 'Ground' }
+];
+const colorOf = c => WIRE_COLORS.find(x => x.c === c) || { name: 'that', use: '' };
+const WIRE_GROUPS = [
+  ['feed', 'Feeder to the disconnect', 'Power comes in on the disconnect\'s line side, so the switch can shut off everything after it.'],
+  ['disc', 'Disconnect to the main breaker', 'Out of the disconnect\'s load side and into the breaker\'s line side.'],
+  ['mccb', 'Main breaker to the branch fuses', 'The main breaker feeds the fuses that protect the motor branch.'],
+  ['fuse', 'Fuses to the starter', 'The fuses sit ahead of the starter, so a short in the starter or motor blows a fuse.'],
+  ['motor', 'Starter to the motor terminals', 'The overload\'s T terminals feed the motor, so the overload sees every amp the motor draws.'],
+  ['cptpri', 'Control transformer, 480V side', 'The control transformer takes two phases off the main breaker, through its own fuses.'],
+  ['psu', '24V supply and BMS power', '120V goes into the supply, and 24V DC comes out to the BMS controller.'],
+  ['ctrl', 'Starter control circuit', 'Control power runs through the selector and the overload contact, so an overload trip drops the coil.'],
+  ['gnd', 'Grounds and the X2 bond', 'Every ground goes to the bus, and X2 is bonded once so it becomes the grounded white wire.']
+];
+function wireGroup(w) {
+  const ca = w.a.split('.')[0], cb = w.b.split('.')[0];
+  if (w.kind === 'gnd') return 'gnd';
+  if (w.kind === 'cptpri') return 'cptpri';
+  if (ca === 'feed') return 'feed';
+  if (ca === 'disc') return 'disc';
+  if (ca === 'mccb') return 'mccb';
+  if (ca === 'fuse') return 'fuse';
+  if (ca === 'starter' && cb === 'tb') return 'motor';
+  if (w.kind === 'coil' || w.kind === 'dccoil') return 'ctrl';
+  return 'psu';
+}
+
+const WM = { on: false, panel: null, expected: [], placed: [], color: null, pick: null, fb: null,
+             mistakes: [], hints: 0, done: false, show: null, savedDim: true, seen: new Set() };
+const wireLockout = () => !!(WM.panel && !WM.done);
+const wmPanel = () => WIRE_PANELS.find(p => p.id === WM.panel);
+const isPlaced = i => WM.placed.some(p => p.i === i);
+const busLug = id => id.startsWith('gnd.G');
+
+/* ---------- what each terminal is ---------- */
+const POWER_CHAIN = ['feed', 'disc', 'mccb', 'fuse', 'starter', 'tb'];
+const PART_NAME = { feed: 'the feeder', disc: 'the disconnect', mccb: 'the main breaker', fuse: 'the branch fuses',
+  starter: 'the starter', tb: 'the motor terminals', cpt: 'the control transformer', psu: 'the 24V supply',
+  plc: 'the BMS controller', gnd: 'the ground bus' };
+const PHASE_NAME = ['Ø A', 'Ø B', 'Ø C'];
+function termInfo(id) {
+  const [c, p] = id.split('.');
+  const m = /^[LTM]([123])$/.exec(p);
+  let role = 'other', phase = m ? +m[1] - 1 : null;
+  if (c === 'feed') role = p === 'G' ? 'gnd' : 'src';
+  else if (['disc', 'mccb', 'fuse'].includes(c) || (c === 'starter' && m)) role = m ? (p[0] === 'L' ? 'line' : 'load') : 'other';
+  else if (c === 'tb') role = p === 'PE' ? 'gnd' : 'motor';
+  else if (c === 'cpt') {
+    role = { FU1: 'pri', FU2: 'pri', H1: 'pri', H4: 'pri', X1: 'hot', X2: 'ret' }[p];
+    phase = (p === 'FU1' || p === 'H1') ? 0 : (p === 'FU2' || p === 'H4') ? 1 : null;
+  }
+  else if (c === 'starter') role = 'ctrl';
+  else if (c === 'psu') role = { L: 'hot', N: 'ret', PE: 'gnd', '+V': 'dcp', '-V': 'dcn' }[p];
+  else if (c === 'plc') role = { '24V': 'dcp', '0V': 'dcn', DI1: 'di', DO1: 'ctrl', DOC: 'ctrl' }[p];
+  else if (c === 'gnd') role = 'bus';
+  const volt = ['src', 'line', 'load', 'motor', 'pri'].includes(role) ? 480
+    : ['hot', 'ret'].includes(role) ? 120
+    : ['dcp', 'dcn', 'di'].includes(role) ? 24
+    : role === 'ctrl' ? (S.coilV === '24' ? 24 : 120) : 0;
+  return { id, c, p, role, phase, volt, label: lugDef(id).label, chain: POWER_CHAIN.indexOf(c) };
+}
+const isGroundish = t => t.role === 'gnd' || t.role === 'bus';
+function partnersOf(id) {
+  const out = [];
+  WM.expected.forEach(w => {
+    if (w.a === id) out.push(w.b); else if (w.b === id) out.push(w.a);
+  });
+  return [...new Set(out.map(x => busLug(x) ? 'the ground bus' : lugDef(x).label))];
+}
+const listWords = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+function whereItGoes(t) {
+  const p = partnersOf(t.id);
+  return p.length ? `${t.label} connects to ${listWords(p)}.` : `${t.label} isn't used in this panel.`;
+}
+function nextDown(c) {
+  for (let i = POWER_CHAIN.indexOf(c) + 1; i < POWER_CHAIN.length; i++) if (S.present.has(POWER_CHAIN[i])) return POWER_CHAIN[i];
+  return null;
+}
+function skippedBetween(u, d) {
+  const out = [];
+  for (let i = POWER_CHAIN.indexOf(u) + 1; i < POWER_CHAIN.indexOf(d); i++) if (S.present.has(POWER_CHAIN[i])) out.push(POWER_CHAIN[i]);
+  return out;
+}
+const SKIP_WHY = {
+  disc: ['There\'d be no way to shut off and lock out the panel, so nobody could work on it safely.',
+         'The disconnect is the one switch you lock open before anyone puts hands in the panel. The NEC wants a disconnect in sight of the motor controller (430.102). Wired around it, the lockout would protect nobody.'],
+  mccb: ['There\'d be no main breaker, so nothing would trip on a short in the transformer or the rest of the panel.',
+         'The main breaker protects every wire and part after it. Skipping it leaves the control transformer and the wiring with no overcurrent protection, and a fault could burn wires until the utility\'s protection opens far upstream.'],
+  fuse: ['The motor branch would have no short-circuit protection, so a short in the starter or motor would have nothing nearby to stop it.',
+         'The branch fuses are the motor\'s short-circuit protection (NEC 430.52). Class J fuses open in a fraction of a cycle, which limits the damage and the arc flash. The overload in the starter only protects against slow overheating, not a short.'],
+  starter: ['The motor would start the moment power is on, with no way to stop it and no overload protection.',
+            'The starter\'s contactor is what turns the motor on and off, and its overload relay trips when the motor draws too much current for too long (NEC 430.32). Wired straight to the motor, the motor runs whenever the disconnect is on and could burn up without anything tripping.']
+};
+
+/* ---------- why a wire is wrong ---------- */
+function diagnose(a, b) {
+  let X = termInfo(a), Y = termInfo(b);
+  const pair = (r1, r2) => (X.role === r1 && Y.role === r2) || (X.role === r2 && Y.role === r1);
+  const has = (t, r) => X[t] === r || Y[t] === r;
+  const one = f => f(X) ? X : f(Y) ? Y : null;
+  const other = t => t === X ? Y : X;
+  const R = (key, grave, title, simple, deep) => ({ key, grave, title, simple, deep });
+
+  // 1. 480V onto ground
+  const hv = one(t => t.volt === 480), gd = one(isGroundish);
+  if (hv && gd) return R('phaseGround', true, 'A 480V phase on ground',
+    `That ties ${hv.label} straight to ground. The moment the power comes on it's a dead short, with a big arc flash at that terminal.`,
+    [['What would happen', 'A phase wire sits 277V above ground. Landing it on a ground terminal makes a path with almost no resistance, so thousands of amps flow until a breaker or fuse upstream opens. The arc at the terminal can burn or blind anyone standing there.'],
+     ['The rule', 'Green wires and the ground bus are only for the equipment grounding conductor (NEC 250.119). They carry current only during a fault, so a phase never lands on them.'],
+     ['Where it goes', whereItGoes(hv)]]);
+
+  // 2. Two 480V terminals on different phases
+  if (X.volt === 480 && Y.volt === 480 && X.phase !== null && Y.phase !== null && X.phase !== Y.phase) {
+    if (X.c === Y.c) return R('phaseShort', true, 'Two phases tied together',
+      `That jumps ${PHASE_NAME[X.phase]} and ${PHASE_NAME[Y.phase]} together. It's a dead short across 480V the moment power comes on.`,
+      [['What would happen', 'Two phases are 480V apart. A wire between them is a short circuit with nothing to limit the current, so the breaker or fuses upstream blow, and the arc can be violent.'],
+       ['What to do', 'Each wire carries one phase from one part to the next. ' + whereItGoes(X)]]);
+    return R('crossedPhase', true, 'Phases crossed',
+      `That puts ${PHASE_NAME[X.phase]} on a ${PHASE_NAME[Y.phase]} terminal. Keep the phases in order, L1 to L1, all the way down the panel.`,
+      [['What would happen', `Once the right wire also lands, two phases end up on the same terminal, which is a dead short. Even if you swapped two phases everywhere, a 3-phase motor would spin backwards, so pumps and fans move little or nothing and can be damaged.`],
+       ['Why the colors help', 'Brown, orange and yellow mark Ø A, B and C. Following one color from the feeder to the motor keeps every phase in its lane, and makes the panel easy to trace later.'],
+       ['Where it goes', whereItGoes(X)]]);
+  }
+
+  // 3. 480V onto lower-voltage parts
+  const lo = one(t => t.volt && t.volt < 480);
+  if (hv && lo) return R('overVolt', true, '480V on a lower-voltage part',
+    `That puts 480V on ${lo.label}, which is built for ${lo.volt}V. It would burn out the moment power comes on, and parts can blow apart.`,
+    [['What would happen', `${lo.label} is rated ${lo.volt}V. At 480V its insulation breaks down and it can fail violently, and anything wired to it, including the selector switch someone is holding, could become live at 480V.`],
+     ['Why there\'s a transformer', 'The control transformer steps 480V down to 120V so switches, coils and the 24V supply never see 480V. Only the transformer\'s fuse block (FU4 and FU5) takes 480V.'],
+     ['Where it goes', whereItGoes(hv) + ' ' + whereItGoes(lo)]]);
+
+  // 4. 480V to 480V, same phase
+  if (X.volt === 480 && Y.volt === 480) {
+    const pri = one(t => t.role === 'pri');
+    if (pri) {
+      if (pri.p === 'H1' || pri.p === 'H4') return R('internal', false, 'Factory terminal',
+        `${pri.label} is wired inside the transformer at the factory. Land the 480V feed on the fuse block on top (FU4 and FU5).`,
+        [['Why', 'The transformer primary is fed through its own fuses, FU4 and FU5, so a fault in the transformer blows those small fuses instead of tripping the main breaker. H1 and H4 are already connected behind the fuses.'],
+         ['Where it goes', whereItGoes(termInfo(pri.p === 'H1' ? 'cpt.FU1' : 'cpt.FU2'))]]);
+      const src = other(pri);
+      const early = src.chain >= 0 && src.chain <= POWER_CHAIN.indexOf('mccb') && !(src.c === 'mccb' && src.role === 'load');
+      return R('cptSource', false, 'Control transformer fed from the wrong place',
+        early ? `That feeds the control transformer ahead of the main breaker, so the breaker couldn't shut it off or protect it.`
+              : `That feeds the control transformer from the motor circuit. Control power should come straight off the main breaker's load side.`,
+        [['Where it belongs', 'The control transformer takes Ø A and Ø B from the main breaker\'s load side (T1 and T2). That way the main breaker protects it, and the disconnect shuts it off.'],
+         ['Why not further down', 'Tapped after the motor fuses or the starter, the control power would drop out whenever a motor fuse blows or the contactor opens, and the starter could never pull in at all.'],
+         ['Where it goes', whereItGoes(pri)]]);
+    }
+    if (X.chain >= 0 && Y.chain >= 0) {
+      const [U, D] = X.chain <= Y.chain ? [X, Y] : [Y, X];
+      if (U.c === D.c) return R('bypass', true, `A jumper around ${PART_NAME[U.c]}`,
+        `That jumps from the line side to the load side of ${PART_NAME[U.c]}, so it couldn't do its job. ${(SKIP_WHY[U.c] || ['', ''])[0]}`,
+        [['What would happen', (SKIP_WHY[U.c] || ['', 'The part would be bypassed.'])[1]],
+         ['What to do', 'Wires leave a part from its load side (T, bottom) and go to the line side (L, top) of the next part down.']]);
+      if (D.role === 'load') return R('backfeed', true, 'Fed from the bottom',
+        `That feeds ${PART_NAME[D.c]} from its load side. Power comes in on the line side (L, top) and leaves on the load side (T, bottom).`,
+        [['What would happen', `Fed from the bottom, ${PART_NAME[D.c]} can't cut power to anything below it. Its load side, and everything after it, would stay live when it's switched off, and someone who trusts the switch could be shocked.`],
+         ['What to do', whereItGoes(U)]]);
+      if ((U.role === 'line' || U.role === 'src') && U.c !== 'feed' && D.role !== 'load') return R('skipUp', false, `Taken from before ${PART_NAME[U.c]}`,
+        `That takes power from the line side of ${PART_NAME[U.c]}, before it does its job. ${(SKIP_WHY[U.c] || ['', ''])[0]}`,
+        [['What would happen', (SKIP_WHY[U.c] || ['', ''])[1]],
+         ['What to do', 'Each part feeds the next from its load side (T, bottom). ' + whereItGoes(U)]]);
+      const skipped = skippedBetween(U.c, D.c);
+      if (skipped.length) {
+        const k = skipped.includes('starter') ? 'starter' : skipped.includes('fuse') ? 'fuse' : skipped.includes('mccb') ? 'mccb' : skipped[0];
+        return R('skip', false, `Skips ${PART_NAME[k]}`,
+          `That wire skips ${listWords(skipped.map(s => PART_NAME[s]))}. ${SKIP_WHY[k][0]}`,
+          [['What would happen', SKIP_WHY[k][1]],
+           ['The order', 'Power runs feeder → disconnect → main breaker → fuses → starter → motor. Each wire goes from one part\'s load side to the next part\'s line side.'],
+           ['Where it goes', whereItGoes(U)]]);
+      }
+    }
+  }
+
+  // 5. Grounds
+  if (isGroundish(X) && isGroundish(Y)) {
+    if (X.role === 'bus' && Y.role === 'bus') return R('busJumper', false, 'Ground bus to itself',
+      'The ground bus is already one solid bar, so a wire between two of its screws does nothing.',
+      [['Why', 'Every screw on the bus is the same point. Run each equipment ground from its part to its own screw on the bus.']]);
+    return R('groundPath', false, 'Grounds go to the bus',
+      'Run each ground wire from its part to the ground bus, not from part to part.',
+      [['Why', 'The ground bus is bonded to the enclosure and to the feeder ground. A separate wire from each part to the bus means one loose screw can\'t leave another part ungrounded (NEC 250.148 has the same idea for boxes).'],
+       ['Where it goes', whereItGoes(X.role === 'bus' ? Y : X)]]);
+  }
+  const hot = one(t => ['hot', 'dcp'].includes(t.role) || (t.role === 'ctrl' && !['95', '96', 'A2'].includes(t.p)));
+  if (gd && hot) return R('hotGround', true, 'A live wire on ground',
+    `That puts ${hot.label} on ground. When power comes on, it's a short circuit that blows the control fuses.`,
+    [['What would happen', 'Ground is the safe return path for faults. A live control or supply wire landed on it shorts the circuit, blows a fuse and can leave the control circuit dead until someone finds the wire.'],
+     ['Where it goes', whereItGoes(hot)]]);
+  const ret = one(t => ['ret', 'dcn'].includes(t.role));
+  if (gd && ret) return R('extraBond', false, 'Bond once, at the transformer',
+    `Only X2 at the control transformer gets bonded to ground. ${ret.label} stays off the ground bus.`,
+    [['Why', 'The white X2 conductor is bonded to ground in one place, at the transformer (NEC 250.30 has the same rule for any separately derived system). A second bond lets normal current flow on the ground wires, which makes ground faults hard to find and can shock people.'],
+     ['Where it goes', whereItGoes(ret)]]);
+
+  // 6. 120V and 24V mixed up
+  if (X.volt && Y.volt && X.volt !== Y.volt) {
+    const hi = X.volt > Y.volt ? X : Y, low = other(hi);
+    if (low.role !== 'other') return R(hi.volt > low.volt && ['hot', 'ctrl', 'dcp'].includes(hi.role) ? 'overVolt' : 'wrongVolt',
+      hi.volt === 120 && ['hot', 'ctrl'].includes(hi.role), 'Mixing 120V and 24V',
+      hi.role === 'hot' || hi.role === 'ctrl'
+        ? `That puts 120V on ${low.label}, which runs on 24V. It would burn out.`
+        : `That connects the 120V side to the 24V side. Keep them apart: 120V goes to 120V parts, 24V to 24V parts.`,
+      [['What would happen', '24V electronics like the BMS controller and a 24V coil can\'t take 120V. Their inputs fail, sometimes with smoke. A 120V coil given 24V just won\'t pull in.'],
+       ['How to keep them apart', 'Red and white wires carry 120V. Blue wires carry 24V DC. If the colors on both ends of a wire don\'t match the part, stop and check.'],
+       ['Where it goes', whereItGoes(X) + ' ' + whereItGoes(Y)]]);
+  }
+
+  // 7. Shorts on the same supply
+  const sameSrc = X.c === Y.c || (['cpt', 'psu'].includes(X.c) && ['cpt', 'psu'].includes(Y.c));
+  if (pair('hot', 'ret') && X.c === Y.c) return R('shortSecondary', true, 'A short across the supply',
+    `That connects ${X.label} straight to ${Y.label}, a dead short. The fuse blows the moment power comes on.`,
+    [['What would happen', 'The two ends of a supply have its full voltage between them. A bare wire across them has almost no resistance, so the current spikes until a fuse blows. The arc can damage the terminals.'],
+     ['Where it goes', whereItGoes(X) + ' ' + whereItGoes(Y)]]);
+  if (pair('hot', 'ret') && sameSrc) return R('polarity', false, 'Hot and white swapped',
+    'Red X1 goes to the supply\'s L, and white X2 goes to N. That one is swapped.',
+    [['What would happen', 'The supply would still power up, but its internal fuse and switch sit on the L side. With L on the white wire, a blown fuse leaves the supply\'s insides live, and anyone servicing it could be shocked.'],
+     ['Where it goes', whereItGoes(X) + ' ' + whereItGoes(Y)]]);
+  if (pair('dcp', 'dcn')) {
+    if (X.c === Y.c) return R('shortSecondary', true, 'A short across the 24V supply',
+      `That connects +24V straight to 0V. The supply shuts down or its fuse blows.`,
+      [['What would happen', 'Most 24V supplies limit their current and drop out, but the wire can still overheat. Nothing on the BMS side would work.'],
+       ['Where it goes', whereItGoes(X) + ' ' + whereItGoes(Y)]]);
+    return R('dcPolarity', false, '24V polarity backwards',
+      'That puts +24V on a 0V terminal. DC has a plus and a minus: +V goes to 24V+, and 0V goes to 0V.',
+      [['What would happen', 'Electronics fed backwards won\'t start, and some are damaged by it. Blue is used for both 24V wires, so read the terminal labels at both ends.'],
+       ['Where it goes', whereItGoes(X) + ' ' + whereItGoes(Y)]]);
+  }
+
+  // 8. Starter control circuit
+  const ctrlHot = S.coilV === '24' ? 'psu.+V' : 'cpt.X1', ctrlRet = S.coilV === '24' ? 'psu.-V' : 'cpt.X2';
+  const ids = [a, b];
+  const with_ = (src, ...pins) => ids.includes(src) && pins.some(p => ids.includes('starter.' + p));
+  if (with_(ctrlHot, 'A1') || (ids.includes('starter.A1') && ids.some(i => ['cpt.X1', 'psu.+V'].includes(i)))) return R('skipHoa', false, 'Skips the selector switch',
+    'That runs control power straight to the coil, around the HAND-OFF-AUTO switch. The motor would start the moment power comes on, and OFF wouldn\'t stop it.',
+    [['What would happen', 'The selector is how an operator stops the motor. Wired around it, the coil pulls in whenever there\'s control power, so the motor starts by surprise after a power outage, which is how people get caught in belts and couplings.'],
+     ['The path', 'Control power → selector (terminal 1) → HAND or AUTO → coil A1 → coil A2 → overload contact 95-96 → back to the supply.'],
+     ['Where it goes', whereItGoes(termInfo(ctrlHot))]]);
+  if (with_(ctrlRet, 'A2', '95')) return R('skipOl', true, 'Skips the overload contact',
+    'That brings the return around the overload contact (95-96). If the motor overheats, the overload would trip but nothing would stop it.',
+    [['What would happen', 'The overload relay doesn\'t cut the motor\'s power itself. It opens its 95-96 contact, which drops the coil. Bypass that contact and the motor keeps running on an overload until it burns up, which can start a fire.'],
+     ['The rule', 'The overload contact has to be in series with the coil so a trip stops the motor (NEC 430.32 and NFPA 79).'],
+     ['Where it goes', whereItGoes(termInfo(ctrlRet))]]);
+  if (with_(ctrlHot, '95', '96', 'A2') || with_(ctrlRet, '1', '3')) return R('swapCtrl', false, 'Hot and return swapped',
+    'The live wire goes to the selector (terminal 1), and the return comes back from the overload contact (96). These two are swapped.',
+    [['What would happen', 'The selector and overload contact would then be switching the return wire. With the motor off, the coil would still sit at full control voltage, so anyone touching it while it\'s "off" could get shocked. A ground fault on that side could also start the motor by itself.'],
+     ['The rule', 'Switches and contacts go in the live side of a control circuit, and the grounded white side goes straight back (NFPA 79 has this rule for control circuits).']]);
+  if ((ids.includes('starter.3') && ids.includes('plc.DO1')) || (ids.includes('plc.DOC') && ids.includes('starter.A1'))) return R('relaySides', false, 'Relay common and output swapped',
+    'Wire 3 from the selector goes into the BMS relay\'s common (DO COM), and DO1 goes out to the coil. Those are swapped.',
+    [['What would happen', 'A dry relay contact usually works either way round, so the motor might still run in AUTO. But drawings, labels and the next technician all expect power in on COM. Swapped wiring sends people chasing the wrong wire during a breakdown.']]);
+
+  // 9. Anything else
+  return R('notInDesign', false, 'Not in this panel\'s wiring',
+    `${X.label} doesn't connect to ${Y.label} in this panel. ${whereItGoes(X)}`,
+    [['Read it before you land it', 'Before landing a wire, find both ends on the drawing and check the voltage and color match. Close-ups (click a part) show what every terminal is for.'],
+     ['Where they go', whereItGoes(X) + ' ' + whereItGoes(Y)]]);
+}
+
+function colorReason(w, picked) {
+  const want = colorOf(w.color), got = colorOf(picked);
+  const greenMisuse = picked === EGC && w.color !== EGC;
+  const whiteMisuse = picked === CTRL_GND && w.color !== CTRL_GND;
+  const grave = greenMisuse || whiteMisuse;
+  return { key: 'color', grave, title: 'Right terminals, wrong wire color',
+    simple: `Right terminals, but this wire should be ${want.name} (${want.use}), not ${got.name}.` +
+      (greenMisuse ? ' Green means ground, so someone would trust it as safe.' : whiteMisuse ? ' White means the grounded return, so someone would expect it to be safe.' : ''),
+    deep: [['Why color matters', 'The next person reads the panel by its colors. Brown, orange and yellow are Ø A, B and C. Red is 120V control and white is its grounded return. Blue is 24V DC. Green is only ever ground.'],
+           ['The rules', 'The NEC fixes two colors: white or gray for grounded conductors (200.6) and green for equipment grounds (250.119). Using either for a live wire breaks code and can get someone shocked. The phase and control colors are common practice and NFPA 79.'],
+           ['What to do', `Pick ${want.name} and land it again.`]] };
+}
+
+/* ---------- landing wires ---------- */
+function findExpected(a, b) {
+  const match = (w, x, y) => (w.a === x && w.b === y) || (w.a === y && w.b === x);
+  let i = WM.expected.findIndex(w => match(w, a, b));
+  if (i >= 0) return { i, w: WM.expected[i] };
+  // the ground bus is one bar, so any screw on it will do
+  const bus = busLug(a) ? a : busLug(b) ? b : null;
+  if (!bus) return null;
+  const far = bus === a ? b : a;
+  const cands = WM.expected.map((w, j) => ({ w, j })).filter(({ w }) => (w.a === far && busLug(w.b)) || (w.b === far && busLug(w.a)));
+  const c = cands.find(({ j }) => !isPlaced(j)) || cands[0];
+  if (!c) return null;
+  const w = { ...c.w };
+  if (busLug(w.a)) w.a = bus; else w.b = bus;
+  return { i: c.j, w };
+}
+function wireClick(id) {
+  if (!WM.color) { wmMessage('info', 'Pick a wire color first, from the colors in the left panel.'); return; }
+  if (!WM.pick) { WM.pick = id; WM.fb = null; renderWiring(); return; }
+  if (WM.pick === id) { WM.pick = null; renderWiring(); return; }
+  const a = WM.pick, b = id;
+  WM.pick = null;
+  const hit = findExpected(a, b);
+  if (hit && isPlaced(hit.i)) { wmMessage('info', 'That wire is already in.'); return; }
+  if (hit) {
+    if (busLug(hit.w.a) || busLug(hit.w.b)) {
+      const screw = busLug(hit.w.a) ? hit.w.a : hit.w.b;
+      if (WM.placed.some(p => p.w.a === screw || p.w.b === screw)) {
+        mistake({ key: 'doubleLand', grave: false, title: 'Two wires under one screw',
+          simple: 'That ground screw already has a wire. Use an empty screw on the bus.',
+          deep: [['Why', 'Most terminals are made for one wire (NEC 110.14(A)). A second wire under the same screw doesn\'t clamp well, works loose and can leave a part ungrounded.']] });
+        return;
+      }
+    }
+    if (hit.w.color !== WM.color) { mistake(colorReason(hit.w, WM.color)); return; }
+    WM.placed.push({ i: hit.i, w: hit.w });
+    if (WM.show === hit.i) WM.show = null;
+    const g = wireGroup(hit.w), G = WIRE_GROUPS.find(x => x[0] === g);
+    const first = !WM.seen.has(g);
+    WM.seen.add(g);
+    WM.fb = { kind: 'ok', simple: `✓ ${hit.w.label} landed: ${lugDef(hit.w.a).label} to ${lugDef(hit.w.b).label}.` + (first ? ' ' + G[2] : '') };
+    if (WM.placed.length === WM.expected.length) finishWiring();
+    refresh();
+    renderWiring();
+    return;
+  }
+  mistake(diagnose(a, b));
+}
+function mistake(m) {
+  WM.mistakes.push({ grave: m.grave, title: m.title });
+  WM.fb = { kind: m.grave ? 'grave' : 'mistake', ...m };
+  renderWiring();
+}
+function wmMessage(kind, simple) { WM.fb = { kind, simple }; renderWiring(); }
+function undoWire() {
+  const p = WM.placed.pop();
+  if (!p) return;
+  WM.done = false;
+  WM.fb = { kind: 'info', simple: `Took out wire ${p.w.label}.` };
+  refresh();
+  renderWiring();
+}
+function showNextWire() {
+  const order = WIRE_GROUPS.map(g => g[0]);
+  const left = WM.expected.map((w, i) => ({ w, i })).filter(({ i }) => !isPlaced(i))
+    .sort((x, y) => order.indexOf(wireGroup(x.w)) - order.indexOf(wireGroup(y.w)) || x.i - y.i);
+  if (!left.length) return;
+  const { w, i } = left[0];
+  WM.show = i;
+  WM.hints++;
+  const col = colorOf(w.color);
+  WM.fb = { kind: 'info', simple: `Next: a ${col.name} wire (${col.use}) from ${lugDef(w.a).label} to ${busLug(w.b) ? 'any empty screw on the ground bus' : lugDef(w.b).label}. Both ends are flashing.` };
+  renderWiring();
+}
+function finishWiring() {
+  WM.done = true;
+  const grave = WM.mistakes.filter(m => m.grave).length;
+  try {
+    const all = JSON.parse(localStorage.getItem('sb-wiring') || '{}');
+    const prev = all[WM.panel];
+    const now = { done: true, mistakes: WM.mistakes.length, grave, hints: WM.hints };
+    if (!prev || now.mistakes < prev.mistakes) all[WM.panel] = now;
+    localStorage.setItem('sb-wiring', JSON.stringify(all));
+  } catch (e) { /* progress just isn't saved */ }
+}
+function openWireDeep() {
+  const f = WM.fb;
+  if (!f || !f.deep) return;
+  document.getElementById('learn-title').innerHTML = `🔎 ${f.title}<small>${f.simple}</small>`;
+  document.getElementById('learn-body').innerHTML = f.deep.map(([h, t]) => `<h4>${h}</h4><p>${t}</p>`).join('');
+  document.getElementById('learn').classList.add('show');
+  document.querySelector('#learn button').focus();
+}
+
+/* ---------- starting and leaving ---------- */
+function toggleWireMode() {
+  if (!WM.on && T.on) toggleTraining();
+  WM.on = !WM.on;
+  document.body.classList.toggle('wiring', WM.on);
+  const b = document.getElementById('wire-mode-toggle');
+  b.innerText = WM.on ? '🔧 Wire it yourself: ON' : '🔧 Wire it yourself: OFF';
+  b.classList.toggle('on', WM.on);
+  if (WM.on) {
+    WM.savedDim = S.dimDead;
+    Object.assign(WM, { panel: null, pick: null, show: null, fb: null });
+    renderWiring();
+    document.getElementById('sidebar').scrollTop = 0;
+  } else {
+    Object.assign(WM, { panel: null, pick: null, show: null, fb: null, done: false });
+    S.dimDead = WM.savedDim;
+    syncDimButton();
+    loadCabinet('chiller');
+    renderWiring();
+  }
+}
+function startWiring(id) {
+  const P = WIRE_PANELS.find(p => p.id === id);
+  zoomOut();
+  closeLearn();
+  Object.assign(WM, { panel: id, expected: [], placed: [], color: null, pick: null, show: null, fb: null,
+                      mistakes: [], hints: 0, done: false, seen: new Set() });
+  S.coilV = P.coilV;
+  S.bmsRun = true;
+  syncCoilButton();
+  S.dimDead = false;
+  syncDimButton();
+  loadCabinet(P.parts);            // the panel is empty of wires: refresh() draws only the landed ones
+  WM.expected = buildWires();
+  setMode('OFF');
+  renderWiring();
+  document.getElementById('sidebar').scrollTop = 0;
+}
+function wiringPicker() {
+  Object.assign(WM, { panel: null, pick: null, show: null, fb: null, done: false });
+  closeLearn();
+  loadCabinet('chiller');
+  renderWiring();
+}
+function pickWireColor(c) { WM.color = c; renderWiring(); }
+
+/* ---------- the left panel ---------- */
+function applyWireMarks() {
+  document.querySelectorAll('.lug-pin.wire-start, .lug-pin.wire-next').forEach(el => el.classList.remove('wire-start', 'wire-next'));
+  if (!WM.panel) return;
+  if (WM.pick) { const el = lugEl(WM.pick); if (el) el.classList.add('wire-start'); }
+  if (WM.show !== null && !isPlaced(WM.show)) {
+    const w = WM.expected[WM.show];
+    [w.a, w.b].forEach(id => { const el = lugEl(id); if (el) el.classList.add('wire-next'); });
+  }
+}
+function renderWiring() {
+  const v = document.getElementById('wiring-view');
+  if (!v) return;
+  if (!WM.on) { v.innerHTML = ''; applyWireMarks(); return; }
+  if (!WM.panel) {
+    let prog = {};
+    try { prog = JSON.parse(localStorage.getItem('sb-wiring') || '{}'); } catch (e) { /* none saved */ }
+    v.innerHTML = `<div class="section-label">Wire it yourself</div>
+      <div class="scenario">Every part is mounted, but no wires are in. Land each wire from start to finish: pick a color, then click the two terminals it connects. A wrong wire gets a simple reason why, with an in-depth breakdown if you want it. The feeder stays locked out until you're done.</div>` +
+      WIRE_PANELS.map(P => {
+        const p = prog[P.id];
+        const badge = p ? `<span class="badge passed">WIRED · ${p.mistakes} mistake${p.mistakes === 1 ? '' : 's'}</span>` : '<span class="badge new">NEW</span>';
+        return `<div class="lesson-card"><h3>${P.title}</h3><div class="meta">${P.level} · ${badge}</div>${P.summary}
+          <button class="start-btn" onclick="startWiring('${P.id}')">${p ? 'Wire it again' : 'Start wiring'}</button></div>`;
+      }).join('');
+    applyWireMarks();
+    return;
+  }
+  const P = wmPanel(), total = WM.expected.length, done = WM.placed.length;
+  const grave = WM.mistakes.filter(m => m.grave).length, small = WM.mistakes.length - grave;
+  let h = `<div class="section-label">Wire it yourself</div><h2 style="border:none;padding:0">${P.title}</h2>
+    <div class="wm-progress"><div style="width:${Math.round(done / total * 100)}%"></div></div>
+    <div class="wm-count">${done} of ${total} wires landed${WM.mistakes.length ? ` · <span class="score-crit">${grave} grave</span> <span class="score-mist">${small} other</span>` : ''}${WM.hints ? ` · ${WM.hints} hint${WM.hints > 1 ? 's' : ''}` : ''}</div>`;
+  if (WM.done) {
+    h += `<div class="result-box ${grave ? 'fail' : 'pass'}"><h3>${grave ? '⚠️ Panel wired, with grave mistakes on the way' : '✅ Panel wired'}</h3>
+      You landed all ${total} wires${WM.mistakes.length ? ` after ${WM.mistakes.length} wrong tr${WM.mistakes.length > 1 ? 'ies' : 'y'}${grave ? `, ${grave} of them grave` : ''}` : ' with no wrong tries'}.
+      The lockout is off. Now test your work: switch the disconnect on, put the selector in HAND, and the motor should run. Use the meter to check 480V at the breaker and the control voltage at the transformer.</div>`;
+    const seen = [...new Set(WM.mistakes.map(m => (m.grave ? '<b>Grave:</b> ' : '') + m.title))];
+    if (seen.length) h += `<div class="step-detail"><b>To remember</b><ul class="wm-list">${seen.map(s => `<li>${s}</li>`).join('')}</ul></div>`;
+  } else {
+    h += '<div class="wm-colors">' + WIRE_COLORS.map(c =>
+      `<button class="wm-color${WM.color === c.c ? ' on' : ''}" onclick="pickWireColor('${c.c}')" title="${c.name}: ${c.use}"><i style="background:${c.c}"></i><span>${c.name}<small>${c.use}</small></span></button>`).join('') + '</div>';
+    const step = !WM.color ? '1. Pick a wire color.' : !WM.pick ? `2. Click the terminal where this ${colorOf(WM.color).name.toLowerCase()} wire starts.`
+      : `3. Click where it lands. It starts at ${lugDef(WM.pick).label}. Click that terminal again to cancel.`;
+    h += `<div class="wm-step">${step}</div>`;
+  }
+  if (WM.fb) {
+    const f = WM.fb;
+    h += `<div class="wm-fb ${f.kind}">${f.kind === 'grave' ? '<b>⛔ Grave mistake:</b> ' : f.kind === 'mistake' ? '<b>✋ Not quite:</b> ' : ''}${f.simple}` +
+      (f.deep ? `<button onclick="openWireDeep()">🔎 Explain it in depth</button>` : '') + '</div>';
+  }
+  if (!WM.done) {
+    const counts = {};
+    WM.expected.forEach((w, i) => { const g = wireGroup(w); counts[g] = counts[g] || [0, 0]; counts[g][1]++; if (isPlaced(i)) counts[g][0]++; });
+    let nowSet = false;
+    h += '<ol class="step-list">' + WIRE_GROUPS.filter(g => counts[g[0]]).map(g => {
+      const [n, t] = counts[g[0]];
+      const now = n < t && !nowSet; if (now) nowSet = true;
+      return `<li class="${n === t ? 'done' : now ? 'now' : ''}">${g[1]} <span class="wm-n">${n}/${t}</span></li>`;
+    }).join('') + '</ol>';
+  }
+  h += `<div class="lesson-tools wm-tools">${WM.done ? '' : '<button onclick="showNextWire()">💡 Show me the next wire</button>'}
+    <button onclick="undoWire()" ${done ? '' : 'disabled'}>↶ Undo last wire</button>
+    <button onclick="startWiring('${P.id}')">↻ Start over</button><button onclick="wiringPicker()">☰ All panels</button></div>`;
+  v.innerHTML = h;
+  applyWireMarks();
+  if (WM.fb && WM.fb.kind !== 'info' && WM.fb.kind !== 'ok') {
+    showNote(WM.fb.kind === 'grave' ? '⛔ GRAVE MISTAKE' : '✋ NOT QUITE', WM.fb.simple + (WM.fb.deep ? `<br><button class="solid" style="background:#1565c0;justify-content:center;margin-top:6px" onclick="openWireDeep()">🔎 Explain it in depth</button>` : ''), 'invalid');
+  } else if (WM.fb && WM.fb.kind === 'ok') {
+    showNote('WIRE LANDED', WM.fb.simple, 'valid');
+  }
+}
 
 /* =====================================================================
    FIT TO SCREEN
