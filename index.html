@@ -6,13 +6,31 @@
 <title>Schematic-Builder - 480V Control Cabinet & Multimeter Trainer</title>
 <meta name="claude:search" content="An interactive trainer of a 480V industrial control cabinet drawn in clean 2D vector style. Learners drag red and black multimeter leads onto terminals to read AC volts, DC volts and ohms, clamp wires for current, and click parts for close-ups. Parts include a disconnect, breaker, fuses, control transformer, motor starter, 24VDC supply and BMS controller, wired to US practice.">
 <style>
+  /* Page colors. Dark is the default; [data-theme="light"] swaps them.
+     The cabinet drawings and the meter keep their own colors in both. */
   :root {
+    color-scheme: dark;
     --primary-bg: #0f0f14;
-    --cabinet-steel: #2e2e38;
+    --cabinet-steel: #2e2e38;      /* sidebar */
     --backplate: #e9e4d6;
     --text-color: #ffffff;
+    --text-2: #d0d0dc;
+    --text-3: #a0a0b0;
     --accent-color: #ff9900;
+    --accent-text: #ff9900;
     --border-dark: #1a1a24;
+    --btn-bg: #3f3f4e;
+    --btn-hover: #555566;
+    --panel-bg: #22222b;
+    --panel-border: #15151c;
+    --canvas-bg: #18181f;
+    --toolbar-bg: #1a1a24;
+    --pill-bg: #263238; --pill-border: #455a64; --pill-text: #80cbc4;
+    --ok-text: #66bb6a;
+    --warn-text: #ffe0a3; --warn-icon: #ffb300;
+    --step-now-bg: #3a3320; --step-now-border: #ff9900;
+    --chip-bg: #15151d; --chip-text: #ffd27a;
+    --shadow: rgba(0,0,0,0.5);
 
     /* Wire colors: US industry practice (see the legend notes) */
     --ph-a: #8d5524;      /* 480V phase A: brown  */
@@ -22,6 +40,28 @@
     --ctrl-gnd: #f5f5f5;  /* grounded control conductor: white (NEC 200.6) */
     --dc: #2979ff;        /* 24VDC control: blue (NFPA 79) */
     --egc: #00c853;       /* equipment ground: green (NEC 250.119) */
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --primary-bg: #eef0f4;
+    --cabinet-steel: #ffffff;
+    --text-color: #1b1d24;
+    --text-2: #33363f;
+    --text-3: #5d6170;
+    --accent-text: #b45309;
+    --border-dark: #c9ccd6;
+    --btn-bg: #eef0f4;
+    --btn-hover: #e2e5ec;
+    --panel-bg: #f6f7fa;
+    --panel-border: #d5d8e0;
+    --canvas-bg: #dfe3ea;
+    --toolbar-bg: #ffffff;
+    --pill-bg: #e0f2f1; --pill-border: #80cbc4; --pill-text: #00695c;
+    --ok-text: #2e7d32;
+    --warn-text: #8a4b00; --warn-icon: #c77700;
+    --step-now-bg: #fff4dc; --step-now-border: #e08a00;
+    --chip-bg: #263238; --chip-text: #ffe082;
+    --shadow: rgba(30,35,50,0.18);
   }
 
   * { box-sizing: border-box; }
@@ -48,13 +88,13 @@
     flex-direction: column;
     padding: 16px;
     z-index: 10;
-    box-shadow: 5px 0 15px rgba(0,0,0,0.5);
+    box-shadow: 5px 0 15px var(--shadow);
     overflow-y: auto;
   }
 
   h2 {
     font-size: 1.25rem;
-    color: var(--accent-color);
+    color: var(--accent-text);
     margin: 0 0 4px 0;
     border-bottom: 2px solid var(--border-dark);
     padding-bottom: 8px;
@@ -65,7 +105,7 @@
     margin-top: 12px;
     margin-bottom: 6px;
     font-size: 0.75rem;
-    color: #a0a0b0;
+    color: var(--text-3);
     text-transform: uppercase;
     letter-spacing: 0.5px;
   }
@@ -74,7 +114,7 @@
     width: 100%;
     padding: 8px 11px;
     margin-bottom: 6px;
-    background-color: #3f3f4e;
+    background-color: var(--btn-bg);
     border: 1px solid var(--border-dark);
     color: var(--text-color);
     border-radius: 6px;
@@ -88,13 +128,15 @@
     gap: 6px;
     transition: background 0.15s, border-color 0.15s;
   }
-  button:hover { background-color: #555566; border-color: var(--accent-color); }
+  button:hover { background-color: var(--btn-hover); border-color: var(--accent-color); }
+  button.solid { color: #fff; }
+  button.solid:hover { filter: brightness(1.15); }
   button.installed { border-color: #43a047; }
-  button.installed small::after { content: ' ✓'; color: #66bb6a; }
+  button.installed small::after { content: ' ✓'; color: var(--ok-text); }
 
   .panel-box {
-    background: #22222b;
-    border: 1px solid #15151c;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
     border-radius: 8px;
     padding: 10px;
     margin-top: 10px;
@@ -103,7 +145,7 @@
   }
   .panel-title {
     font-weight: bold;
-    color: var(--accent-color);
+    color: var(--accent-text);
     margin-bottom: 6px;
     display: flex;
     justify-content: space-between;
@@ -113,16 +155,16 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 5px;
-    color: #d0d0dc;
+    color: var(--text-2);
   }
   .swatches { display: flex; gap: 4px; }
   .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #000; }
-  .legend-note { color: #9a9aab; margin-top: 6px; font-size: 0.68rem; }
+  .legend-note { color: var(--text-3); margin-top: 6px; font-size: 0.68rem; }
 
-  #code-check div { margin-bottom: 4px; color: #d0d0dc; }
-  #code-check .ok::before { content: '✓ '; color: #66bb6a; font-weight: bold; }
-  #code-check .warn::before { content: '⚠ '; color: #ffb300; font-weight: bold; }
-  #code-check .warn { color: #ffe0a3; }
+  #code-check div { margin-bottom: 4px; color: var(--text-2); }
+  #code-check .ok::before { content: '✓ '; color: var(--ok-text); font-weight: bold; }
+  #code-check .warn::before { content: '⚠ '; color: var(--warn-icon); font-weight: bold; }
+  #code-check .warn { color: var(--warn-text); }
 
   /* ---------- Main area ---------- */
   #main-area {
@@ -134,7 +176,8 @@
 
   #toolbar {
     min-height: 46px;
-    background-color: var(--border-dark);
+    background-color: var(--toolbar-bg);
+    border-bottom: 1px solid var(--border-dark);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -145,22 +188,22 @@
     font-size: 0.86rem;
   }
   .region-pill {
-    background: #263238;
-    border: 1px solid #455a64;
-    color: #80cbc4;
+    background: var(--pill-bg);
+    border: 1px solid var(--pill-border);
+    color: var(--pill-text);
     padding: 3px 10px;
     border-radius: 12px;
     font-size: 0.74rem;
     margin-left: 10px;
   }
-  .toolbar-actions { display: flex; gap: 8px; }
+  .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .toolbar-actions button { width: auto; margin-bottom: 0; padding: 6px 12px; }
   #zoom-back { display: none; background: #00838f; }
   body.zoomed #zoom-back { display: flex; }
 
   #canvas {
     flex-grow: 1;
-    background-color: #18181f;
+    background-color: var(--canvas-bg);
     overflow: auto;
     padding: 16px;
   }
@@ -206,6 +249,51 @@
     box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
   }
   #frame.animate { transition: transform 0.4s ease; }
+  body.zoomed #frame-wrap { touch-action: none; cursor: grab; }
+  body.zoomed #frame-wrap:active { cursor: grabbing; }
+
+  /* Zoom controls on top of the cabinet in a close-up */
+  .zoom-ctrls { display: none; position: absolute; top: 10px; right: 10px; z-index: 30; gap: 6px; }
+  body.zoomed .zoom-ctrls { display: flex; }
+  .zoom-ctrls button { width: auto; margin: 0; font-size: 1rem; padding: 10px 14px; background: #263238; color: #fff; border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,0.4); justify-content: center; }
+  .zoom-ctrls button.exit { background: #00838f; font-size: 0.95rem; }
+  .zoom-ctrls button:hover { background: #37474f; }
+  .zoom-ctrls button.exit:hover { background: #00a3b3; }
+
+  /* Inside-the-contactor view in the starter close-up */
+  #inside-view { display: none; position: absolute; left: 10px; bottom: 10px; z-index: 30; width: 270px; background: #fafafa; color: #1b1b1b; border: 2px solid #15151d; border-radius: 10px; box-shadow: 0 6px 16px rgba(0,0,0,0.4); font-size: 0.7rem; line-height: 1.35; }
+  #inside-view.show { display: block; }
+  #inside-view.collapsed .iv-body { display: none; }
+  .iv-head { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; background: #263238; color: #fff; border-radius: 8px 8px 0 0; }
+  .iv-head button { width: auto; margin: 0; padding: 0 8px; background: #455a64; color: #fff; font-size: 0.9rem; }
+  .iv-body { padding: 6px 8px 8px; }
+  .iv-body svg { width: 100%; height: auto; display: block; }
+  .iv-status { margin-top: 4px; }
+  .iv-note { margin-top: 5px; color: #555; font-size: 0.64rem; }
+
+  /* Bar above the cabinet: how to explore, and the circuit filter */
+  #view-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 22px; font-size: 0.74rem; color: var(--text-3); background: var(--toolbar-bg); border-bottom: 1px solid var(--border-dark); }
+  .circ-group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .circ-btn { width: auto; margin: 0; padding: 4px 10px; font-size: 0.72rem; border-radius: 14px; justify-content: center; gap: 5px; }
+  .circ-btn.active { background: var(--accent-color); color: #1b1b1b; border-color: var(--accent-color); }
+  .circ-btn i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #000; display: inline-block; }
+
+  /* Part summary bubble and Learn more card */
+  #part-tip { display: none; position: fixed; z-index: 90; width: 250px; background: #15151d; color: #fff; border: 2px solid var(--accent-color); border-radius: 10px; padding: 9px 10px; font-size: 0.76rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+  #part-tip.show { display: block; }
+  #part-tip b { color: #ffcc66; }
+  .tip-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .tip-actions button { margin: 0; justify-content: center; font-size: 0.72rem; padding: 6px 8px; background: #37474f; }
+  #learn { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
+  #learn.show { display: flex; }
+  .cons-card { background: #fff; color: #1b1b1b; border-radius: 14px; max-width: 460px; width: 100%; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
+  .cons-head { padding: 12px 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px; }
+  .cons-head small { display: block; font-weight: 700; letter-spacing: 0; opacity: 0.9; margin-top: 2px; }
+  .cons-body { padding: 12px 16px; font-size: 0.85rem; line-height: 1.45; }
+  .cons-body h4 { margin: 10px 0 2px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: #555; }
+  .cons-body p { margin: 0; }
+  .cons-body button { margin: 14px 0 0; justify-content: center; background: #263238; color: #fff; font-size: 0.85rem; padding: 10px; }
+  #learn .cons-head { background: #1565c0; }
 
   #flange {
     position: absolute;
@@ -363,7 +451,7 @@
   .jack-ring { width: 26px; height: 26px; border-radius: 50%; border: 5px solid #15151d; }
   .jack-ring.black { background: #333; }
   .jack-ring.red { background: #d50000; }
-  .reset-leads-btn { width: auto; margin: 0; background: #263238; }
+  .reset-leads-btn { width: auto; margin: 0; background: #263238; color: #fff; }
 
   /* ---------- Small screens ---------- */
   @media (max-width: 860px) {
@@ -373,6 +461,14 @@
     #canvas { overflow: visible; }
   }
 </style>
+<script>
+  // Set the theme before the page draws, so it doesn't flash dark first
+  try {
+    const t = localStorage.getItem('sb-theme') || 'auto';
+    const light = t === 'light' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  } catch (e) { /* keep the dark default */ }
+</script>
 </head>
 <body>
 
@@ -446,9 +542,22 @@
       <span class="region-pill">480Y/277V 3Ø → 120VAC CONTROL → 24VDC</span>
     </div>
     <div class="toolbar-actions">
-      <button id="zoom-back" onclick="zoomOut()">← Full Cabinet</button>
-      <button onclick="resetProbes()" style="background-color:#37474f;">Retract Leads</button>
-      <button onclick="clearEnclosure()" style="background-color:#c62828;">Clear Cabinet</button>
+      <button id="theme-toggle" class="solid" style="background-color:#455a64;" onclick="cycleTheme()" title="Switch between your device setting, light and dark">🌗 Theme: Device</button>
+      <button id="zoom-back" class="solid" onclick="zoomOut()">← Full Cabinet</button>
+      <button class="solid" onclick="resetProbes()" style="background-color:#37474f;">Retract Leads</button>
+      <button class="solid" onclick="clearEnclosure()" style="background-color:#c62828;">Clear Cabinet</button>
+    </div>
+  </div>
+
+  <div id="view-bar">
+    <span id="view-hint">Point at any part for a quick summary. Click it for a close-up.</span>
+    <div class="circ-group">
+      <span>Highlight:</span>
+      <button class="circ-btn active" onclick="setCircuit('all', this)">All wiring</button>
+      <button class="circ-btn" onclick="setCircuit('480', this)"><i style="background:var(--ph-b)"></i>480V power</button>
+      <button class="circ-btn" onclick="setCircuit('120', this)"><i style="background:var(--ctrl-hot)"></i>120V control</button>
+      <button class="circ-btn" onclick="setCircuit('24', this)"><i style="background:var(--dc)"></i>24V DC</button>
+      <button class="circ-btn" onclick="setCircuit('gnd', this)"><i style="background:var(--egc)"></i>Ground</button>
     </div>
   </div>
 
@@ -472,6 +581,12 @@
       </svg>
 
       <div id="frame-wrap">
+        <div id="inside-view"></div>
+        <div class="zoom-ctrls">
+          <button onclick="zoomBy(1.25)" title="Zoom in" aria-label="Zoom in">＋</button>
+          <button onclick="zoomBy(0.8)" title="Zoom out" aria-label="Zoom out">－</button>
+          <button class="exit" onclick="zoomOut()">⤢ Full cabinet</button>
+        </div>
         <div id="frame">
           <div id="flange"><div class="tag">FLANGE</div></div>
           <div id="backplate"></div>
@@ -488,10 +603,10 @@
           <div class="lcd-sub" id="meter-target-label">Drag Red & Black leads to lugs</div>
         </div>
         <div class="meter-modes">
-          <button class="mode-btn active" onclick="setMeterMode('VAC', this)">V~ AC</button>
-          <button class="mode-btn" onclick="setMeterMode('VDC', this)">V⎓ DC</button>
-          <button class="mode-btn" onclick="setMeterMode('AMP', this)">A~ CLAMP</button>
-          <button class="mode-btn" onclick="setMeterMode('OHM', this)">Ω CONT</button>
+          <button class="mode-btn active" data-mode="VAC" onclick="setMeterMode('VAC', this)">V~ AC</button>
+          <button class="mode-btn" data-mode="VDC" onclick="setMeterMode('VDC', this)">V⎓ DC</button>
+          <button class="mode-btn" data-mode="AMP" onclick="setMeterMode('AMP', this)">A~ CLAMP</button>
+          <button class="mode-btn" data-mode="OHM" onclick="setMeterMode('OHM', this)">Ω CONT</button>
         </div>
         <div class="guide-box" id="probe-guide-box">
           <div class="guide-header">
@@ -507,6 +622,14 @@
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<div id="part-tip" role="tooltip"></div>
+<div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
+  <div class="cons-card">
+    <div class="cons-head" id="learn-title"></div>
+    <div class="cons-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div>
   </div>
 </div>
 
@@ -684,8 +807,8 @@ const PARTS = {
       { pin: 'L2', x: 52, y: 14, side: 'top', label: 'M1 L2 (3)', desc: 'Contactor line terminal 3, phase B.' },
       { pin: 'L3', x: 80, y: 14, side: 'top', label: 'M1 L3 (5)', desc: 'Contactor line terminal 5, phase C.' },
       { pin: '1',  x: 124, y: 14, side: 'top', label: 'HOA in (wire 1)', desc: 'HAND/OFF selector input, fed from CPT X1.' },
-      { pin: 'A1', x: 150, y: 14, side: 'top', label: 'Coil A1', desc: 'Contactor coil A1. Gets 120V when the selector is in HAND.', inside: 'inside the starter, from the HAND/OFF selector' },
-      { pin: 'A2', x: 176, y: 14, side: 'top', label: 'Coil A2', desc: 'Contactor coil A2. Factory jumpered to overload contact 95.', inside: 'factory jumper to OL 95' },
+      { pin: 'A1', x: 150, y: 14, side: 'top', label: 'Coil A1 (120V control)', desc: 'Contactor coil A1. Gets 120V control power when the selector is in HAND, and that pulls the contactor in.', inside: 'inside the starter, from the HAND/OFF selector' },
+      { pin: 'A2', x: 176, y: 14, side: 'top', label: 'Coil A2 (control return)', desc: 'Contactor coil A2. Factory jumpered to overload contact 95.', inside: 'factory jumper to OL 95' },
       { pin: 'T1', x: 24, y: 200, side: 'bottom', label: 'OL T1 (2)', desc: 'Overload output T1 to the motor, phase A.' },
       { pin: 'T2', x: 52, y: 200, side: 'bottom', label: 'OL T2 (4)', desc: 'Overload output T2 to the motor, phase B.' },
       { pin: 'T3', x: 80, y: 200, side: 'bottom', label: 'OL T3 (6)', desc: 'Overload output T3 to the motor, phase C.' },
@@ -842,6 +965,7 @@ const S = {
   motorLabel: 'MOTOR 3Ø 25HP',
   showWires: true,
   dimDead: true,
+  circuit: 'all',
   clamp: null
 };
 let meterMode = 'VAC';
@@ -1189,7 +1313,7 @@ function renderParts() {
       el.className = 'hw-node';
       el.dataset.key = k;
       el.style.cssText = `left:${p.slot.x}px; top:${p.slot.y}px; width:${p.slot.w}px; height:${p.slot.h}px;`;
-      let inner = `<div class="art" title="Click for a close-up"></div><div class="part-tag">${p.short} · ${p.title}</div>`;
+      let inner = `<div class="art"></div><div class="part-tag">${p.short} · ${p.title}</div>`;
       p.zones.forEach(z => {
         inner += `<div class="zone" title="${z.title}" style="left:${z.x}px; top:${z.y}px; width:${z.w}px; height:${z.h}px;" onclick="zoneAction('${z.action}')"></div>`;
       });
@@ -1198,7 +1322,9 @@ function renderParts() {
       });
       inner += `<span class="remove-mark" title="Remove ${p.title}" onclick="toggleComponent('${k}')">×</span>`;
       el.innerHTML = inner;
-      el.querySelector('.art').addEventListener('click', () => zoomTo(k));
+      el.querySelector('.art').addEventListener('click', ev => partArtClick(k, ev.currentTarget));
+      wirePartTips(el, k);
+      el.querySelectorAll('.zone').forEach((z, i) => { z.dataset.action = p.zones[i].action; });
       host.appendChild(el);
     }
     el.classList.toggle('focus', zoomKey === k);
@@ -1212,9 +1338,14 @@ function renderParts() {
 
 function routeWire(w, lanes) {
   const A = lugPos(w.a), B = lugPos(w.b);
+  // 480V power runs share the top half of each duct, control and ground wires the bottom
+  // half, so each circuit stays in its own neat band.
+  const power = ['feed', 'motor', 'cptpri'].includes(w.kind);
   const laneOf = d => {
-    lanes[d] = (lanes[d] || 0) + 1;
-    return 5 + ((lanes[d] - 1) % 8) * 3;
+    const key = d + (power ? 'P' : 'C');
+    lanes[key] = (lanes[key] || 0) + 1;
+    const n = lanes[key] - 1;
+    return power ? 3 + (n % 5) * 2.6 : 16 + (n % 4) * 2.4;
   };
   if (A.duct === 'FEED' && B.duct === 'FEED') return `M ${A.x} ${A.y} V ${B.y}`;
   const dA = A.duct === 'FEED' ? 'DA' : A.duct;
@@ -1231,12 +1362,19 @@ function drawWires() {
   if (!S.showWires) { svg.innerHTML = ''; return; }
   const lanes = {};
   let h = '';
-  wires.forEach((w, i) => {
-    const d = routeWire(w, lanes);
+  // the highlighted circuit is drawn last, so it sits on top
+  const order = wires.map((w, i) => i).sort((a, b) =>
+    (CIRCUIT_OF[wires[a].kind] === S.circuit) - (CIRCUIT_OF[wires[b].kind] === S.circuit) || a - b);
+  const routes = wires.map(w => routeWire(w, lanes));
+  order.forEach(i => {
+    const w = wires[i];
+    const d = routes[i];
     const live = wireLive(w);
-    const op = (S.dimDead && !live) ? 0.35 : 1;
-    const sw = ['feed', 'motor'].includes(w.kind) ? 4 : 2.6;
-    h += `<g opacity="${op}">`;
+    const picked = S.circuit === 'all' || CIRCUIT_OF[w.kind] === S.circuit;
+    const op = !picked ? 0.1 : (S.dimDead && !live && S.circuit === 'all') ? 0.35 : 1;
+    const sw = (['feed', 'motor'].includes(w.kind) ? 4 : 2.6) + (picked && S.circuit !== 'all' ? 1.5 : 0);
+    const glow = picked && S.circuit !== 'all' ? ' filter="drop-shadow(0 0 3px #fff)"' : '';
+    h += `<g opacity="${op}"${glow}>`;
     h += `<path class="hit" d="${d}" stroke="transparent" stroke-width="14" fill="none" onclick="clampWire(${i}, event)"/>`;
     h += `<g class="wire-vis"><path d="${d}" stroke="${OUT}" stroke-width="${sw + 2.4}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
     h += `<path d="${d}" stroke="${w.color}" stroke-width="${sw}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -1276,6 +1414,7 @@ function refresh() {
   renderParts();
   drawWires();
   renderCodeCheck();
+  updateInside();
   updateLugHighlights();
   renderLeadsSVG();
   evaluateProbes();
@@ -1289,9 +1428,9 @@ function applyTransform() {
   if (!zoomKey) { f.style.transform = `translate(0px, 0px) scale(${baseScale})`; return; }
   const p = PARTS[zoomKey].slot;
   const vw = OUTER_W * baseScale, vh = OUTER_H * baseScale;
-  const z = Math.min(vw / (p.w + 120), vh / (p.h + 130), 3.6 * baseScale);
+  const z = Math.min(vw / (p.w + 120), vh / (p.h + 130), 3.6 * baseScale) * zoomMul;
   const cx = BORDER + p.x + p.w / 2, cy = BORDER + p.y + p.h / 2;
-  f.style.transform = `translate(${vw / 2 - cx * z}px, ${vh / 2 - cy * z}px) scale(${z})`;
+  f.style.transform = `translate(${vw / 2 - cx * z + pan.x}px, ${vh / 2 - cy * z + pan.y}px) scale(${z})`;
 }
 function animateLeads(ms = 450) {
   const t0 = performance.now();
@@ -1301,17 +1440,21 @@ function animateLeads(ms = 450) {
 function zoomTo(k) {
   if (zoomKey === k) return;
   zoomKey = k;
+  pan = { x: 0, y: 0 }; zoomMul = 1;
   document.body.classList.add('zoomed');
   document.getElementById('frame').classList.add('animate');
   renderParts();
   applyTransform();
   animateLeads();
+  updateInside();
   showPartDetail(k);
 }
 function zoomOut() {
   if (!zoomKey) return;
   zoomKey = null;
+  pan = { x: 0, y: 0 }; zoomMul = 1;
   document.body.classList.remove('zoomed');
+  updateInside();
   renderParts();
   applyTransform();
   animateLeads();
@@ -1326,9 +1469,13 @@ function showPartDetail(k) {
     const lands = ends.length ? ends.join('; ') : (l.inside || (l.side === 'none' ? 'test point (no wire)' : 'nothing landed'));
     return `<div class="land-row"><b>${l.label}</b>: ${lands}</div>`;
   }).join('');
-  showNote('CLOSE-UP: ' + p.title.toUpperCase(), `Where the wires land:${rows}<br>Drag the leads onto any terminal to measure it. Press <b>← Full Cabinet</b> or Esc to go back.`, '');
+  showNote('CLOSE-UP: ' + p.title.toUpperCase(), `<button class="solid" style="background:#1565c0;justify-content:center" onclick="openLearn('${k}')">📖 Learn more about this part</button>Where the wires land:${rows}<br>Drag the leads onto any terminal to measure it. Drag the drawing to move it, and use ＋ and － or pinch to zoom. Press <b>⤢ Full cabinet</b> or Esc to go back.`, '');
 }
-window.addEventListener('keydown', e => { if (e.key === 'Escape') zoomOut(); });
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (document.getElementById('learn').classList.contains('show')) closeLearn();
+  else { hideTip(); zoomOut(); }
+});
 
 /* =====================================================================
    USER ACTIONS
@@ -1383,9 +1530,7 @@ function toggleWiring() {
 }
 function toggleLiveHighlight() {
   S.dimDead = !S.dimDead;
-  const s = document.querySelector('#live-toggle-btn small');
-  s.innerText = S.dimDead ? 'ON' : 'OFF';
-  s.style.color = S.dimDead ? '#4caf50' : '#f44336';
+  syncDimButton();
   drawWires();
 }
 
@@ -1675,6 +1820,312 @@ function evaluateProbes() {
 }
 
 /* =====================================================================
+   THEME: follows the device's light or dark setting unless you pick one
+   ===================================================================== */
+const themeMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+let themePref = (() => { try { return localStorage.getItem('sb-theme') || 'auto'; } catch (e) { return 'auto'; } })();
+function applyTheme() {
+  const light = themePref === 'light' || (themePref === 'auto' && !!(themeMq && themeMq.matches));
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  const b = document.getElementById('theme-toggle');
+  if (b) b.innerText = { auto: '🌗 Theme: Device', light: '☀️ Theme: Light', dark: '🌙 Theme: Dark' }[themePref];
+}
+function cycleTheme() {
+  themePref = { auto: 'light', light: 'dark', dark: 'auto' }[themePref] || 'auto';
+  try { localStorage.setItem('sb-theme', themePref); } catch (e) { /* private browsing */ }
+  applyTheme();
+}
+if (themeMq) {
+  if (themeMq.addEventListener) themeMq.addEventListener('change', applyTheme);
+  else if (themeMq.addListener) themeMq.addListener(applyTheme);
+}
+
+function syncDimButton() {
+  const s = document.querySelector('#live-toggle-btn small');
+  s.innerText = S.dimDead ? 'ON' : 'OFF';
+  s.style.color = S.dimDead ? '#4caf50' : '#f44336';
+}
+
+/* =====================================================================
+   INSIDE THE CONTACTOR (shown in the starter close-up)
+   When the coil gets its control voltage, the armature pulls in and
+   the contacts close, so 480V passes from L1-L3 through to T1-T3.
+   ===================================================================== */
+const PH_X = [112, 152, 192];
+function buildInsideView() {
+  const el = document.getElementById('inside-view');
+  let g = `<svg viewBox="0 0 250 200" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">`;
+  // coil and its terminals
+  g += `<circle cx="36" cy="30" r="7" fill="#dfe6ea" stroke="${OUT}" stroke-width="2"/><text x="50" y="34" font-size="10" font-weight="800">A1</text>`;
+  g += `<circle cx="36" cy="170" r="7" fill="#dfe6ea" stroke="${OUT}" stroke-width="2"/><text x="50" y="174" font-size="10" font-weight="800">A2</text>`;
+  g += `<path id="iv-a1" d="M36 37 V70" stroke="#9e9e9e" stroke-width="3"/><path id="iv-a2" d="M36 130 V163" stroke="#9e9e9e" stroke-width="3"/>`;
+  g += `<g id="iv-field" opacity="0"><path d="M62 72 C 80 60, 80 140, 62 128" stroke="#29b6f6" stroke-width="2" fill="none" stroke-dasharray="4 3"/><path d="M10 72 C -8 60, -8 140, 10 128" stroke="#29b6f6" stroke-width="2" fill="none" stroke-dasharray="4 3"/></g>`;
+  g += `<rect x="14" y="70" width="44" height="60" rx="6" fill="#e67e22" stroke="${OUT}" stroke-width="2.5"/>`;
+  for (let y = 76; y < 128; y += 6) g += `<line x1="16" y1="${y}" x2="56" y2="${y}" stroke="#b9561b" stroke-width="1.5"/>`;
+  g += `<rect x="30" y="82" width="12" height="36" fill="#78909c" stroke="${OUT}" stroke-width="1.5"/>`;
+  g += `<text x="36" y="146" font-size="8" font-weight="800" text-anchor="middle">COIL</text>`;
+  // fixed contacts and phase conductors
+  PH_X.forEach((x, i) => {
+    g += `<text x="${x}" y="12" font-size="9" font-weight="800" text-anchor="middle">L${i + 1} (${2 * i + 1})</text>`;
+    g += `<path id="iv-line${i}" d="M${x} 18 V80" stroke="#9e9e9e" stroke-width="5"/>`;
+    g += `<path id="iv-load${i}" d="M${x} 112 V182" stroke="#9e9e9e" stroke-width="5"/>`;
+    g += `<rect x="${x - 7}" y="76" width="14" height="6" fill="#ffb300" stroke="${OUT}" stroke-width="1.5"/>`;
+    g += `<rect x="${x - 7}" y="110" width="14" height="6" fill="#ffb300" stroke="${OUT}" stroke-width="1.5"/>`;
+    g += `<text x="${x}" y="196" font-size="9" font-weight="800" text-anchor="middle">T${i + 1} (${2 * i + 2})</text>`;
+  });
+  // moving armature, carrier and contact bridges
+  g += `<g id="iv-carrier" style="transition: transform 0.35s ease-in">`;
+  g += `<rect x="66" y="80" width="8" height="40" rx="2" fill="#90a4ae" stroke="${OUT}" stroke-width="1.5"/>`;
+  g += `<line x1="74" y1="98" x2="${PH_X[2] + 22}" y2="98" stroke="#37474f" stroke-width="3"/>`;
+  PH_X.forEach((x, i) => { g += `<rect id="iv-br${i}" x="${x + 16 - 5}" y="80" width="10" height="32" rx="2" fill="#bdbdbd" stroke="${OUT}" stroke-width="1.5"/>`; });
+  g += `</g></svg>`;
+  el.innerHTML = `<div class="iv-head"><b>INSIDE THE CONTACTOR</b><button onclick="toggleInside()" id="iv-hide" title="Hide or show">－</button></div>
+    <div class="iv-body">${g}<div class="iv-status" id="iv-status"></div>
+    <div class="iv-note">In this panel the coil runs on 120VAC from the control transformer through the HAND/OFF selector. Many starters use a 24V coil switched by a BMS or PLC output instead. It pulls in the same way: coil voltage on A1-A2 closes the main contacts.</div></div>`;
+}
+let insideHidden = false;
+function toggleInside() {
+  insideHidden = !insideHidden;
+  document.getElementById('inside-view').classList.toggle('collapsed', insideHidden);
+  document.getElementById('iv-hide').innerText = insideHidden ? '＋' : '－';
+}
+function updateInside() {
+  const el = document.getElementById('inside-view');
+  if (!el) return;
+  const show = zoomKey === 'starter' && S.present.has('starter');
+  el.classList.toggle('show', show);
+  if (!show || !solved) return;
+  if (!el.firstChild) buildInsideView();
+  const net = solved.net, pulled = S.coil;
+  const coilV = solved.coilV || 0;
+  document.getElementById('iv-carrier').style.transform = pulled ? 'translateX(-16px)' : 'translateX(0)';
+  document.getElementById('iv-field').setAttribute('opacity', pulled ? 1 : 0);
+  const a1Live = isNetLive(net('starter.A1'));
+  document.getElementById('iv-a1').setAttribute('stroke', a1Live ? CTRL_HOT : '#9e9e9e');
+  document.getElementById('iv-a2').setAttribute('stroke', pulled ? CTRL_GND : '#9e9e9e');
+  [0, 1, 2].forEach(i => {
+    const lineLive = isNetLive(net('starter.L' + (i + 1)));
+    const loadLive = pulled && lineLive;
+    document.getElementById('iv-line' + i).setAttribute('stroke', lineLive ? PHASE_COLORS[i] : '#9e9e9e');
+    document.getElementById('iv-load' + i).setAttribute('stroke', loadLive ? PHASE_COLORS[i] : '#9e9e9e');
+    document.getElementById('iv-br' + i).setAttribute('fill', loadLive ? PHASE_COLORS[i] : '#bdbdbd');
+  });
+  const lineAny = [1, 2, 3].some(n => isNetLive(net('starter.L' + n)));
+  document.getElementById('iv-status').innerHTML = pulled
+    ? `<b style="color:#2e7d32">Coil energized:</b> ${coilV.toFixed(0)} VAC across A1-A2. The armature pulls in and the contacts close${lineAny ? ', so 480V passes through to T1-T3 and the motor.' : ', but no 480V is reaching the line side.'}`
+    : `<b style="color:#c62828">Coil off:</b> ${coilV.toFixed(0)} V across A1-A2. A spring holds the contacts open, so T1-T3 are cut off${lineAny ? ' even though L1-L3 are live.' : '.'} Turn the selector to HAND to pull it in.`;
+}
+
+/* =====================================================================
+   PART SUMMARIES (hover or tap) AND "LEARN MORE" BREAKDOWNS
+   ===================================================================== */
+const PART_INFO = {
+  disc: {
+    summary: 'The motor\'s disconnecting means. Its handle opens all three 480V phases at once, and it\'s where you put your lock.',
+    learn: [
+      ['What it does', 'Opens all three phases of the 480V feeder, so everything after it goes dead. It mounts on the flange (the side wall) and its handle comes through the door. The door interlock normally keeps the door shut while it\'s ON.'],
+      ['Terminals', '<b>L1, L2, L3</b> (top): line side from the feeder. These stay live even with the handle OFF.<br><b>T1, T2, T3</b> (bottom): load side to the main breaker.'],
+      ['How to test it', 'Handle OFF: T1 to T3 read 0 V phase to phase and to ground, while L1 to L3 still read 480 V. Handle ON: line to load on the same phase reads about 0 V.'],
+      ['Safety', 'Stop the equipment with its normal control before you open the disconnect. Lock and tag the handle, and treat the line side as live.'],
+      ['Code', 'NEC 430.102 requires a disconnect in sight of the motor controller. 430.109 lists the types allowed, such as a horsepower-rated switch.']
+    ]
+  },
+  mccb: {
+    summary: 'A molded-case circuit breaker. It trips open on an overload or a short and protects the wiring after it.',
+    learn: [
+      ['What it does', 'A thermal-magnetic breaker: a slow thermal trip for overloads and a fast magnetic trip for short circuits. Here it\'s the main for the panel, ahead of the motor\'s branch fuses and the control transformer.'],
+      ['Terminals', '<b>L1 to L3</b> (top): line side from the disconnect.<br><b>T1 to T3</b> (bottom): load side to the branch fuses and the control transformer.'],
+      ['How to test it', 'Closed: line to load on the same phase reads about 0 V, and the load side reads 480 V phase to phase. Tripped or OFF: the load side reads 0 V to ground.'],
+      ['Safety', 'A breaker that trips again right after a reset is telling you there\'s a fault. Find it before you reset it again.'],
+      ['Code', 'NEC 240.4 covers protecting conductors, and 430.52 covers short-circuit protection for motor branch circuits.']
+    ]
+  },
+  fuse: {
+    summary: 'Class J fuses, one per phase. They give the motor branch fast short-circuit protection.',
+    learn: [
+      ['What it does', 'Current-limiting fuses that open very fast on a short. Class J fuses are rejection style, so only Class J fuses fit the holder.'],
+      ['Terminals', '<b>Top</b>: line side, fed from the main breaker.<br><b>Bottom</b>: load side, to the contactor.'],
+      ['How to test it', 'Live, on V~ AC: each line side reads 277 V to ground. A good fuse also reads 277 V from its load side to ground, and an open one reads 0 V. Dead, on Ω: a good fuse reads close to 0 Ω and a blown one reads OL.'],
+      ['Safety', 'One blown fuse makes a 3-phase motor run on two phases (single-phasing), and it overheats. Replace a fuse only with the panel locked out and proven dead, and only with the same class and rating.'],
+      ['Code', 'NEC 430.52 sets the short-circuit and ground-fault protection for motor branch circuits.']
+    ]
+  },
+  cpt: {
+    summary: 'Steps 480V down to 120VAC for the control circuit: the starter coil, the selector and the 24V supply.',
+    learn: [
+      ['What it does', 'A 500 VA control power transformer. Its primary is fed from two phases of the 480V system, and its secondary makes 120VAC for control.'],
+      ['Terminals', '<b>FU4, FU5</b>: primary fuses. <b>H1, H4</b>: 480V primary, with H2 and H3 jumpered for 480V.<br><b>X1</b>: 120V hot (red wire). <b>X2</b>: grounded conductor (white wire), bonded to the ground bus.'],
+      ['How to test it', 'X1 to X2 reads 120 V. X1 to ground reads 120 V and X2 to ground reads 0 V, because X2 is bonded. H1 to H4 reads 480 V.'],
+      ['Safety', 'The primary terminals are at 480V even though the control circuit is 120V. If the control circuit is dead, check the primary fuses before you replace the transformer.'],
+      ['Code', 'NEC 430.72(C) covers protecting the transformer primary. Bonding X2 to ground is standard practice, and NEC Article 250 covers when it\'s required.']
+    ]
+  },
+  starter: {
+    summary: 'A contactor that switches the motor on and off, plus an overload relay that trips if the motor draws too much current.',
+    learn: [
+      ['What it does', 'When its 120V coil (A1, A2) is powered, the contactor pulls in and connects L1, L2, L3 to the motor. The overload relay below it watches motor current and opens its contact 95-96 to drop the coil if the motor runs too hot.'],
+      ['Terminals', '<b>L1 to L3</b>: line from the fuses. <b>T1 to T3</b>: to the motor.<br><b>1</b>: HAND/OFF selector input from X1. <b>A1, A2</b>: coil. <b>95, 96</b>: the overload\'s normally closed contact, back to X2.'],
+      ['How to test it', 'With the selector in HAND, A1 to A2 reads 120 V. A pulled-in contactor reads about 0 V from line to load on each phase. Dead, on Ω, the coil reads tens of ohms.'],
+      ['Safety', 'After the overload trips, find out why before you reset it. Common causes are a lost phase, a bad bearing or a pump that\'s binding.'],
+      ['Code', 'NEC 430.32 covers motor overload protection, and Part VII of Article 430 covers motor controllers.']
+    ]
+  },
+  psu: {
+    summary: 'Turns 120VAC into 24 volts DC for the BMS controller and its inputs and outputs.',
+    learn: [
+      ['What it does', 'A switch-mode power supply. Its DC OK light shows the output is up.'],
+      ['Terminals', '<b>L, N</b>: 120VAC input from X1 and X2. <b>PE</b>: ground.<br><b>+V</b>: 24VDC positive (blue). <b>-V</b>: 0V common (blue with a white stripe).'],
+      ['How to test it', 'On V⎓ DC, red on +V and black on -V reads +24 V. Measure again at the controller: the two readings should match. A lower reading at the controller means a bad connection or voltage drop.'],
+      ['Safety', 'The input side is 120VAC. Switch the meter to V~ AC before you test L and N.'],
+      ['Code', 'NFPA 79 suggests blue for DC control wiring. It\'s common in US panels, but the NEC doesn\'t require it.']
+    ]
+  },
+  plc: {
+    summary: 'The building automation (BMS) controller. It runs on 24VDC, reads inputs and switches outputs to run the equipment.',
+    learn: [
+      ['What it does', 'Runs the equipment\'s sequence and talks to the building automation network. Here its relay output DO1 is a spare dry contact.'],
+      ['Terminals', '<b>24V+, 0V</b>: power from the 24V supply. <b>DI1</b>: digital input. <b>DO1, DO COM</b>: relay output contact.'],
+      ['How to test it', 'On V⎓ DC, 24V+ to 0V should read close to 24 V. If it does and the controller still drops out, look at the controller or its network next.'],
+      ['Safety', 'The controller is low voltage, but it sits in a panel with 480V parts, so the same PPE rules apply.'],
+      ['Code', 'Class 2 low-voltage control wiring is covered in NEC Article 725.']
+    ]
+  },
+  tb: {
+    summary: 'The field terminals where the motor leads T1, T2, T3 and the motor\'s ground leave the panel.',
+    learn: [
+      ['What it does', 'The hand-off point between the panel and the field wiring that runs out to the motor in the plant.'],
+      ['Terminals', '<b>T1, T2, T3</b>: motor leads, brown, orange and yellow. <b>PE</b>: the motor\'s equipment ground, green, to the ground bus.'],
+      ['How to test it', 'Running: 480 V phase to phase. Locked out and proven dead, on Ω: the motor windings read low and even between each pair of leads (about 1.3 Ω here). Testing insulation to ground needs a megohmmeter, not a multimeter.'],
+      ['Safety', 'These terminals are live whenever the contactor is pulled in.'],
+      ['Code', 'NEC Article 250 requires an equipment grounding conductor run with the motor circuit.']
+    ]
+  },
+  gnd: {
+    summary: 'This is where all your grounds come to. It\'s bonded to the enclosure, so every metal part stays at ground.',
+    learn: [
+      ['What it does', 'Gives fault current a solid path back to the source, so a fuse or breaker opens fast if a hot wire touches metal. It also keeps the enclosure and metal parts at ground so they can\'t shock anyone.'],
+      ['Terminals', 'The feeder\'s equipment ground, the motor ground, the 24V supply\'s PE and the bond from X2 of the control transformer all land on this bus.'],
+      ['How to test it', 'Any 480V phase to the bus reads 277 V, and X2 to the bus reads 0 V. In clamp mode, a ground wire should carry no current. Current on a ground wire means a ground fault.'],
+      ['Safety', 'Never lift a ground wire with the equipment energized. It may be the only path keeping the enclosure safe.'],
+      ['Code', 'NEC 250.4 sets out what grounding and bonding have to do, and 250.119 makes green (or green with yellow stripes) the color for equipment grounds.']
+    ]
+  }
+};
+
+const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
+let tipKey = null, tipTimer = null, lastPointer = 'mouse';
+window.addEventListener('pointerdown', e => { lastPointer = e.pointerType || 'mouse'; }, true);
+
+function showTip(k, anchor) {
+  clearTimeout(tipTimer);
+  const tip = document.getElementById('part-tip');
+  const p = PARTS[k], info = PART_INFO[k];
+  if (!p || !info) return;
+  tipKey = k;
+  tip.innerHTML = `<b>${p.short} · ${p.title}</b><div>${info.summary}</div>
+    <div class="tip-actions"><button class="solid" onclick="tipZoom()">🔍 Close-up</button><button class="solid" onclick="openLearn('${k}')">📖 Learn more</button></div>`;
+  tip.classList.add('show');
+  const r = anchor.getBoundingClientRect();
+  const tw = tip.offsetWidth || 240, th = tip.offsetHeight || 110;
+  let x = r.left + r.width / 2 - tw / 2;
+  let y = r.top - th - 8;
+  if (y < 6) y = r.bottom + 8;
+  x = Math.max(6, Math.min(x, window.innerWidth - tw - 6));
+  y = Math.max(6, Math.min(y, window.innerHeight - th - 6));
+  tip.style.left = x + 'px';
+  tip.style.top = y + 'px';
+}
+function hideTip(delay = 0) {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { document.getElementById('part-tip').classList.remove('show'); tipKey = null; }, delay);
+}
+function tipZoom() { const k = tipKey; hideTip(); if (k) zoomTo(k); }
+// Mouse: hover shows the summary, click zooms. Touch: first tap shows the summary, a second tap zooms.
+function partArtClick(k, el) {
+  if (panMoved) { panMoved = false; return; }
+  if (lastPointer !== 'mouse' && tipKey !== k) { showTip(k, el); return; }
+  hideTip();
+  zoomTo(k);
+}
+function wirePartTips(el, k) {
+  const art = el.querySelector('.art');
+  art.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !draggingLead && !panning) showTip(k, art); });
+  art.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(250); });
+}
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest || (!e.target.closest('#part-tip') && !e.target.closest('.hw-node .art'))) hideTip();
+});
+
+function openLearn(k) {
+  hideTip();
+  const p = PARTS[k], info = PART_INFO[k];
+  document.getElementById('learn-title').innerHTML = `📖 ${p.title}<small>${info.summary}</small>`;
+  document.getElementById('learn-body').innerHTML = info.learn.map(([h, t]) => `<h4>${h}</h4><p>${t}</p>`).join('');
+  document.getElementById('learn').classList.add('show');
+  document.querySelector('#learn button').focus();
+}
+function closeLearn() { document.getElementById('learn').classList.remove('show'); }
+
+/* =====================================================================
+   CIRCUIT FILTER: highlight one circuit and fade the rest
+   ===================================================================== */
+const CIRCUIT_OF = { feed: '480', motor: '480', cptpri: '480', coil: '120', psuac: '120', dc: '24', gnd: 'gnd' };
+function setCircuit(c, btn) {
+  S.circuit = c;
+  document.querySelectorAll('.circ-btn').forEach(b => b.classList.toggle('active', b === btn));
+  drawWires();
+}
+
+/* =====================================================================
+   CLOSE-UP PAN AND ZOOM: drag to move, wheel or pinch to zoom
+   ===================================================================== */
+let pan = { x: 0, y: 0 }, zoomMul = 1, panning = null, panMoved = false;
+const pinch = new Map();
+function zoomBy(f) {
+  if (!zoomKey) return;
+  zoomMul = Math.max(0.5, Math.min(3, zoomMul * f));
+  document.getElementById('frame').classList.add('animate');
+  applyTransform(); animateLeads(300);
+}
+(function setupPan() {
+  const wrap = document.getElementById('frame-wrap');
+  const skip = t => t.closest('.lug-pin, .zone, .remove-mark, .zoom-ctrls, #inside-view, button');
+  wrap.addEventListener('pointerdown', e => {
+    if (!zoomKey || skip(e.target)) return;
+    pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.size === 2) { panning = { pinch: true, d: pinchDist(), mul: zoomMul }; return; }
+    panning = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+    panMoved = false;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!panning || draggingLead) return;
+    if (pinch.has(e.pointerId)) pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (panning.pinch) {
+      if (pinch.size === 2) { zoomMul = Math.max(0.5, Math.min(3, panning.mul * pinchDist() / panning.d)); panMoved = true; }
+    } else {
+      const dx = e.clientX - panning.x, dy = e.clientY - panning.y;
+      if (!panMoved && Math.hypot(dx, dy) < 5) return;
+      panMoved = true;
+      pan.x = panning.px + dx; pan.y = panning.py + dy;
+    }
+    hideTip();
+    document.getElementById('frame').classList.remove('animate');
+    applyTransform(); renderLeadsSVG();
+  });
+  const end = e => { pinch.delete(e.pointerId); if (pinch.size === 0) { panning = null; setTimeout(() => { panMoved = false; }, 0); } };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  wrap.addEventListener('wheel', e => {
+    if (!zoomKey) return;
+    e.preventDefault();
+    zoomMul = Math.max(0.5, Math.min(3, zoomMul * Math.exp(-e.deltaY * 0.0015)));
+    document.getElementById('frame').classList.remove('animate');
+    applyTransform(); renderLeadsSVG();
+  }, { passive: false });
+  function pinchDist() { const [a, b] = [...pinch.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; }
+})();
+
+/* =====================================================================
    FIT TO SCREEN
    ===================================================================== */
 function fit() {
@@ -1693,6 +2144,8 @@ function fit() {
 
 window.addEventListener('resize', fit);
 window.addEventListener('load', () => {
+  applyTheme();
+  if (!canHover()) document.getElementById('view-hint').innerText = 'Tap any part for a quick summary. Tap it again for a close-up.';
   renderStatic();
   fit();
   loadCabinet('chiller');
