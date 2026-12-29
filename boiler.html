@@ -127,7 +127,7 @@
   .vfd-hz { font-size: 1.9rem; font-weight: 900; line-height: 1; margin-bottom: 4px; }
   .vfd-hz small { font-size: 0.9rem; }
   .vfd-grid div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px dashed rgba(16, 35, 12, 0.3); padding: 2px 0; }
-  .vfd .vfd-keys { display: flex; gap: 6px; margin-top: 8px; }
+  .vfd .vfd-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .vfd .vfd-keys button, .vfd .vfd-spd button { width: auto; flex: 1; margin: 0; justify-content: center; text-align: center; background: #37474f; color: #fff; border-color: #15151d; min-height: 36px; }
   .vfd .vfd-keys button.on { background: #ff9900; color: #15151d; border-color: #ff9900; }
   .vfd-spd { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
@@ -198,7 +198,7 @@
   <div id="topnav"><nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html" aria-current="page"><span aria-hidden="true">🔥</span>Boilers</a></nav></div>
   <div id="bar">
     <span id="hint">Point at any part for a quick summary. Click it to learn more.</span>
-    <button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button>
+    <button id="theme-btn" aria-label="Dark mode"></button>
   </div>
   <div id="work">
   <div id="stage">
@@ -427,7 +427,7 @@ function vfdMode(id, m) {
   const d = DRIVE[id];
   if (m === 'HAND' && d.mode !== 'HAND') d.handHz = Math.max(PRM(d)['30.13'], Math.min(PRM(d)['30.14'], Math.round((vfdHz(d) || 45) / 5) * 5));
   d.mode = m;
-  if (d.equip && typeof sbSave === 'function') sbSave(d.equip, { mode: d.mode, handHz: d.handHz });
+  if (d.equip && typeof sbDriveMode === 'function') sbDriveMode(d.equip, d.mode, d.handHz);
   syncDrives();
   draw();
 }
@@ -792,21 +792,17 @@ function showTour() {
    ===================================================================== */
 const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
 let pref = (() => { try { return localStorage.getItem('sb-theme') || 'auto'; } catch (e) { return 'auto'; } })();
+const showTheme = sbThemeSwitch(document.getElementById('theme-btn'), light => { pref = light ? 'light' : 'dark'; try { localStorage.setItem('sb-theme', pref); } catch (e) { /* private browsing */ } applyTheme(); });
 function applyTheme() {
   const light = pref === 'light' || (pref === 'auto' && !!(mq && mq.matches));
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  document.getElementById('theme-btn').textContent = { auto: '🌗 Theme: Device', light: '☀️ Theme: Light', dark: '🌙 Theme: Dark' }[pref];
-}
-function cycleTheme() {
-  pref = { auto: 'light', light: 'dark', dark: 'auto' }[pref] || 'auto';
-  try { localStorage.setItem('sb-theme', pref); } catch (e) { /* private browsing */ }
-  applyTheme();
+  showTheme(light);
 }
 if (mq && mq.addEventListener) mq.addEventListener('change', applyTheme);
 // Picked in another tab, or in the cabinet open on this page
 addEventListener('storage', e => { if (e.key === 'sb-theme') { pref = e.newValue || 'auto'; applyTheme(); } });
 
-Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab });
+Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab });
 if (!canHover()) document.getElementById('hint').textContent = 'Tap any part for a quick summary. Tap it again to learn more.';
 applyTheme();
 loadDrivesFromCabinets();

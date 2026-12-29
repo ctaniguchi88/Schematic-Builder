@@ -29,7 +29,7 @@ Press **🔧 Wire it yourself** in the toolbar and pick a panel: the chiller pum
 - Point at any part (or tap it on a phone) for a quick summary, then **Learn more** for a full breakdown. The summary sits in the empty space beside the cabinet so it doesn't cover anything, and it stays open while you move the pointer over to it. Add and remove parts from the parts list.
 - In a close-up, drag to move the drawing, and use **＋ / －**, the mouse wheel or a pinch to zoom. **⤢ Full cabinet** (or Esc) goes back.
 - **Highlight** buttons above the cabinet show one circuit at a time: 480V power, 120V control, 24V DC or ground.
-- **Theme** follows your device's light or dark setting. Press it to pick light or dark yourself. The drive parameter window follows it too, and has its own light/dark button.
+- The **Light / Dark** switch starts on your device's setting. Slide it left for light or right for dark, or just click it. The drive parameter window has its own switch, which changes only that window.
 
 ## VFD in the cabinet
 Add **🎛️ VFD** from the parts list, or open one of the plant equipment cabinets below. The drive takes the starter's spot (adding one takes the other out).

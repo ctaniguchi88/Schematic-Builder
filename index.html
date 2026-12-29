@@ -208,7 +208,7 @@
   }
   #toolbar { position: relative; z-index: 20; }
   /* Inside the chiller or boiler page: just this cabinet, its meter and its parts */
-  html.embed .sb-nav, html.embed .region-pill, html.embed #train-toggle, html.embed #wire-mode-toggle, html.embed .no-embed { display: none !important; }
+  html.embed .sb-nav, html.embed .region-pill, html.embed #train-toggle, html.embed #wire-mode-toggle, html.embed #theme-toggle, html.embed .no-embed { display: none !important; }
   .tb-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tb-left .region-pill { margin-left: 0; }
   .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -766,7 +766,7 @@
     <div class="toolbar-actions">
       <button id="train-toggle" class="solid" style="background-color:#455a64;" onclick="toggleTraining()" title="Turn guided lessons on or off">🎓 <span>Training</span><small class="st">OFF</small></button>
       <button id="wire-mode-toggle" class="solid" style="background-color:#455a64;" onclick="toggleWireMode()" title="Land every wire in the cabinet yourself, with feedback on each one">🔧 <span class="t-long">Wire it yourself</span><span class="t-short">Wire it</span><small class="st">OFF</small></button>
-      <button id="theme-toggle" class="solid" style="background-color:#455a64;" onclick="cycleTheme()" title="Switch between your device setting, light and dark"><span class="ti">🌗</span> <span class="t-long">Theme:</span><small class="st">Device</small></button>
+      <button id="theme-toggle" aria-label="Dark mode"></button>
       <button id="zoom-back" class="solid" onclick="zoomOut()">← <span class="t-long">Full Cabinet</span><span class="t-short">Full</span></button>
       <button class="solid" onclick="resetProbes()" style="background-color:#37474f;" title="Put both meter leads back">↩ <span class="t-long">Retract Leads</span><span class="t-short">Leads</span></button>
       <button class="solid builder-only" onclick="clearEnclosure()" style="background-color:#c62828;" title="Take every part out of the cabinet">🗑 <span class="t-long">Clear Cabinet</span><span class="t-short">Clear</span></button>
@@ -2345,19 +2345,11 @@ function evaluateMeter() {
    ===================================================================== */
 const themeMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
 let themePref = (() => { try { return localStorage.getItem('sb-theme') || 'auto'; } catch (e) { return 'auto'; } })();
+const showTheme = sbThemeSwitch(document.getElementById('theme-toggle'), light => { themePref = light ? 'light' : 'dark'; try { localStorage.setItem('sb-theme', themePref); } catch (e) { /* private browsing */ } applyTheme(); });
 function applyTheme() {
   const light = themePref === 'light' || (themePref === 'auto' && !!(themeMq && themeMq.matches));
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  const b = document.getElementById('theme-toggle');
-  if (b) {
-    b.querySelector('.ti').innerText = { auto: '🌗', light: '☀️', dark: '🌙' }[themePref];
-    b.querySelector('.st').innerText = { auto: 'Device', light: 'Light', dark: 'Dark' }[themePref];
-  }
-}
-function cycleTheme() {
-  themePref = { auto: 'light', light: 'dark', dark: 'auto' }[themePref] || 'auto';
-  try { localStorage.setItem('sb-theme', themePref); } catch (e) { /* private browsing */ }
-  applyTheme();
+  showTheme(light);
 }
 if (themeMq) {
   if (themeMq.addEventListener) themeMq.addEventListener('change', applyTheme);
@@ -3887,6 +3879,7 @@ addEventListener('storage', e => {
   if (e.key !== 'sb-equipment' || !S.equip) return;
   const r = sbGet(S.equip);
   let changed = false;
+  if (S.vfd.latched && sbOffPressed(e, S.equip)) { S.vfd.latched = null; S.vfd.tripTries = 0; changed = true; }   // OFF on the plant page resets a fault here too
   if (r.mode && r.mode !== S.vfd.mode) { S.vfd.mode = r.mode; changed = true; }
   if (r.handHz && r.handHz !== S.vfd.handHz) { S.vfd.handHz = r.handHz; changed = true; }
   if (r.autoHz !== undefined && r.autoHz !== S.vfd.autoHz) { S.vfd.autoHz = r.autoHz; changed = true; }
