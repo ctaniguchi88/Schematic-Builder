@@ -249,12 +249,21 @@
     box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
   }
   #frame.animate { transition: transform 0.4s ease; }
-  body.zoomed #frame-wrap { touch-action: none; cursor: grab; }
-  body.zoomed #frame-wrap:active { cursor: grabbing; }
+  #frame-wrap { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  #leads-overlay, .probe-handle { -webkit-touch-callout: none; -webkit-user-select: none; }
+  body.zoomed #frame-wrap, body.magnified #frame-wrap { touch-action: none; cursor: grab; }
+  body.zoomed #frame-wrap:active, body.magnified #frame-wrap:active { cursor: grabbing; }
 
   /* Zoom controls on top of the cabinet in a close-up */
   .zoom-ctrls { display: none; position: absolute; top: 10px; right: 10px; z-index: 30; gap: 6px; }
   body.zoomed .zoom-ctrls { display: flex; }
+  .zoom-ctrls button.exit { display: none; }
+  body.zoomed .zoom-ctrls button.exit, body.magnified .zoom-ctrls button.exit { display: block; }
+  /* Phones and tablets: zoom buttons on the full cabinet too, over the empty bottom of the flange */
+  @media (max-width: 860px), (pointer: coarse) {
+    body:not(.zoomed) .zoom-ctrls { display: flex; flex-direction: column; top: auto; right: auto; bottom: 10px; left: 10px; }
+    body:not(.zoomed) .zoom-ctrls button { padding: 8px 12px; }
+  }
   .zoom-ctrls button { width: auto; margin: 0; font-size: 1rem; padding: 10px 14px; background: #263238; color: #fff; border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,0.4); justify-content: center; }
   .zoom-ctrls button.exit { background: #00838f; font-size: 0.95rem; }
   .zoom-ctrls button:hover { background: #37474f; }
@@ -586,10 +595,31 @@
   .cons-card.critical .cons-head { background: #b71c1c; }
   .cons-card.caution .cons-head { background: #e65100; }
 
+  #sheet-handle {
+    display: none; position: sticky; top: 0; z-index: 3; margin: 0 -14px 8px; padding: 0 14px;
+    min-height: 54px; width: calc(100% + 28px); align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--cabinet-steel); color: var(--text-color); border: none; border-radius: 16px 16px 0 0;
+    font-weight: 800; font-size: 0.9rem; text-align: left; box-shadow: none;
+  }
+  #sheet-handle::before { content: ''; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--text-3); opacity: 0.6; }
+  #sheet-handle .sh-arrow { font-size: 1rem; transition: transform 0.25s; }
+  body.sheet-open #sheet-handle .sh-arrow { transform: rotate(180deg); }
+  #sheet-handle .sh-swatch { display: inline-block; width: 22px; height: 12px; border-radius: 3px; border: 2px solid #15151d; vertical-align: middle; margin-left: 6px; }
+
   /* ---------- Small screens ---------- */
   @media (max-width: 860px) {
     body { flex-direction: column; height: auto; overflow: auto; }
-    #sidebar { width: 100%; border-right: none; border-bottom: 3px solid var(--border-dark); }
+    /* The builder panel becomes a sheet along the bottom, so parts and tools are always one tap away */
+    #sidebar {
+      position: fixed; left: 0; right: 0; bottom: 0; width: auto; z-index: 85;
+      max-height: 54px; overflow: hidden; padding: 0 14px;
+      border-right: none; border-top: 3px solid var(--border-dark); border-radius: 16px 16px 0 0;
+      box-shadow: 0 -6px 18px var(--shadow); transition: max-height 0.25s ease;
+    }
+    body.sheet-open #sidebar { max-height: 62vh; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px; }
+    #sidebar > h2 { display: none; }
+    #sheet-handle { display: flex; }
+    #main-area { padding-bottom: 64px; }
     #lib-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
     #canvas { overflow: visible; }
   }
@@ -607,6 +637,8 @@
 
 <!-- ========== Left: component library ========== -->
 <div id="sidebar">
+  <!-- On a phone, this bar opens and closes the panel -->
+  <button id="sheet-handle" onclick="toggleSheet()" aria-expanded="false"><span id="sheet-label">🧰 Parts and tools</span><span class="sh-arrow">▲</span></button>
   <h2>Cabinet Builder</h2>
 
   <!-- Training mode: lesson picker and the current lesson's steps -->
@@ -616,8 +648,8 @@
 
   <div class="builder-only">
   <div class="section-label">Facility Templates</div>
-  <button onclick="loadCabinet('chiller')">❄️ Chiller Pump Starter Panel (480V)</button>
-  <button onclick="loadCabinet('boiler')">🔥 Boiler & BMS Control Panel</button>
+  <button onclick="loadCabinet('chiller', true)">❄️ Chiller Pump Starter Panel (480V)</button>
+  <button onclick="loadCabinet('boiler', true)">🔥 Boiler & BMS Control Panel</button>
 
   <div class="section-label">Add / Remove Parts</div>
   <div id="lib-buttons">
@@ -1646,7 +1678,15 @@ function refresh() {
    ===================================================================== */
 function applyTransform() {
   const f = document.getElementById('frame');
-  if (!zoomKey) { f.style.transform = `translate(0px, 0px) scale(${baseScale})`; return; }
+  if (!zoomKey) {
+    // Full cabinet: ＋/－ or pinch zooms inside the same box, so the rest of the page stays in reach
+    const vw = OUTER_W * baseScale, vh = OUTER_H * baseScale, z = baseScale * zoomMul;
+    pan.x = Math.min(0, Math.max(vw - OUTER_W * z, pan.x));
+    pan.y = Math.min(0, Math.max(vh - OUTER_H * z, pan.y));
+    f.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${z})`;
+    document.body.classList.toggle('magnified', zoomMul > 1.001);
+    return;
+  }
   const p = PARTS[zoomKey].slot;
   const vw = OUTER_W * baseScale, vh = OUTER_H * baseScale;
   const z = Math.min(vw / (p.w + 120), vh / (p.h + 130), 3.6 * baseScale) * zoomMul;
@@ -1663,6 +1703,7 @@ function zoomTo(k) {
   zoomKey = k;
   pan = { x: 0, y: 0 }; zoomMul = 1;
   document.body.classList.add('zoomed');
+  document.body.classList.remove('magnified');
   document.getElementById('frame').classList.add('animate');
   renderParts();
   applyTransform();
@@ -1671,7 +1712,13 @@ function zoomTo(k) {
   showPartDetail(k);
 }
 function zoomOut() {
-  if (!zoomKey) return;
+  if (!zoomKey) {
+    if (zoomMul === 1) return;
+    pan = { x: 0, y: 0 }; zoomMul = 1;
+    document.getElementById('frame').classList.add('animate');
+    applyTransform(); animateLeads(300);
+    return;
+  }
   zoomKey = null;
   pan = { x: 0, y: 0 }; zoomMul = 1;
   document.body.classList.remove('zoomed');
@@ -1735,7 +1782,8 @@ function clearEnclosure() {
   refresh();
 }
 
-function loadCabinet(type) {
+function loadCabinet(type, fromButton) {
+  if (fromButton && isSheet()) toggleSheet(false);
   clearEnclosure();
   const parts = type === 'chiller'
     ? ['disc', 'mccb', 'fuse', 'cpt', 'starter', 'tb', 'gnd']
@@ -1795,14 +1843,17 @@ function benchPoint(e) {
   const h = document.getElementById(`probe-${color}-handle`);
   h.addEventListener('pointerdown', e => {
     e.preventDefault();
+    try { h.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
     draggingLead = color;
+    leadPointer = e.pointerId;
     probes[color].lug = null;
     updateLugHighlights();
   });
   h.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 });
+let leadPointer = null;
 window.addEventListener('pointermove', e => {
-  if (!draggingLead) return;
+  if (!draggingLead || (leadPointer !== null && e.pointerId !== leadPointer)) return;
   e.preventDefault();
   const p = benchPoint(e);
   probes[draggingLead].x = p.x;
@@ -1813,17 +1864,27 @@ window.addEventListener('pointermove', e => {
   if (n) n.classList.add('drag-hover');
 }, { passive: false });
 window.addEventListener('touchmove', e => { if (draggingLead) e.preventDefault(); }, { passive: false });
-window.addEventListener('pointerup', e => {
-  if (!draggingLead) return;
+function endLeadDrag(e, drop) {
+  if (!draggingLead || (leadPointer !== null && e.pointerId !== undefined && e.pointerId !== leadPointer)) return;
+  const color = draggingLead;
+  draggingLead = null;              // cleared first, so a problem below can't leave the page stuck in a drag
+  leadPointer = null;
   document.querySelectorAll('.lug-pin').forEach(el => el.classList.remove('drag-hover'));
-  const n = findNearestLug(e.clientX, e.clientY, 32);
-  if (n) { probes[draggingLead].lug = n.dataset.lug; snapProbeToLug(draggingLead); }
-  else parkSingleProbe(draggingLead);
-  draggingLead = null;
+  const n = drop && findNearestLug(e.clientX, e.clientY, 32);
+  if (n) { probes[color].lug = n.dataset.lug; snapProbeToLug(color); }
+  else parkSingleProbe(color);
   updateLugHighlights();
   renderLeadsSVG();
   evaluateProbes();
-});
+}
+window.addEventListener('pointerup', e => endLeadDrag(e, true));
+window.addEventListener('pointercancel', e => endLeadDrag(e, false));   // the phone took the touch away
+window.addEventListener('blur', () => endLeadDrag({}, false));
+// A new touch that isn't on a lead means any old drag is over
+window.addEventListener('pointerdown', e => {
+  if (draggingLead && !e.target.closest('.probe-handle')) endLeadDrag({}, false);
+}, true);
+document.getElementById('bench').addEventListener('contextmenu', e => { if (e.pointerType !== 'mouse') e.preventDefault(); });
 
 function lugEl(id) { return document.querySelector(`.lug-pin[data-lug="${id}"]`); }
 function findNearestLug(cx, cy, maxDist) {
@@ -2505,6 +2566,7 @@ function applyTargets() {
 const MODE_LABEL = { VAC: 'V~ AC', VDC: 'V⎓ DC', AMP: 'A~ CLAMP', OHM: 'Ω', OFF: 'OFF' };
 function renderTraining() {
   const v = document.getElementById('training-view');
+  updateSheetLabel();
   if (!T.on) { v.innerHTML = ''; applyTargets(); return; }
   if (!T.lesson) {
     const prog = loadProgress();
@@ -2553,6 +2615,7 @@ function renderTraining() {
   }
   h += `<div class="lesson-tools"><button onclick="startLesson('${L.id}')">↻ Restart</button><button onclick="leaveLesson()">☰ All lessons</button></div>`;
   v.innerHTML = h;
+  updateSheetLabel();
   applyTargets();
 }
 
@@ -2812,27 +2875,40 @@ function setCircuit(c, btn) {
    ===================================================================== */
 let pan = { x: 0, y: 0 }, zoomMul = 1, panning = null, panMoved = false;
 const pinch = new Map();
+function setZoom(m) {
+  if (zoomKey) { zoomMul = Math.max(0.5, Math.min(3, m)); return; }
+  const m1 = Math.max(1, Math.min(4, m));
+  const cx = OUTER_W * baseScale / 2, cy = OUTER_H * baseScale / 2;
+  pan.x = cx - (cx - pan.x) * m1 / zoomMul;
+  pan.y = cy - (cy - pan.y) * m1 / zoomMul;
+  zoomMul = m1;
+}
 function zoomBy(f) {
-  if (!zoomKey) return;
-  zoomMul = Math.max(0.5, Math.min(3, zoomMul * f));
+  setZoom(zoomMul * f);
   document.getElementById('frame').classList.add('animate');
   applyTransform(); animateLeads(300);
 }
 (function setupPan() {
   const wrap = document.getElementById('frame-wrap');
   const skip = t => t.closest('.lug-pin, .zone, .remove-mark, .zoom-ctrls, #inside-view, button');
+  const canPan = () => zoomKey || zoomMul > 1.001;
   wrap.addEventListener('pointerdown', e => {
-    if (!zoomKey || skip(e.target)) return;
+    if (draggingLead || skip(e.target)) return;
+    if (e.isPrimary) { pinch.clear(); panning = null; }     // a new touch always starts clean
     pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch.size === 2) { panning = { pinch: true, d: pinchDist(), mul: zoomMul }; return; }
+    if (!canPan()) return;
     panning = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
     panMoved = false;
   });
   window.addEventListener('pointermove', e => {
-    if (!panning || draggingLead) return;
-    if (pinch.has(e.pointerId)) pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!panning || draggingLead || !pinch.has(e.pointerId)) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) { reset(); return; }   // the button came up somewhere we didn't hear
+    pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (panning.pinch) {
-      if (pinch.size === 2) { zoomMul = Math.max(0.5, Math.min(3, panning.mul * pinchDist() / panning.d)); panMoved = true; }
+      if (pinch.size !== 2) return;
+      setZoom(panning.mul * pinchDist() / panning.d);
+      panMoved = true;
     } else {
       const dx = e.clientX - panning.x, dy = e.clientY - panning.y;
       if (!panMoved && Math.hypot(dx, dy) < 5) return;
@@ -2843,16 +2919,34 @@ function zoomBy(f) {
     document.getElementById('frame').classList.remove('animate');
     applyTransform(); renderLeadsSVG();
   });
-  const end = e => { pinch.delete(e.pointerId); if (pinch.size === 0) { panning = null; setTimeout(() => { panMoved = false; }, 0); } };
+  function reset() { pinch.clear(); panning = null; setTimeout(() => { panMoved = false; }, 0); }
+  const end = e => {
+    pinch.delete(e.pointerId);
+    if (pinch.size === 0) reset();
+    else if (panning && panning.pinch) {          // one finger lifted: carry on panning with the other
+      const [q] = [...pinch.values()];
+      panning = canPan() ? { x: q.x, y: q.y, px: pan.x, py: pan.y } : null;
+    }
+  };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
+  window.addEventListener('blur', reset);
+  document.addEventListener('visibilitychange', reset);
   wrap.addEventListener('wheel', e => {
-    if (!zoomKey) return;
+    if (!zoomKey && !e.ctrlKey) return;   // on the full cabinet the wheel scrolls the page; a trackpad pinch (ctrl) zooms
     e.preventDefault();
-    zoomMul = Math.max(0.5, Math.min(3, zoomMul * Math.exp(-e.deltaY * 0.0015)));
+    setZoom(zoomMul * Math.exp(-e.deltaY * 0.0015));
     document.getElementById('frame').classList.remove('animate');
     applyTransform(); renderLeadsSVG();
   }, { passive: false });
+  // In Wire it yourself, a tap near a terminal picks that terminal, so small screens don't need a perfect aim
+  wrap.addEventListener('click', e => {
+    if (!wireLockout() || panMoved || e.target.closest('.lug-pin, .zone, button, .zoom-ctrls, #inside-view')) return;
+    const n = findNearestLug(e.clientX, e.clientY, 28);
+    if (!n) return;
+    e.stopPropagation(); e.preventDefault();
+    wireClick(n.dataset.lug);
+  }, true);
   function pinchDist() { const [a, b] = [...pinch.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; }
 })();
 
@@ -3202,6 +3296,7 @@ function mistake(m) {
   WM.mistakes.push({ grave: m.grave, title: m.title });
   WM.fb = { kind: m.grave ? 'grave' : 'mistake', ...m };
   renderWiring();
+  if (isSheet()) toggleSheet(true);    // on a phone, open the panel so the reason is right there
 }
 function wmMessage(kind, simple) { WM.fb = { kind, simple }; renderWiring(); }
 function undoWire() {
@@ -3288,7 +3383,11 @@ function wiringPicker() {
   loadCabinet('chiller');
   renderWiring();
 }
-function pickWireColor(c) { WM.color = c; renderWiring(); }
+function pickWireColor(c) {
+  WM.color = c;
+  renderWiring();
+  if (isSheet()) toggleSheet(false);   // on a phone, get out of the way so the terminals can be tapped
+}
 
 /* ---------- the left panel ---------- */
 function applyWireMarks() {
@@ -3303,7 +3402,7 @@ function applyWireMarks() {
 function renderWiring() {
   const v = document.getElementById('wiring-view');
   if (!v) return;
-  if (!WM.on) { v.innerHTML = ''; applyWireMarks(); return; }
+  if (!WM.on) { v.innerHTML = ''; applyWireMarks(); updateSheetLabel(); return; }
   if (!WM.panel) {
     let prog = {};
     try { prog = JSON.parse(localStorage.getItem('sb-wiring') || '{}'); } catch (e) { /* none saved */ }
@@ -3316,6 +3415,7 @@ function renderWiring() {
           <button class="start-btn" onclick="startWiring('${P.id}')">${p ? 'Wire it again' : 'Start wiring'}</button></div>`;
       }).join('');
     applyWireMarks();
+    updateSheetLabel();
     return;
   }
   const P = wmPanel(), total = WM.expected.length, done = WM.placed.length;
@@ -3356,11 +3456,32 @@ function renderWiring() {
     <button onclick="startWiring('${P.id}')">↻ Start over</button><button onclick="wiringPicker()">☰ All panels</button></div>`;
   v.innerHTML = h;
   applyWireMarks();
+  updateSheetLabel();
   if (WM.fb && WM.fb.kind !== 'info' && WM.fb.kind !== 'ok') {
     showNote(WM.fb.kind === 'grave' ? '⛔ GRAVE MISTAKE' : '✋ NOT QUITE', WM.fb.simple + (WM.fb.deep ? `<br><button class="solid" style="background:#1565c0;justify-content:center;margin-top:6px" onclick="openWireDeep()">🔎 Explain it in depth</button>` : ''), 'invalid');
   } else if (WM.fb && WM.fb.kind === 'ok') {
     showNote('WIRE LANDED', WM.fb.simple, 'valid');
   }
+}
+
+/* =====================================================================
+   PHONE: the builder panel as a bottom sheet
+   ===================================================================== */
+const isSheet = () => window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+function toggleSheet(open) {
+  const on = open === undefined ? !document.body.classList.contains('sheet-open') : open;
+  document.body.classList.toggle('sheet-open', on);
+  document.getElementById('sheet-handle').setAttribute('aria-expanded', on);
+  if (!on) document.getElementById('sidebar').scrollTop = 0;
+}
+function updateSheetLabel() {
+  const el = document.getElementById('sheet-label');
+  if (!el) return;
+  if (WM.on) {
+    const c = WM.color ? colorOf(WM.color) : null;
+    el.innerHTML = WM.panel ? `🔧 ${WM.placed.length}/${WM.expected.length} wires${c ? ` · ${c.name}<i class="sh-swatch" style="background:${c.c}"></i>` : ' · pick a color'}` : '🔧 Pick a panel to wire';
+  } else if (T.on) el.innerHTML = T.lesson ? `🎓 Step ${Math.min(T.step + 1, T.lesson.steps.length)} of ${T.lesson.steps.length}` : '🎓 Pick a lesson';
+  else el.innerHTML = '🧰 Parts and tools';
 }
 
 /* =====================================================================
@@ -3383,7 +3504,7 @@ function fit() {
 window.addEventListener('resize', fit);
 window.addEventListener('load', () => {
   applyTheme();
-  if (!canHover()) document.getElementById('view-hint').innerText = 'Tap any part for a quick summary. Tap it again for a close-up.';
+  if (!canHover()) document.getElementById('view-hint').innerText = 'Tap any part for a quick summary, and again for a close-up. Use ＋ or pinch to zoom.';
   renderStatic();
   fit();
   loadCabinet('chiller');
