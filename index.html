@@ -501,6 +501,20 @@
   body.wiring .builder-only { display: none !important; }
   #wiring-view { display: none; }
   body.wiring #wiring-view { display: block; }
+  /* Equipment cabinet */
+  #equip-view { display: none; }
+  body.equip #equip-view { display: block; }
+  body.training #equip-view, body.wiring #equip-view { display: none; }
+  .equip-link { display: block; margin: 6px 0 8px; color: var(--accent-text); font-weight: 800; font-size: 0.8rem; text-decoration: none; }
+  .equip-state { border-radius: 8px; padding: 8px 10px; font-size: 0.76rem; line-height: 1.4; margin: 6px 0; border: 2px solid; }
+  .equip-state.ok { background: #e8f5e9; border-color: #2e7d32; color: #1b3d1f; }
+  .equip-state.bad { background: #ffebee; border-color: #c62828; color: #4a1010; }
+  .equip-fix { background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 8px; padding: 8px 10px; font-size: 0.76rem; line-height: 1.45; margin: 6px 0 8px; }
+  .equip-field { font-size: 0.72rem; color: var(--text-2); line-height: 1.4; margin-top: 6px; }
+  .equip-list li.rec { color: var(--text-2); }
+  .equip-list li i { font-style: normal; opacity: 0.75; }
+  .equip-plant { font-size: 0.72rem; line-height: 1.4; padding: 6px 8px; border-radius: 6px; background: var(--panel-bg); border-left: 4px solid #607d8b; margin: 6px 0; }
+  .equip-plant.ok { border-left-color: #2e7d32; } .equip-plant.trip { border-left-color: #c62828; } .equip-plant.warn { border-left-color: #ef6c00; }
   .wm-progress { height: 8px; background: var(--panel-border); border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
   .wm-progress div { height: 100%; background: #2e7d32; transition: width .3s; }
   .wm-count { font-size: 0.72rem; color: var(--text-2); margin-bottom: 8px; }
@@ -664,6 +678,9 @@
 </head>
 <body>
 
+<!-- The plant equipment list, shared with the chiller and boiler pages -->
+<script src="equipment.js"></script>
+
 <!-- ========== Left: component library ========== -->
 <div id="sidebar">
   <!-- On a phone, this bar opens and closes the panel -->
@@ -674,12 +691,12 @@
   <div id="training-view"></div>
   <!-- Wire it yourself: panel picker, wire colors and feedback -->
   <div id="wiring-view"></div>
+  <!-- Equipment cabinet: what it runs and the start checklist -->
+  <div id="equip-view"></div>
 
   <div class="builder-only">
-  <div class="section-label">Facility Templates</div>
-  <button onclick="loadCabinet('chiller', true)">❄️ Chiller Pump Starter Panel (480V)</button>
-  <button onclick="loadCabinet('boiler', true)">🔥 Boiler & BMS Control Panel</button>
-  <button onclick="loadCabinet('vfd', true)">🎛️ Pump Panel with a VFD (480V)</button>
+  <div class="section-label">Plant equipment cabinets</div>
+  <div id="equip-buttons"></div>
 
   <div class="section-label">Add / Remove Parts</div>
   <div id="lib-buttons">
@@ -1113,7 +1130,7 @@ const PARTS = {
         g += box(x, 112, 44, 24, V.mode === m ? '#ff9900' : '#263238', 5, 2) + txt(x + 22, 128, m, 8, V.mode === m ? '#15151d' : '#fff');
       });
       g += box(150, 112, 20, 24, '#263238', 5, 2) + txt(160, 128, '▼', 9, '#fff') + box(172, 112, 20, 24, '#263238', 5, 2) + txt(182, 128, '▲', 9, '#fff');
-      g += txt(60, 156, 'VFD · 25 HP · 480V', 8, '#eceff1') + txt(60, 168, V.mode === 'HAND' ? `Keypad speed ${V.handHz} Hz` : 'Speed from the BMS', 7, '#b0bec5');
+      g += txt(60, 156, `VFD · ${S.motorHP} HP · 480V`, 8, '#eceff1') + txt(60, 168, V.mode === 'HAND' ? `Keypad speed ${V.handHz} Hz` : 'Speed from the BMS', 7, '#b0bec5');
       // charge light: on while the DC bus holds a dangerous voltage
       g += `<circle cx="160" cy="160" r="7" fill="${(o.bus || 0) > 50 ? '#ff1744' : '#4e342e'}" stroke="${OUT}" stroke-width="2"/>` + txt(160, 180, 'CHARGE', 6.5, '#eceff1');
       g += box(4, 188, 190, 24, '#37474f', 6);
@@ -1246,6 +1263,8 @@ const S = {
   plcOn: false,
   motorRunning: false,
   motorLabel: 'MOTOR 3Ø 25HP',
+  motorHP: 25, motorFLA: 28.4, motorRPM: 1770,   // an equipment cabinet sets these from equipment.js
+  equip: null,                                   // the equipment this cabinet runs, if any
   showWires: true,
   dimDead: true,
   hideFaults: false,
@@ -1384,7 +1403,7 @@ function codeCheck() {
     has('disc') ? ok('Disconnect in sight of the motor controller (430.102)') : warn('Add a disconnect for the motor and controller (430.102)');
     (has('fuse') || has('mccb')) ? ok('Short-circuit protection ahead of the motor (430.52)') : warn('Add fuses or a breaker ahead of the motor (430.52)');
     if (has('tb')) has('starter') ? ok('Motor has a controller with overload protection (430.32)')
-      : has('vfd') ? ok('The VFD controls the motor and gives it overload protection (430.122): set its motor current to the nameplate FLA')
+      : has('vfd') ? ok('The VFD controls the motor and gives it overload protection (430.124): set its motor current to the nameplate FLA')
       : warn('The motor needs a controller with overload protection (430.32, Part VII)');
     if (has('vfd') && !has('starter')) {
       has('fuse') ? ok('The VFD is fed through branch fuses, the type its maker lists (430.130)') : warn('Add fuses ahead of the VFD (430.130)');
@@ -1395,7 +1414,7 @@ function codeCheck() {
     if (has('starter') && has('plc')) ok('BMS output DO1 starts the motor when the selector is in AUTO');
   }
   if (has('cpt')) {
-    ok('Control transformer primary is fused (430.72(C))');
+    ok('Control transformer primary is fused. With one 2-wire 120V secondary, primary fuses alone can protect it (430.72(C)(4))');
     has('gnd') ? ok('CPT X2 bonded to ground; X2 is the white grounded conductor') : warn('Add the ground bus so X2 can be bonded');
   }
   if (has('psu') && !has('cpt')) warn('The 24VDC supply needs 120VAC from the control transformer');
@@ -1488,8 +1507,9 @@ function solve() {
       const fault = powered && ins.length < 3 ? 'F003 INPUT PHASE LOSS' : null;
       const runCmd = net('vfd.DI1') === net('vfd.24V');
       const V = S.vfd;
-      const run = powered && !fault && (V.mode === 'HAND' || (V.mode === 'AUTO' && runCmd));
-      const hz = run ? (V.mode === 'HAND' ? V.handHz : V.autoHz) : 0;
+      const want = powered && !fault && (V.mode === 'HAND' || (V.mode === 'AUTO' && runCmd));
+      const hz = want ? (V.mode === 'HAND' ? V.handHz : V.autoHz) : 0;
+      const run = want && hz > 0;   // in AUTO at 0 Hz the drive is waiting for the plant to ask for speed
       if (run) PHASES.forEach((p, i) => setAC(net('vfd.T' + (i + 1)), cScale(p, hz / 60), 'sys'));
       if (powered && !fault) dc.set(net('vfd.24V'), { v: 24, g: 'vfd24' });
       vfdOut = { powered, fault, runCmd, run, hz };
@@ -1576,16 +1596,16 @@ function solve() {
   if (has('tb')) {
     ['tb.M1', 'tb.M2', 'tb.M3'].forEach((id, i) => {
       const a = res.ac.get(res.net(id));
-      if (vo && vo.run) motorI[i] = live === 3 ? 28.4 * (0.3 + 0.62 * (vo.hz / 60) ** 2) / 0.92 : 0;
-      else if (live === 3) motorI[i] = 28.4;
-      else if (live === 2) motorI[i] = (a && a.direct) ? 49.2 : 0;
+      if (vo && vo.run) motorI[i] = live === 3 ? S.motorFLA * (0.3 + 0.62 * (vo.hz / 60) ** 2) / 0.92 : 0;
+      else if (live === 3) motorI[i] = S.motorFLA;
+      else if (live === 2) motorI[i] = (a && a.direct) ? S.motorFLA * 1.73 : 0;   // single-phasing: about √3 times the current
     });
   }
   // The drive draws less line current than it gives the motor: the line only supplies real power
   let lineI = motorI;
   if (vo) {
     const f = vo.hz / 60;
-    const kw = vo.run && S.motorRunning ? 25 * 0.746 / 0.91 * 0.85 * f ** 3 : 0;
+    const kw = vo.run && S.motorRunning ? S.motorHP * 0.746 / 0.91 * 0.85 * f ** 3 : 0;
     const iin = vo.powered && !vo.fault ? kw * 1000 / (1.732 * 480 * 0.95) + 0.4 : 0;
     lineI = [iin, iin, iin];
     // DC bus: 650 VDC with power on, then it bleeds down slowly once the power is off
@@ -1597,7 +1617,7 @@ function solve() {
       if (V.bus < 5) { V.bus = 0; V.busFrom = null; }
     }
     if (V.bus > 0) { res.dc.set(res.net('vfd.DC+'), { v: V.bus, g: 'vfdbus' }); res.dc.set(res.net('vfd.DC-'), { v: 0, g: 'vfdbus' }); }
-    V.out = { ...vo, rpm: Math.round(1770 * f), amps: motorI[0], volts: vo.run ? Math.round(460 * f) : 0, kw, bus: V.bus };
+    V.out = { ...vo, rpm: Math.round(S.motorRPM * f), amps: motorI[0], volts: vo.run ? Math.round(460 * f) : 0, kw, bus: V.bus };
     // while the bus bleeds down, keep the meter and the charge light current
     if (V.bus > 0 && !vo.powered && !vfdBleedTimer) vfdBleedTimer = setInterval(() => { refresh(); }, 1000);
     if ((V.bus === 0 || vo.powered) && vfdBleedTimer) { clearInterval(vfdBleedTimer); vfdBleedTimer = null; }
@@ -1818,6 +1838,7 @@ function refresh() {
   updateLugHighlights();
   renderLeadsSVG();
   evaluateProbes();
+  if (S.equip) { shareEquipment(); renderEquipment(); }
 }
 
 /* =====================================================================
@@ -1930,7 +1951,8 @@ function zoneAction(a) {
   else if (a === 'vfdAuto') S.vfd.mode = 'AUTO';
   else if (a === 'vfdUp' || a === 'vfdDown') {
     if (S.vfd.mode !== 'HAND') { showNote('VFD SPEED', 'The speed keys work in HAND. In AUTO the BMS sets the speed.', ''); return; }
-    S.vfd.handHz = Math.max(10, Math.min(60, S.vfd.handHz + (a === 'vfdUp' ? 5 : -5)));
+    const minHz = S.equip && hasEquipment() ? SB_EQUIPMENT[S.equip].minHz : 10;
+    S.vfd.handHz = Math.max(minHz, Math.min(60, S.vfd.handHz + (a === 'vfdUp' ? 5 : -5)));
   }
   refresh();
 }
@@ -1946,6 +1968,7 @@ function clearEnclosure() {
 
 function loadCabinet(type, fromButton) {
   if (fromButton && isSheet()) toggleSheet(false);
+  if (S.equip) leaveEquipment();   // a template is a fresh build, not an equipment cabinet
   clearEnclosure();
   const parts = type === 'chiller'
     ? ['disc', 'mccb', 'fuse', 'cpt', 'starter', 'tb', 'gnd']
@@ -2396,7 +2419,7 @@ const LESSONS = [
       PPE_STEP,
       meterStep('VAC', 'V~ AC', 'Turn the dial before the leads touch anything. V~ AC is the setting for proving a 480V circuit dead.'),
       liveStep(false),
-      { title: 'Stop the pump with its normal control', text: 'Shut equipment down the normal way before you open its disconnect. Turn the HAND/OFF selector on the starter to OFF.', zones: ['hoa'], tick: () => S.hoa === 'OFF' && !S.motorRunning },
+      { title: 'Stop the pump with its normal control', text: 'Tell the operator, then shut the equipment down the normal way before you open its disconnect. Turn the HAND/OFF selector on the starter to OFF, so the disconnect never breaks the motor\'s running current.', zones: ['hoa'], tick: () => S.hoa === 'OFF' && !S.motorRunning },
       { title: 'Open the disconnect', text: 'Turn the disconnect handle to OFF.', zones: ['disc'], tick: () => !S.discOn },
       { title: 'Lock and tag the disconnect', text: 'Put your own lock and tag on the disconnect handle, so nobody can turn it back on while you work.',
         button: { label: '🔒 Put my lock and tag on', act: () => { if (S.discOn) { T.feedback = 'Turn the disconnect OFF first.'; return false; } T.flags.lock = true; return true; } } },
@@ -2456,12 +2479,12 @@ const LESSONS = [
         tick: rd => !!rd && rd.mode === 'OHM' && pairIs(rd, 'fuse.L' + (T.blown + 1), 'fuse.T' + (T.blown + 1)) && resistance(rd.nr, rd.nb) === null },
       { title: 'Replace the fuse', text: 'Click the blown fuse to pull it and put in a new Class J fuse with the same rating.',
         zones: () => ['fuse' + T.blown], tick: () => S.fuseOk.every(Boolean) },
-      { title: 'Put the pump back in service', text: 'Take your lock off, close the disconnect, press RESET on the overload, then turn the selector to HAND.',
+      { title: 'Put the pump back in service', text: 'Make sure everyone is clear, your tools are out and the covers are back on. Then take your lock off, close the disconnect, press RESET on the overload and turn the selector to HAND.',
         zones: ['disc', 'ol', 'hoa'],
         button: { label: '🔓 Take my lock off', hidden: () => !T.flags.lock, act: () => { T.flags.lock = false; return false; } },
         tick: () => !T.flags.lock && S.discOn && !S.olTripped && S.hoa === 'HAND' && S.motorRunning,
         progress: () => checklist([[!T.flags.lock, 'Your lock off'], [S.discOn, 'Disconnect ON'], [!S.olTripped, 'Overload reset'], [S.hoa === 'HAND', 'Selector in HAND']]) },
-      { title: 'Check the running current', text: 'Switch to A~ CLAMP and click one of the motor wires (T1, T2 or T3). It should read close to the nameplate FLA of 28 A.',
+      { title: 'Check the running current', text: 'Switch to A~ CLAMP and click one of the motor wires (T1, T2 or T3). It should read at or a little below the nameplate FLA of 28 A, and about the same on all three. Well above FLA, or one phase much higher than the others, points to a problem.',
         mode: 'AMP', expect: 'about 28 A',
         tick: () => meterMode === 'AMP' && !!S.clamp && !!wires[S.clamp.wire] && wires[S.clamp.wire].kind === 'motor' && S.motorRunning && wireCurrent(wires[S.clamp.wire]) > 20 }
     ]
@@ -2945,7 +2968,7 @@ const PART_INFO = {
       ['Line vs motor current', 'Clamp an input wire and a motor wire: the drive draws less from the line than it gives the motor, because the line only supplies the real power the motor uses.'],
       ['Faults', 'Lose one input phase (a blown fuse) and the drive trips on input phase loss instead of single-phasing the motor. Fix the cause, then press OFF to reset.'],
       ['Safety', 'The DC bus stays charged after the power is off. Real drives can take 5 minutes or more to bleed down, and the CHARGE light is not proof. Lock out, wait the time on the label, then measure DC+ to DC− on V⎓ DC before you touch anything inside. Most meters misread a drive\'s output, so use one with a VFD or low-pass setting there.'],
-      ['Code', 'NEC 430 Part X covers adjustable-speed drives: the drive\'s overload setting protects the motor (430.122 and 430.124), and the fuses ahead of it must be the type its maker lists.']
+      ['Code', 'NEC 430 Part X covers adjustable-speed drives. Size the drive\'s input wiring for 125% of its rated input current (430.122). The drive\'s overload setting can protect the motor (430.124), and the fuses ahead of it must be the type and size its maker lists (430.130).']
     ]
   },
   tb: {
@@ -3644,6 +3667,164 @@ function renderWiring() {
 }
 
 /* =====================================================================
+   EQUIPMENT CABINETS
+   index.html?equip=<id> opens the cabinet that runs one piece of plant
+   equipment (see equipment.js). The cabinet's switches, fuses and drive
+   decide whether that motor can run on its plant page, and the start
+   checklist says what's stopping it and why, the way a tech would walk it.
+   ===================================================================== */
+const hasEquipment = () => typeof SB_EQUIPMENT !== 'undefined';
+function openEquipment(id, fromButton) {
+  if (!hasEquipment() || !SB_EQUIPMENT[id]) return;
+  if (WM.on) toggleWireMode();
+  if (T.on) toggleTraining();
+  const E = SB_EQUIPMENT[id], r = sbGet(id);
+  loadCabinet('vfd', fromButton);
+  S.equip = id;
+  Object.assign(S, { motorLabel: E.label, motorHP: E.hp, motorFLA: E.fla, motorRPM: E.rpm });
+  // a cabinet you haven't opened before starts the way the plant normally runs: power on, drive in AUTO
+  const panel = r.panel || {};
+  S.discOn = panel.discOn !== undefined ? panel.discOn : true;
+  S.mccbOn = panel.mccbOn !== undefined ? panel.mccbOn : true;
+  S.fuseOk = panel.fuseOk || [true, true, true];
+  S.cptFuseOk = panel.cptFuseOk || [true, true];
+  S.bmsRun = panel.bmsRun !== undefined ? panel.bmsRun : true;
+  S.vfd.mode = r.mode || 'AUTO';
+  S.vfd.handHz = r.handHz || 45;
+  S.vfd.autoHz = r.autoHz !== undefined ? r.autoHz : 48;
+  try { history.replaceState(null, '', '?equip=' + id); } catch (e) { /* not on a web page */ }
+  refresh();
+  renderEquipment();
+  document.getElementById('sidebar').scrollTop = 0;
+}
+function leaveEquipment() {
+  if (!S.equip) return;
+  S.equip = null;
+  Object.assign(S, { motorHP: 25, motorFLA: 28.4, motorRPM: 1770 });
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* not on a web page */ }
+  renderEquipment();
+}
+function resetEquipment() {
+  const id = S.equip;
+  if (!id) return;
+  sbSave(id, { panel: { discOn: true, mccbOn: true, fuseOk: [true, true, true], cptFuseOk: [true, true], bmsRun: true }, mode: 'AUTO', handHz: 45 });
+  openEquipment(id);
+}
+
+/* What has to be true for this motor to run, in the order a tech would check it.
+   block: true means it stops the motor; false is a recommendation. */
+function equipChecklist() {
+  const has = k => S.present.has(k), E = SB_EQUIPMENT[S.equip], V = S.vfd, o = V.out || {};
+  const L = [];
+  const add = (ok, label, why, field, block = true, short = '') => L.push({ ok: !!ok, label, why, field, block, short: short || label });
+  // 1. The parts it needs
+  add(has('disc'), 'A disconnect', 'Add the disconnect. It\'s how the cabinet gets power, and the switch you lock off before anyone works on the motor.',
+    'NEC 430.102 wants a disconnect in sight of the motor controller, so whoever works on it can lock it out right there.', true, 'There\'s no disconnect');
+  add(has('mccb'), 'A main breaker', 'Add the main breaker. It protects the wiring and the control transformer from a short.',
+    'If a breaker keeps tripping, find out why before you reset it a second time.', true, 'There\'s no main breaker');
+  add(has('fuse'), 'Branch fuses ahead of the drive', 'Add the branch fuses. The drive\'s maker lists the fuses that protect it from a short.',
+    'Always replace drive fuses with the exact type and size on the drive\'s label (NEC 430.130). The wrong fuse can let a fault destroy the drive.', true, 'There are no branch fuses');
+  if (has('starter')) add(false, 'A VFD to run it', `Put the VFD back in place of the starter. The ${E.name.toLowerCase()} runs on drive ${E.tag}, so its speed comes from the drive.`,
+    'Plants put pumps and fans on drives to match flow to the load and save energy. A starter only runs the motor at full speed.', true, 'There\'s a starter where its VFD belongs');
+  else add(has('vfd'), 'A VFD to run it', `Add the VFD. It starts the ${E.name.toLowerCase()}, sets its speed and protects the motor.`,
+    'The drive also gives the motor its overload protection (NEC 430.124), so set its motor current to the nameplate FLA.', true, 'There\'s no drive');
+  add(has('tb'), 'Motor terminals', 'Add the motor terminals. That\'s where the field wiring leaves for the motor.',
+    'Before blaming the drive for a motor that won\'t turn, check the motor leads are tight at these terminals.', true, 'There are no motor terminals');
+  add(has('gnd'), 'A ground bus', 'Add the ground bus. The motor will run without it, but nothing is grounded, so a fault could make the frame live.',
+    'Every motor and drive needs its equipment ground (NEC 250). Never lift a ground to "fix" a nuisance trip.', false, 'There\'s no ground bus');
+  // 2. Power
+  add(!has('disc') || S.discOn, 'The disconnect is on', 'Switch the disconnect on. With it off there\'s no power to the drive.',
+    'If someone else\'s lock or tag is on it, don\'t touch it. Find them first.', true, 'The disconnect is off');
+  add(!has('mccb') || S.mccbOn, 'The main breaker is on', 'Turn the main breaker on.',
+    'A breaker that was tripped sits in the middle. Push it fully off, then on, to reset it.', true, 'The main breaker is off');
+  const blown = S.fuseOk.map((f, i) => f ? null : 'FU' + (i + 1)).filter(Boolean);
+  add(!has('fuse') || !blown.length, 'All three branch fuses are good', `Replace ${blown.join(' and ')}. With a phase missing, the drive trips on input phase loss.`,
+    'Lock out and test before you pull fuses, and use a fuse puller. A blown fuse usually means something else failed, so find out what.', true, `Fuse ${blown.join(' and ')} is blown`);
+  if (has('vfd') && !has('starter')) {
+    add(o.powered, 'The drive has power', 'The drive is dark: power isn\'t reaching L1, L2 and L3.',
+      'Measure 480V at the drive\'s input before you condemn the drive. Most "dead drives" are an open fuse or breaker upstream.', true, 'The drive has no power');
+    add(!o.fault, 'The drive has no fault', `The drive tripped: ${o.fault}. Fix the cause, then press OFF to reset it.`,
+      'Write the fault code down before you reset. The drive\'s fault log tells the next tech what happened.', true, `The drive tripped on ${o.fault}`);
+    add(V.mode !== 'OFF', 'The drive is in HAND or AUTO', 'Press AUTO on the drive\'s keypad so the BMS can run it, or HAND to run it yourself.',
+      'Leave drives in AUTO unless you\'re testing. A drive left in HAND keeps running when the plant\'s controls think it\'s off.', true, 'The drive is in OFF');
+    if (V.mode === 'AUTO') {
+      // the run command: control transformer → 24V supply → BMS → its relay → drive DI1
+      const why = !has('cpt') ? ['Add the control transformer. It makes the 120V that powers the 24V supply for the BMS.', 'No control power is the first thing to check when the BMS is dark.']
+        : !S.cptFuseOk.every(Boolean) ? ['Replace the control transformer fuse. The BMS has no power without it.', 'A blown control fuse takes out every control circuit after it, so check it early.']
+        : !has('psu') ? ['Add the 24V supply. It powers the BMS controller.', 'Check for 24VDC at the controller before you blame its program.']
+        : !has('plc') ? ['Add the BMS controller. In AUTO, its relay output is what tells the drive to run.', 'In AUTO the drive does nothing until it gets a run command, so check the run input first.']
+        : !S.plcOn ? ['The BMS controller has no power, so its relay can\'t close. Check the 24V supply and its wiring.', 'A dark controller means a control power problem, not a program problem.']
+        : !S.bmsRun ? ['The BMS isn\'t calling for it to run. Turn the BMS run command on (the BMS RUN switch on the controller).', 'In the field, check the BMS schedule, the occupancy and any lockout on the point before you chase wiring.']
+        : !o.runCmd ? ['The run command isn\'t reaching DI1. Check the wiring from the drive\'s +24V through the BMS relay back to DI1.', 'Measure 24VDC at DI1 to COM with the BMS calling. No voltage means the relay or the wiring.']
+        : V.autoHz <= 0 ? [`The plant isn't asking for any speed right now. ${E.downstream}`, 'A drive in AUTO at 0 Hz is often just waiting for the sequence. Look at what the plant is doing before you change anything.']
+        : null;
+      add(!why, 'The BMS run command reaches the drive', why ? why[0] : '', why ? why[1] : '', true, why ? 'The BMS run command isn\'t reaching the drive' : '');
+    }
+  }
+  return L;
+}
+function equipCab() {
+  const L = equipChecklist(), o = S.vfd.out || {};
+  const stop = L.find(x => x.block && !x.ok && x.label !== 'The BMS run command reaches the drive');
+  const runItem = L.find(x => x.label === 'The BMS run command reaches the drive');
+  return {
+    ok: !stop, why: stop ? stop.short : '', runCmd: runItem ? runItem.ok : true,
+    hz: o.run && S.motorRunning ? o.hz : 0, running: !!S.motorRunning
+  };
+}
+// Save this cabinet's state for its plant page after every change
+function shareEquipment() {
+  if (!S.equip || !hasEquipment()) return;
+  sbSave(S.equip, {
+    mode: S.vfd.mode, handHz: S.vfd.handHz,
+    panel: { discOn: S.discOn, mccbOn: S.mccbOn, fuseOk: S.fuseOk.slice(), cptFuseOk: S.cptFuseOk.slice(), bmsRun: S.bmsRun },
+    cab: equipCab()
+  });
+}
+function renderEquipment() {
+  const v = document.getElementById('equip-view');
+  if (!v) return;
+  document.body.classList.toggle('equip', !!S.equip);
+  if (!S.equip || !hasEquipment()) { v.innerHTML = ''; return; }
+  const E = SB_EQUIPMENT[S.equip], r = sbGet(S.equip), L = equipChecklist();
+  const stops = L.filter(x => x.block && !x.ok), recs = L.filter(x => !x.block && !x.ok);
+  const plant = r.plant;
+  let h = `<div class="section-label">Equipment cabinet</div><h2 style="border:none;padding:0">${E.name}</h2>
+    <div class="scenario">This cabinet runs the ${E.name.toLowerCase()} on the ${E.plantName}, through drive ${E.tag}. What you do here, switching it off, blowing a fuse or taking out a part, happens to that motor on the ${E.plantName} page.</div>
+    <a class="equip-link" href="${E.page}">${E.plant === 'chiller' ? '❄️' : '🔥'} Open the ${E.plantName} →</a>`;
+  h += stops.length
+    ? `<div class="equip-state bad"><b>⛔ The ${E.name.toLowerCase()} can't run.</b> ${stops.length === 1 ? 'One thing is' : stops.length + ' things are'} stopping it. Start with the first one:</div>`
+    : S.motorRunning ? `<div class="equip-state ok"><b>✅ The ${E.name.toLowerCase()} is running</b> at ${S.vfd.out ? S.vfd.out.hz.toFixed(1) : '60.0'} Hz.</div>`
+    : `<div class="equip-state ok"><b>✅ Ready to run.</b> Nothing in the cabinet is stopping it.</div>`;
+  const first = stops[0] || recs[0];
+  if (first) h += `<div class="equip-fix"><b>${first.block ? 'What to fix' : 'Recommended'}:</b> ${first.why}<div class="equip-field"><b>In the field:</b> ${first.field}</div></div>`;
+  h += '<ol class="step-list equip-list">' + L.map(x => `<li class="${x.ok ? 'done' : x === first ? 'now' : ''}${!x.ok && !x.block ? ' rec' : ''}">${x.label}${!x.ok && !x.block ? ' <i>(recommended)</i>' : ''}</li>`).join('') + '</ol>';
+  if (plant && plant.status) h += `<div class="equip-plant ${plant.cls || ''}"><b>On the ${E.plantName}:</b> ${plant.status}</div>`;
+  h += `<div class="equip-field">${E.downstream}</div>`;
+  h += `<div class="lesson-tools"><button onclick="resetEquipment()">↺ Put it back to normal</button><button onclick="leaveEquipment()">✕ Leave this cabinet</button></div>`;
+  v.innerHTML = h;
+  updateSheetLabel();
+}
+function equipmentButtons() {
+  const host = document.getElementById('equip-buttons');
+  if (!host || !hasEquipment()) return;
+  host.innerHTML = Object.keys(SB_EQUIPMENT).map(id => {
+    const E = SB_EQUIPMENT[id];
+    return `<button onclick="openEquipment('${id}', true)"><span>${E.plant === 'chiller' ? '❄️' : '🔥'} ${E.name}</span><small>${E.tag}</small></button>`;
+  }).join('');
+}
+// A change made on the plant page (drive mode, speed, what the plant wants) shows up here too
+addEventListener('storage', e => {
+  if (e.key !== 'sb-equipment' || !S.equip) return;
+  const r = sbGet(S.equip);
+  let changed = false;
+  if (r.mode && r.mode !== S.vfd.mode) { S.vfd.mode = r.mode; changed = true; }
+  if (r.handHz && r.handHz !== S.vfd.handHz) { S.vfd.handHz = r.handHz; changed = true; }
+  if (r.autoHz !== undefined && r.autoHz !== S.vfd.autoHz) { S.vfd.autoHz = r.autoHz; changed = true; }
+  changed ? refresh() : renderEquipment();
+});
+
+/* =====================================================================
    PHONE: the builder panel as a bottom sheet
    ===================================================================== */
 const isSheet = () => window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
@@ -3659,6 +3840,9 @@ function updateSheetLabel() {
   if (WM.on) {
     const c = WM.color ? colorOf(WM.color) : null;
     el.innerHTML = WM.panel ? `🔧 ${WM.placed.length}/${WM.expected.length} wires${c ? ` · ${c.name}<i class="sh-swatch" style="background:${c.c}"></i>` : ' · pick a color'}` : '🔧 Pick a panel to wire';
+  } else if (S.equip && hasEquipment()) {
+    const n = equipChecklist().filter(x => x.block && !x.ok).length;
+    el.innerHTML = `🔗 ${SB_EQUIPMENT[S.equip].name} · ${n ? '⛔ ' + n + ' to fix' : '✅ ready'}`;
   } else if (T.on) el.innerHTML = T.lesson ? `🎓 Step ${Math.min(T.step + 1, T.lesson.steps.length)} of ${T.lesson.steps.length}` : '🎓 Pick a lesson';
   else el.innerHTML = '🧰 Parts and tools';
 }
@@ -3688,6 +3872,9 @@ window.addEventListener('load', () => {
   fit();
   loadCabinet('chiller');
   fit();
+  equipmentButtons();
+  const q = new URLSearchParams(location.search).get('equip');
+  if (q && hasEquipment() && SB_EQUIPMENT[q]) openEquipment(q);
 });
 </script>
 </body>

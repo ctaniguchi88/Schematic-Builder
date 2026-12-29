@@ -171,6 +171,7 @@
   </div>
 </div>
 
+<script src="equipment.js"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -192,13 +193,13 @@ const S = { mode: 'hw', type: 'fire', burner: true, pump: true, lwcoTest: false 
 // The blower needs 25 Hz to close the air proving switch, and the pump needs 25 Hz to move the water.
 const lowWaterNow = () => S.lwcoTest || (S.mode !== 'hw' && !S.pump);
 const DRIVE = {
-  blower: { id: 'blower', tag: 'VFD-1', name: 'Burner blower', hp: 3, fla: 4.8, rpm: 3450, minHz: 20, mode: 'AUTO', handHz: 45,
+  blower: { id: 'blower', equip: 'blower', tag: 'VFD-1', name: 'Burner blower', hp: 3, fla: 4.8, rpm: 3450, minHz: 20, mode: 'AUTO', handHz: 45,
     autoHz: () => (S.burner && !lowWaterNow() ? 48 : 0),
     note: v => (!v.run ? (DRIVE.blower.mode === 'AUTO' ? 'Waiting: the flame safeguard starts the blower on a call for heat.' : 'Stopped. Without combustion air, the burner can\'t light.')
       : v.hz < 25 ? 'Too slow: the air proving switch stays open, so the flame safeguard won\'t light the burner.'
       : DRIVE.blower.mode === 'AUTO' ? 'The flame safeguard runs the blower: full speed to purge the firebox, then its speed follows the firing rate.'
       : 'Running at the speed you set on the keypad.') + affinity(v) },
-  pump: { id: 'pump', tag: 'VFD-2', name: 'Hot water pump', hp: 7.5, fla: 11, rpm: 1760, minHz: 20, mode: 'AUTO', handHz: 45,
+  pump: { id: 'pump', equip: 'hwp', only: () => S.mode === 'hw', tag: 'VFD-2', name: 'Hot water pump', hp: 7.5, fla: 11, rpm: 1760, minHz: 20, mode: 'AUTO', handHz: 45,
     autoHz: () => 45,
     note: v => (!v.run ? 'Stopped. With no water moving, the heat stays in the boiler until the high limit trips.'
       : v.hz < 25 ? 'Too slow to carry the heat away, so the boiler climbs to its high limit.'
@@ -226,10 +227,14 @@ function sim() {
   } else if (blowerHz < 25) {
     status = DRIVE.blower.mode === 'OFF'
       ? 'LOCKOUT: no combustion air. The blower\'s drive is OFF, so the air proving switch never closed and the flame safeguard won\'t light the burner.'
+      : blowerHz === 0
+      ? `LOCKOUT: no combustion air. The blower isn't running because ${cabReason(DRIVE.blower) || 'its drive has no run command'}, so the air proving switch never closed and the flame safeguard won't light the burner.`
       : `LOCKOUT: not enough combustion air. The blower is only at ${blowerHz} Hz, so the air proving switch stays open and the flame safeguard won't light the burner.`;
     cls = 'trip';
   } else if (hw && !flow && S.pump) {
-    status = `TRIPPED on high limit: VFD-2 is running the pump at only ${pumpHz} Hz, too slow to carry the heat away, so the boiler climbed to its high limit and the burner shut off.`; cls = 'trip';
+    status = pumpHz === 0
+      ? `TRIPPED on high limit: the hot water pump isn't running because ${cabReason(DRIVE.pump) || 'its drive has no run command'}, so the heat stayed in the boiler until the high limit shut the burner off.`
+      : `TRIPPED on high limit: VFD-2 is running the pump at only ${pumpHz} Hz, too slow to carry the heat away, so the boiler climbed to its high limit and the burner shut off.`; cls = 'trip';
   } else if (hw && !S.pump) {
     status = 'TRIPPED on high limit: with no water moving, the heat stayed in the boiler until it hit the high limit, which shut the burner off.'; cls = 'trip';
   } else {
@@ -259,10 +264,29 @@ function sim() {
    of speed. Numbers are teaching-level, not from one maker's drive.
    ===================================================================== */
 const VFD_BUS = 650;   // a 480V drive rectifies the line to about 650 VDC
+// A drive with its own cabinet (see equipment.js) only runs when that cabinet can run it
+const cabOf = d => (d.equip && typeof sbGet === 'function' ? (sbGet(d.equip).cab || null) : null);
+const lc = t => t.charAt(0).toLowerCase() + t.slice(1);
 function vfdHz(d) {
+  const c = cabOf(d);
+  if (c && !c.ok) return 0;
   if (d.mode === 'OFF') return 0;
   if (d.mode === 'HAND') return d.handHz;
+  if (c && c.runCmd === false) return 0;
   return d.autoHz();
+}
+// Why a drive that should run isn't, in words for a status line, or '' when nothing in its cabinet stops it
+function cabReason(d) {
+  const c = cabOf(d);
+  if (c && !c.ok) return lc(c.why) + ' in its cabinet';
+  if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command is off in its cabinet';
+  return '';
+}
+function cabLine(d) {
+  if (!d.equip || typeof SB_EQUIPMENT === 'undefined') return '';
+  const c = cabOf(d), why = cabReason(d);
+  const st = !c ? 'Ready' : why ? why.replace(/ in its cabinet$/, '') : 'Ready';
+  return `<div class="vfd-cab${why ? ' bad' : ''}"><span>Its cabinet: <b>${why ? '⛔ ' + st.charAt(0).toUpperCase() + st.slice(1) : '✓ ' + st}</b></span><a href="${sbCabinetUrl(d.equip)}">🧰 Open its cabinet</a></div>`;
 }
 function vfdRead(d) {
   const hz = vfdHz(d), f = hz / 60, run = hz > 0;
@@ -287,7 +311,8 @@ function vfdCard(d) {
       <div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
     <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}</div>
     ${d.mode === 'HAND' ? `<div class="vfd-spd"><button onclick="vfdNudge('${d.id}', -5)" aria-label="Slower">▼ Slower</button><span>Set to ${d.handHz} Hz</span><button onclick="vfdNudge('${d.id}', 5)" aria-label="Faster">▲ Faster</button></div>` : ''}
-    <div class="vfd-note">${d.note(v)}</div>
+    ${cabLine(d)}
+    <div class="vfd-note">${cabReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabReason(d)}. Open the cabinet to see what's stopping it.` : d.note(v)}</div>
     <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Minimum speed set to ${d.minHz} Hz.</div>
   </div>`;
 }
@@ -301,14 +326,37 @@ function vfdMode(id, m) {
   const d = DRIVE[id];
   if (m === 'HAND' && d.mode !== 'HAND') d.handHz = Math.max(d.minHz, Math.round((vfdHz(d) || 45) / 5) * 5);
   d.mode = m;
+  if (d.equip && typeof sbSave === 'function') sbSave(d.equip, { mode: d.mode, handHz: d.handHz });
   syncDrives();
   draw();
 }
 function vfdNudge(id, step) {
   const d = DRIVE[id];
   d.handHz = Math.max(d.minHz, Math.min(60, d.handHz + step));
+  if (d.equip && typeof sbSave === 'function') sbSave(d.equip, { handHz: d.handHz });
   draw();
 }
+// Pick up changes made in a drive's cabinet, in this tab or another one
+function loadDrivesFromCabinets() {
+  if (typeof sbGet !== 'function') return;
+  Object.values(DRIVE).forEach(d => {
+    if (!d.equip) return;
+    const r = sbGet(d.equip);
+    if (r.mode) d.mode = r.mode;
+    if (r.handHz) d.handHz = r.handHz;
+  });
+  syncDrives();
+}
+// Tell each cabinet the speed the plant wants in AUTO, and how the plant is doing
+function shareWithCabinets(status, cls) {
+  if (typeof sbSave !== 'function') return;
+  Object.values(DRIVE).forEach(d => {
+    if (!d.equip || (d.only && !d.only())) return;
+    sbSave(d.equip, { autoHz: d.autoHz(), mode: d.mode, handHz: d.handHz, plant: { status, cls } });
+  });
+}
+addEventListener('storage', e => { if (e.key === 'sb-equipment') { loadDrivesFromCabinets(); draw(); } });
+addEventListener('pageshow', () => { loadDrivesFromCabinets(); draw(); });
 const affinity = v => v.run ? ` At ${v.pct}% speed it uses about ${v.powerPct}% of its full-speed power, because pump and fan power goes with the cube of speed.` : '';
 
 /* =====================================================================
@@ -514,6 +562,7 @@ function draw() {
   });
   const st = document.getElementById('status');
   st.className = P.cls; st.textContent = P.status;
+  shareWithCabinets(P.status, P.cls);
   const r = (l, v) => `<div class="reading"><span>${l}</span><span>${v}</span></div>`;
   document.getElementById('readings').innerHTML = P.hw
     ? r('Supply water', R.supply === null ? 'no flow' : R.supply + '°F') + r('Return water', R.ret === null ? 'no flow' : R.ret + '°F') + r('Boiler water', R.boiler + '°F') + r('System pressure', R.press + ' psi') + r('Burner', P.firing ? 'Firing' : 'Off')
@@ -638,6 +687,7 @@ if (mq && mq.addEventListener) mq.addEventListener('change', applyTheme);
 Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR });
 if (!canHover()) document.getElementById('hint').textContent = 'Tap any part for a quick summary. Tap it again to learn more.';
 applyTheme();
+loadDrivesFromCabinets();
 draw();
 }
 </script>
