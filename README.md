@@ -31,6 +31,15 @@ Press **🔧 Wire it yourself** in the toolbar and pick a panel: the chiller pum
 - **Highlight** buttons above the cabinet show one circuit at a time: 480V power, 120V control, 24V DC or ground.
 - **Theme** follows your device's light or dark setting. Press it to pick light or dark yourself.
 
+## VFD in the cabinet
+Add **🎛️ VFD** from the parts list, or load **🎛️ Pump Panel with a VFD**. The drive takes the starter's spot (adding one takes the other out).
+
+- Its keypad shows output Hz, RPM, motor current, output voltage and the DC bus. **HAND** runs it from the keypad with ▲ and ▼, **AUTO** runs it when the BMS relay puts the drive's own 24V on DI1, and **OFF** stops it and resets a fault.
+- At 48 Hz the motor terminals read about 384 V. The drive input still reads 480 V.
+- Clamp an input wire and a motor wire: the line current is lower than the motor current.
+- Blow a fuse and the drive trips on input phase loss instead of single-phasing the motor.
+- Measure DC+ to DC− on V⎓ DC: about 650 VDC, and it stays charged after the disconnect is off. The CHARGE light and the meter show it bleeding down (faster here than a real drive's 5 minutes).
+
 ## On a phone
 - The tabs at the top (🧰 Cabinet, ❄️ Chiller plant, 🔥 Boilers) switch between the three pages. On the chiller and boiler pages the drawing comes first, with its controls under it.
 - The parts, lessons and wiring tools sit in a panel along the bottom of the screen. Tap its bar to open or close it.

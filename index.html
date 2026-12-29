@@ -679,6 +679,7 @@
   <div class="section-label">Facility Templates</div>
   <button onclick="loadCabinet('chiller', true)">❄️ Chiller Pump Starter Panel (480V)</button>
   <button onclick="loadCabinet('boiler', true)">🔥 Boiler & BMS Control Panel</button>
+  <button onclick="loadCabinet('vfd', true)">🎛️ Pump Panel with a VFD (480V)</button>
 
   <div class="section-label">Add / Remove Parts</div>
   <div id="lib-buttons">
@@ -687,6 +688,7 @@
     <button id="btn-fuse" onclick="toggleComponent('fuse')"><span>🧯 Branch Fuses</span><small>Class J</small></button>
     <button id="btn-cpt" onclick="toggleComponent('cpt')"><span>🔄 Control XFMR</span><small>480→120V</small></button>
     <button id="btn-starter" onclick="toggleComponent('starter')"><span>⚙️ Motor Starter</span><small>+ Overload</small></button>
+    <button id="btn-vfd" onclick="toggleComponent('vfd')" title="A variable frequency drive, in place of the starter"><span>🎛️ VFD</span><small>replaces starter</small></button>
     <button id="btn-psu" onclick="toggleComponent('psu')"><span>🔋 24VDC Supply</span><small>120VAC in</small></button>
     <button id="btn-plc" onclick="toggleComponent('plc')"><span>🖥️ BMS Controller</span><small>24VDC</small></button>
     <button id="btn-tb" onclick="toggleComponent('tb')"><span>🔩 Motor Terminals</span><small>Field</small></button>
@@ -1065,6 +1067,62 @@ const PARTS = {
     }
   },
 
+  // A variable frequency drive in the starter's place: it starts the motor, sets its speed and protects it
+  vfd: {
+    title: 'Variable Frequency Drive', short: 'VFD1', row: 2,
+    slot: { x: 196, y: 298, w: 196, h: 214 },
+    lugs: [
+      { pin: 'L1', x: 24, y: 14, side: 'top', label: 'VFD L1 (R)', desc: 'Drive input L1, phase A, from the branch fuses.' },
+      { pin: 'L2', x: 52, y: 14, side: 'top', label: 'VFD L2 (S)', desc: 'Drive input L2, phase B.' },
+      { pin: 'L3', x: 80, y: 14, side: 'top', label: 'VFD L3 (T)', desc: 'Drive input L3, phase C.' },
+      { pin: '24V', x: 141, y: 14, side: 'top', label: 'VFD +24V out', desc: 'The drive\'s own 24VDC for its control inputs. It goes out to the BMS relay common and comes back on DI1.' },
+      { pin: 'DI1', x: 162, y: 14, side: 'top', label: 'VFD DI1 (run)', desc: 'Digital input 1, the run command. In AUTO the drive runs when the BMS relay closes and puts 24V on this terminal.' },
+      { pin: 'T1', x: 24, y: 200, side: 'bottom', label: 'VFD T1 (U)', desc: 'Drive output U to the motor. Its voltage and frequency change with speed: about 460 V × Hz ÷ 60.' },
+      { pin: 'T2', x: 52, y: 200, side: 'bottom', label: 'VFD T2 (V)', desc: 'Drive output V to the motor.' },
+      { pin: 'T3', x: 80, y: 200, side: 'bottom', label: 'VFD T3 (W)', desc: 'Drive output W to the motor.' },
+      { pin: 'DC+', x: 120, y: 200, side: 'none', label: 'DC bus +', desc: 'DC bus test point. About 650 VDC with power on, and it stays charged for minutes after the power is off.', inside: 'test point on the drive\'s DC bus' },
+      { pin: 'DC-', x: 148, y: 200, side: 'none', label: 'DC bus −', desc: 'DC bus test point, negative side. Measure DC+ to DC− on V⎓ DC to prove the bus has discharged.', inside: 'test point on the drive\'s DC bus' },
+      { pin: 'PE', x: 176, y: 200, side: 'bottom', label: 'VFD PE (ground)', desc: 'The drive\'s equipment ground, to the ground bus.' }
+    ],
+    zones: [
+      { x: 12, y: 112, w: 44, h: 24, title: 'HAND: run from the keypad', action: 'vfdHand' },
+      { x: 58, y: 112, w: 44, h: 24, title: 'OFF: stop the drive', action: 'vfdOff' },
+      { x: 104, y: 112, w: 44, h: 24, title: 'AUTO: the BMS starts and stops it', action: 'vfdAuto' },
+      { x: 150, y: 112, w: 20, h: 24, title: 'Slower (in HAND)', action: 'vfdDown' },
+      { x: 172, y: 112, w: 20, h: 24, title: 'Faster (in HAND)', action: 'vfdUp' }
+    ],
+    draw: (S) => {
+      const V = S.vfd, o = V.out || {}, lit = o.powered;
+      let g = shadow(6, 26, 186, 162) + box(6, 26, 186, 162, '#455a64', 10) + shine(6, 26, 186, 162);
+      g += box(4, 2, 104, 26, '#37474f', 6) + box(126, 2, 50, 26, '#37474f', 6);
+      [24, 52, 80, 141, 162].forEach(x => { g += lugSeat(x, 14); });
+      // keypad display
+      g += box(14, 34, 170, 70, lit ? '#b9d9a6' : '#2b3a2b', 6, 2.5);
+      if (lit) {
+        const dk = '#10230c';
+        if (o.fault) {
+          g += txt(22, 56, 'FAULT', 13, '#b71c1c', 900, 'start') + txt(22, 74, o.fault, 8, dk, 800, 'start') + txt(22, 92, 'Fix it, then press OFF to reset', 7, dk, 700, 'start');
+        } else {
+          g += txt(22, 60, o.hz.toFixed(1), 22, dk, 900, 'start') + txt(84, 60, 'Hz', 11, dk, 900, 'start');
+          g += txt(176, 50, o.run ? 'RUN' : 'STOP', 9, o.run ? '#1b5e20' : '#37474f', 900, 'end') + txt(176, 62, V.mode, 8, dk, 800, 'end');
+          g += txt(22, 80, `${o.rpm} RPM  ${o.amps.toFixed(1)} A`, 8, dk, 800, 'start') + txt(22, 96, `${o.volts} V  BUS ${Math.round(o.bus)} VDC`, 8, dk, 800, 'start');
+        }
+      }
+      // HAND / OFF / AUTO and speed keys
+      [['HAND', 12], ['OFF', 58], ['AUTO', 104]].forEach(([m, x]) => {
+        g += box(x, 112, 44, 24, V.mode === m ? '#ff9900' : '#263238', 5, 2) + txt(x + 22, 128, m, 8, V.mode === m ? '#15151d' : '#fff');
+      });
+      g += box(150, 112, 20, 24, '#263238', 5, 2) + txt(160, 128, '▼', 9, '#fff') + box(172, 112, 20, 24, '#263238', 5, 2) + txt(182, 128, '▲', 9, '#fff');
+      g += txt(60, 156, 'VFD · 25 HP · 480V', 8, '#eceff1') + txt(60, 168, V.mode === 'HAND' ? `Keypad speed ${V.handHz} Hz` : 'Speed from the BMS', 7, '#b0bec5');
+      // charge light: on while the DC bus holds a dangerous voltage
+      g += `<circle cx="160" cy="160" r="7" fill="${(o.bus || 0) > 50 ? '#ff1744' : '#4e342e'}" stroke="${OUT}" stroke-width="2"/>` + txt(160, 180, 'CHARGE', 6.5, '#eceff1');
+      g += box(4, 188, 190, 24, '#37474f', 6);
+      [24, 52, 80, 120, 148, 176].forEach(x => { g += lugSeat(x, 200); });
+      g += txt(120, 186, 'DC+', 6.5, '#eceff1') + txt(148, 186, 'DC−', 6.5, '#eceff1');
+      return svgWrap(196, 214, g);
+    }
+  },
+
   psu: {
     title: '24VDC Power Supply', short: 'PS1', row: 2,
     slot: { x: 420, y: 310, w: 126, h: 190 },
@@ -1192,7 +1250,9 @@ const S = {
   dimDead: true,
   hideFaults: false,
   circuit: 'all',
-  clamp: null
+  clamp: null,
+  // VFD keypad: HAND runs at handHz, AUTO runs at autoHz when the BMS closes DI1
+  vfd: { mode: 'AUTO', handHz: 45, autoHz: 48, bus: 0, busFrom: null, out: null }
 };
 let meterMode = 'VAC';
 let wires = [];
@@ -1273,9 +1333,17 @@ function buildWires() {
   if (has('starter')) {
     P.forEach((n, i) => add(br[i], 'starter.L' + n, PHASE_COLORS[i], 'motor', 'L' + n + 'B', { phase: i }));
     br = P.map(n => 'starter.T' + n);
+  } else if (has('vfd')) {
+    P.forEach((n, i) => add(br[i], 'vfd.L' + n, PHASE_COLORS[i], 'motor', 'L' + n + 'B', { phase: i }));
+    br = P.map(n => 'vfd.T' + n);
   }
-  if (has('tb') && (has('starter') || has('fuse') || has('mccb') || has('disc'))) {
-    P.forEach((n, i) => add(br[i], 'tb.M' + n, PHASE_COLORS[i], 'motor', 'T' + n, { phase: i }));
+  if (has('tb') && (has('starter') || has('vfd') || has('fuse') || has('mccb') || has('disc'))) {
+    P.forEach((n, i) => add(br[i], 'tb.M' + n, PHASE_COLORS[i], 'motor', 'T' + n, { phase: i, vfdOut: !has('starter') && has('vfd') }));
+  }
+  if (has('vfd') && !has('starter') && has('plc')) {
+    // the BMS relay switches the drive's own 24V back into its run input
+    add('vfd.24V', 'plc.DOC', DC_BLUE, 'vfdctl', '24V');
+    add('plc.DO1', 'vfd.DI1', DC_BLUE, 'vfdctl', 'RUN');
   }
 
   if (has('cpt')) {
@@ -1296,6 +1364,7 @@ function buildWires() {
   if (has('gnd')) {
     if (has('tb')) add('tb.PE', 'gnd.G2', EGC, 'gnd', 'PE');
     if (has('psu')) add('psu.PE', 'gnd.G3', EGC, 'gnd', 'PE');
+    if (has('vfd') && !has('starter')) add('vfd.PE', 'gnd.G4', EGC, 'gnd', 'PE');
     add('feed.G', 'gnd.G5', EGC, 'gnd', 'EGC');
   }
   return W;
@@ -1310,11 +1379,17 @@ function codeCheck() {
   const ok = s => out.push(['ok', s]);
   const warn = s => out.push(['warn', s]);
   if (S.present.size === 0) { warn('Empty cabinet. Load a template or add parts.'); return out; }
-  const motor = has('starter') || has('tb');
+  const motor = has('starter') || has('vfd') || has('tb');
   if (motor) {
     has('disc') ? ok('Disconnect in sight of the motor controller (430.102)') : warn('Add a disconnect for the motor and controller (430.102)');
     (has('fuse') || has('mccb')) ? ok('Short-circuit protection ahead of the motor (430.52)') : warn('Add fuses or a breaker ahead of the motor (430.52)');
-    if (has('tb')) has('starter') ? ok('Motor has a controller with overload protection (430.32)') : warn('The motor needs a controller with overload protection (430.32, Part VII)');
+    if (has('tb')) has('starter') ? ok('Motor has a controller with overload protection (430.32)')
+      : has('vfd') ? ok('The VFD controls the motor and gives it overload protection (430.122): set its motor current to the nameplate FLA')
+      : warn('The motor needs a controller with overload protection (430.32, Part VII)');
+    if (has('vfd') && !has('starter')) {
+      has('fuse') ? ok('The VFD is fed through branch fuses, the type its maker lists (430.130)') : warn('Add fuses ahead of the VFD (430.130)');
+      if (has('plc')) ok('BMS output DO1 gives the VFD its run command in AUTO');
+    }
     if (has('starter') && S.coilV === '120' && !has('cpt')) warn('The starter coil needs 120V control power: add the control transformer');
     if (has('starter') && S.coilV === '24' && !has('psu')) warn('The 24VDC starter coil needs the 24VDC supply');
     if (has('starter') && has('plc')) ok('BMS output DO1 starts the motor when the selector is in AUTO');
@@ -1383,6 +1458,8 @@ function buildNets(coilClosed, plcOn) {
   return uf;
 }
 
+const VFD_BLEED_MS = 25000;   // the DC bus bleeds down faster here than a real drive's 5 minutes
+let vfdBleedTimer = null;
 function solve() {
   const has = k => S.present.has(k);
   let coil = S.coil, plc = S.plcOn;
@@ -1402,6 +1479,21 @@ function solve() {
     if (!wireLockout()) PHASES.forEach((p, i) => setAC(net('feed.L' + (i + 1)), p, 'sys'));   // locked out while the panel is wired
     setAC(net('feed.G'), ZERO, 'sys');
     if (has('gnd')) setAC(net('gnd.G1'), ZERO, 'sys');
+
+    // VFD: needs all three input phases. It runs the motor at its own frequency, with voltage in step (V/Hz).
+    let vfdOut = null;
+    if (has('vfd') && !has('starter')) {
+      const ins = ['vfd.L1', 'vfd.L2', 'vfd.L3'].map(id => ac.get(net(id))).filter(a => a && a.direct && a.g === 'sys' && cAbs(a.v) > 200);
+      const powered = ins.length > 0;
+      const fault = powered && ins.length < 3 ? 'F003 INPUT PHASE LOSS' : null;
+      const runCmd = net('vfd.DI1') === net('vfd.24V');
+      const V = S.vfd;
+      const run = powered && !fault && (V.mode === 'HAND' || (V.mode === 'AUTO' && runCmd));
+      const hz = run ? (V.mode === 'HAND' ? V.handHz : V.autoHz) : 0;
+      if (run) PHASES.forEach((p, i) => setAC(net('vfd.T' + (i + 1)), cScale(p, hz / 60), 'sys'));
+      if (powered && !fault) dc.set(net('vfd.24V'), { v: 24, g: 'vfd24' });
+      vfdOut = { powered, fault, runCmd, run, hz };
+    }
 
     // Motor windings: a dead phase is backfed from the live ones
     let motorLive = 0;
@@ -1467,7 +1559,7 @@ function solve() {
     }
     const newCoil = has('starter') && (S.coilV === '24' ? coilV >= 20 : coilV >= 100);
 
-    res = { uf, net, ac, dc, coilV, cptOn, psuOn, plcOn, motorLive };
+    res = { uf, net, ac, dc, coilV, cptOn, psuOn, plcOn, motorLive, vfdOut };
     if (newCoil === coil && plcOn === plc) break;
     coil = newCoil;
     plc = plcOn;
@@ -1480,12 +1572,38 @@ function solve() {
   const live = has('tb') ? res.motorLive : 0;
   S.motorRunning = live >= 2;
   const motorI = [0, 0, 0];
+  const vo = res.vfdOut;
   if (has('tb')) {
     ['tb.M1', 'tb.M2', 'tb.M3'].forEach((id, i) => {
       const a = res.ac.get(res.net(id));
-      if (live === 3) motorI[i] = 28.4;
+      if (vo && vo.run) motorI[i] = live === 3 ? 28.4 * (0.3 + 0.62 * (vo.hz / 60) ** 2) / 0.92 : 0;
+      else if (live === 3) motorI[i] = 28.4;
       else if (live === 2) motorI[i] = (a && a.direct) ? 49.2 : 0;
     });
+  }
+  // The drive draws less line current than it gives the motor: the line only supplies real power
+  let lineI = motorI;
+  if (vo) {
+    const f = vo.hz / 60;
+    const kw = vo.run && S.motorRunning ? 25 * 0.746 / 0.91 * 0.85 * f ** 3 : 0;
+    const iin = vo.powered && !vo.fault ? kw * 1000 / (1.732 * 480 * 0.95) + 0.4 : 0;
+    lineI = [iin, iin, iin];
+    // DC bus: 650 VDC with power on, then it bleeds down slowly once the power is off
+    const V = S.vfd;
+    if (vo.powered) { V.bus = 650; V.busFrom = null; }
+    else if (V.bus > 0) {
+      if (!V.busFrom) V.busFrom = { t: Date.now(), v: V.bus };
+      V.bus = V.busFrom.v * Math.exp(-(Date.now() - V.busFrom.t) / VFD_BLEED_MS);
+      if (V.bus < 5) { V.bus = 0; V.busFrom = null; }
+    }
+    if (V.bus > 0) { res.dc.set(res.net('vfd.DC+'), { v: V.bus, g: 'vfdbus' }); res.dc.set(res.net('vfd.DC-'), { v: 0, g: 'vfdbus' }); }
+    V.out = { ...vo, rpm: Math.round(1770 * f), amps: motorI[0], volts: vo.run ? Math.round(460 * f) : 0, kw, bus: V.bus };
+    // while the bus bleeds down, keep the meter and the charge light current
+    if (V.bus > 0 && !vo.powered && !vfdBleedTimer) vfdBleedTimer = setInterval(() => { refresh(); }, 1000);
+    if ((V.bus === 0 || vo.powered) && vfdBleedTimer) { clearInterval(vfdBleedTimer); vfdBleedTimer = null; }
+  } else {
+    S.vfd.out = null; S.vfd.bus = 0; S.vfd.busFrom = null;
+    if (vfdBleedTimer) { clearInterval(vfdBleedTimer); vfdBleedTimer = null; }
   }
   // Single-phasing: the overload trips after a few seconds, the same as in the field
   if (has('starter') && live === 2 && S.coil) {
@@ -1501,7 +1619,7 @@ function solve() {
   const dcCoilI = S.coil && S.coilV === '24' ? 0.45 : 0;   // a 24VDC coil draws its current from PS1
   const psuI = S.psuOn ? (S.plcOn ? 0.85 : 0.25) + dcCoilI * 0.25 : 0;
   const cptPri = res.cptOn ? (coilI + psuI) / 4 + 0.04 : 0;
-  res.currents = { motorI, coilI, dcCoilI, psuI, cptPri, dcI: S.plcOn ? 1.6 : 0 };
+  res.currents = { motorI, lineI, coilI, dcCoilI, psuI, cptPri, dcI: S.plcOn ? 1.6 : 0 };
   solved = res;
   return res;
 }
@@ -1509,8 +1627,8 @@ function solve() {
 function wireCurrent(w) {
   const c = solved.currents;
   switch (w.kind) {
-    case 'feed': return c.motorI[w.phase] + (w.phase < 2 ? c.cptPri : 0);
-    case 'motor': return c.motorI[w.phase];
+    case 'feed': return c.lineI[w.phase] + (w.phase < 2 ? c.cptPri : 0);
+    case 'motor': return w.vfdOut ? c.motorI[w.phase] : c.lineI[w.phase];
     case 'cptpri': return c.cptPri;
     case 'coil': return c.coilI;
     case 'dccoil': return c.dcCoilI;
@@ -1783,6 +1901,13 @@ function toggleComponent(k) {
     ['red', 'black'].forEach(c => { if (probes[c].lug && probes[c].lug.startsWith(k + '.')) parkSingleProbe(c); });
     if (zoomKey === k) zoomOut();
   } else {
+    // the starter and the VFD fill the same spot, so adding one takes the other out
+    const rival = { starter: 'vfd', vfd: 'starter' }[k];
+    if (rival && S.present.has(rival)) {
+      S.present.delete(rival);
+      ['red', 'black'].forEach(c => { if (probes[c].lug && probes[c].lug.startsWith(rival + '.')) parkSingleProbe(c); });
+      if (zoomKey === rival) zoomOut();
+    }
     S.present.add(k);
   }
   S.clamp = null;
@@ -1800,6 +1925,13 @@ function zoneAction(a) {
   else if (a === 'hoaAuto') S.hoa = S.hoa === 'OFF' ? 'AUTO' : 'OFF';
   else if (a === 'bms') S.bmsRun = !S.bmsRun;
   else if (a === 'ol') S.olTripped = !S.olTripped;
+  else if (a === 'vfdHand') S.vfd.mode = 'HAND';
+  else if (a === 'vfdOff') S.vfd.mode = 'OFF';
+  else if (a === 'vfdAuto') S.vfd.mode = 'AUTO';
+  else if (a === 'vfdUp' || a === 'vfdDown') {
+    if (S.vfd.mode !== 'HAND') { showNote('VFD SPEED', 'The speed keys work in HAND. In AUTO the BMS sets the speed.', ''); return; }
+    S.vfd.handHz = Math.max(10, Math.min(60, S.vfd.handHz + (a === 'vfdUp' ? 5 : -5)));
+  }
   refresh();
 }
 
@@ -1807,6 +1939,7 @@ function clearEnclosure() {
   zoomOut();
   S.present.clear();
   Object.assign(S, { discOn: false, mccbOn: true, fuseOk: [true, true, true], cptFuseOk: [true, true], hoa: 'OFF', olTripped: false, coil: false, clamp: null });
+  Object.assign(S.vfd, { mode: 'AUTO', handHz: 45, bus: 0, busFrom: null, out: null });
   resetProbes(false);
   refresh();
 }
@@ -1816,8 +1949,10 @@ function loadCabinet(type, fromButton) {
   clearEnclosure();
   const parts = type === 'chiller'
     ? ['disc', 'mccb', 'fuse', 'cpt', 'starter', 'tb', 'gnd']
+    : type === 'vfd'
+    ? ['disc', 'mccb', 'fuse', 'cpt', 'vfd', 'psu', 'plc', 'tb', 'gnd']
     : ['disc', 'mccb', 'fuse', 'cpt', 'starter', 'psu', 'plc', 'tb', 'gnd'];
-  S.motorLabel = type === 'chiller' ? 'CHW PUMP 25HP 3Ø' : 'BURNER BLOWER 3Ø';
+  S.motorLabel = type === 'chiller' ? 'CHW PUMP 25HP 3Ø' : type === 'vfd' ? 'CHW PUMP 25HP VFD' : 'BURNER BLOWER 3Ø';
   parts.forEach(p => S.present.add(p));
   refresh();
   resetProbes();
@@ -2801,6 +2936,18 @@ const PART_INFO = {
       ['Code', 'Class 2 low-voltage control wiring is covered in NEC Article 725.']
     ]
   },
+  vfd: {
+    summary: 'Runs the motor at any speed by changing the frequency of its power. It takes the starter\'s place: it starts, stops, sets the speed and protects the motor.',
+    learn: [
+      ['What it does', 'The drive rectifies the 480V 60 Hz line into DC, about 650 VDC on its bus, then switches that DC back into AC at whatever frequency the motor needs. Motor speed follows the frequency: 60 Hz is full speed, 30 Hz is half.'],
+      ['The keypad', 'It shows output frequency, motor speed, output current and voltage, and the DC bus. <b>HAND</b> runs from the keypad at the speed set with ▲ and ▼. <b>AUTO</b> runs when the BMS closes its relay, which puts the drive\'s own 24V on DI1. <b>OFF</b> stops it, and also resets a fault.'],
+      ['Terminals', '<b>L1, L2, L3</b>: 480V in from the branch fuses. <b>T1, T2, T3</b> (U, V, W): out to the motor. <b>+24V and DI1</b>: the run command loop through the BMS relay. <b>DC+ and DC−</b>: bus test points. <b>PE</b>: ground.'],
+      ['Line vs motor current', 'Clamp an input wire and a motor wire: the drive draws less from the line than it gives the motor, because the line only supplies the real power the motor uses.'],
+      ['Faults', 'Lose one input phase (a blown fuse) and the drive trips on input phase loss instead of single-phasing the motor. Fix the cause, then press OFF to reset.'],
+      ['Safety', 'The DC bus stays charged after the power is off. Real drives can take 5 minutes or more to bleed down, and the CHARGE light is not proof. Lock out, wait the time on the label, then measure DC+ to DC− on V⎓ DC before you touch anything inside. Most meters misread a drive\'s output, so use one with a VFD or low-pass setting there.'],
+      ['Code', 'NEC 430 Part X covers adjustable-speed drives: the drive\'s overload setting protects the motor (430.122 and 430.124), and the fuses ahead of it must be the type its maker lists.']
+    ]
+  },
   tb: {
     summary: 'The field terminals where the motor leads T1, T2, T3 and the motor\'s ground leave the panel.',
     learn: [
@@ -2895,7 +3042,7 @@ function closeLearn() { document.getElementById('learn').classList.remove('show'
 /* =====================================================================
    CIRCUIT FILTER: highlight one circuit and fade the rest
    ===================================================================== */
-const CIRCUIT_OF = { feed: '480', motor: '480', cptpri: '480', coil: '120', psuac: '120', dc: '24', dccoil: '24', gnd: 'gnd' };
+const CIRCUIT_OF = { feed: '480', motor: '480', cptpri: '480', coil: '120', psuac: '120', dc: '24', dccoil: '24', vfdctl: '24', gnd: 'gnd' };
 function setCircuit(c, btn) {
   S.circuit = c;
   document.querySelectorAll('.circ-btn').forEach(b => b.classList.toggle('active', b === btn));
