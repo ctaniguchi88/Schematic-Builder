@@ -84,6 +84,27 @@
   .tour-nav button { margin: 0; justify-content: center; }
 
 
+  /* Variable frequency drives, drawn like a drive's keypad */
+  #vfds { max-width: 1100px; margin: 14px auto 0; }
+  #vfds h3 { margin: 0 0 4px; font-size: 0.92rem; color: var(--accent-text); }
+  .vfd-intro { font-size: 0.74rem; color: var(--text-3); line-height: 1.4; margin: 0 0 10px; }
+  .vfd-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 10px; }
+  .vfd { background: #263238; color: #eceff1; border: 3px solid #15151d; border-radius: 12px; padding: 10px; font-size: 0.74rem; }
+  .vfd-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .vfd-head b { color: #ffcc66; }
+  .vfd-st { font-weight: 900; padding: 2px 8px; border-radius: 10px; font-size: 0.66rem; letter-spacing: 0.5px; }
+  .vfd-st.run { background: #2e7d32; } .vfd-st.idle { background: #546e7a; } .vfd-st.off { background: #8e2424; }
+  .vfd-lcd { background: #b9d9a6; color: #10230c; border: 2px solid #15151d; border-radius: 6px; padding: 8px; font-family: 'Courier New', monospace; }
+  .vfd-hz { font-size: 1.9rem; font-weight: 900; line-height: 1; margin-bottom: 4px; }
+  .vfd-hz small { font-size: 0.9rem; }
+  .vfd-grid div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px dashed rgba(16, 35, 12, 0.3); padding: 2px 0; }
+  .vfd .vfd-keys { display: flex; gap: 6px; margin-top: 8px; }
+  .vfd .vfd-keys button, .vfd .vfd-spd button { width: auto; flex: 1; margin: 0; justify-content: center; text-align: center; background: #37474f; color: #fff; border-color: #15151d; min-height: 36px; }
+  .vfd .vfd-keys button.on { background: #ff9900; color: #15151d; border-color: #ff9900; }
+  .vfd-spd { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .vfd-spd span { flex: 1.2; text-align: center; font-weight: 800; }
+  .vfd-note { margin-top: 8px; color: #cfd8dc; line-height: 1.4; }
+  .vfd-plate { margin-top: 6px; font-size: 0.64rem; color: #90a4ae; }
   /* Module tabs, the same on every page */
   .sb-nav { display: flex; gap: 4px; background: rgba(127,127,127,0.16); padding: 3px; border-radius: 10px; }
   .sb-nav a { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: 8px; color: inherit; text-decoration: none; font-weight: 800; font-size: 0.8rem; white-space: nowrap; min-height: 34px; }
@@ -138,6 +159,7 @@
   </div>
   <div id="stage">
     <svg id="plant" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Water-cooled chiller plant drawing"></svg>
+    <div id="vfds"></div>
   </div>
 </div>
 
@@ -161,25 +183,112 @@ const tagT = (x, y, s, w) => `<rect class="tag-bg" x="${x - w / 2}" y="${y - 12}
    STATE AND PHYSICS (simple, teaching-level numbers)
    ===================================================================== */
 const S = { chiller: true, chwPump: true, cwPump: true, fan: true };
+// Both pumps and the tower fan run on VFDs. A pump below 25 Hz can't move enough water to close its flow switch.
+const DRIVE = {
+  chwPump: { id: 'chwPump', tag: 'VFD-1', name: 'Chilled water pump', hp: 15, fla: 21, rpm: 1770, minHz: 20, mode: 'AUTO', handHz: 45,
+    autoHz: () => 48,
+    note: v => (!v.run ? 'Stopped. With no chilled water flow, the chiller can\'t run.'
+      : v.hz < 25 ? 'Too slow to prove flow: FS-1 stays open, so the chiller trips on low flow.'
+      : DRIVE.chwPump.mode === 'AUTO' ? 'The BMS sets the speed to hold the loop\'s pressure difference, so the pump slows down when the building needs less water.'
+      : 'Running at the speed you set on the keypad.') + affinity(v) },
+  cwPump: { id: 'cwPump', tag: 'VFD-2', name: 'Condenser water pump', hp: 20, fla: 27, rpm: 1770, minHz: 20, mode: 'AUTO', handHz: 45,
+    autoHz: () => 55,
+    note: v => (!v.run ? 'Stopped. Without condenser water the chiller trips on high pressure.'
+      : v.hz < 25 ? 'Too slow to prove flow: FS-2 stays open, so the chiller trips.'
+      : DRIVE.cwPump.mode === 'AUTO' ? 'Runs at a fixed speed set when the system was balanced, to give the condenser its design flow.'
+      : 'Running at the speed you set on the keypad.') + affinity(v) },
+  fan: { id: 'fan', tag: 'VFD-3', name: 'Cooling tower fan', hp: 10, fla: 14, rpm: 1760, minHz: 15, mode: 'AUTO', handHz: 45,
+    autoHz: () => (S.cwPump && vfdHz(DRIVE.cwPump) >= 25 ? 45 : 0),
+    note: v => (!v.run ? (DRIVE.fan.mode === 'AUTO' ? 'Waiting: there\'s no condenser water flow, so there\'s nothing to cool.' : 'Stopped. The tower cools much less, so the water back to the chiller gets warmer.')
+      : DRIVE.fan.mode === 'AUTO' ? 'Speeds up and slows down to hold 85°F water back to the chiller.'
+      : `Water back to the chiller is about ${cwInFrom(v.hz)}°F at this speed.`) + affinity(v) }
+};
+const drives = () => [DRIVE.chwPump, DRIVE.cwPump, DRIVE.fan];
+const vfdExtraNote = () => 'The compressor has its own starter or drive inside the chiller, and the chiller controls it.';
+function syncDrives() { ['chwPump', 'cwPump', 'fan'].forEach(k => { S[k] = DRIVE[k].mode !== 'OFF'; }); }
+// Water temperature back from the tower: 85°F at the fan's usual 45 Hz, warmer as it slows, a bit cooler as it speeds up
+const cwInFrom = hz => Math.round(hz >= 45 ? 85 - (hz - 45) * 2 / 15 : 85 + (45 - hz) * 7 / 45);
 function plant() {
-  const chwFlow = S.chwPump, cwFlow = S.cwPump;
+  const chwHz = S.chwPump ? vfdHz(DRIVE.chwPump) : 0, cwHz = S.cwPump ? vfdHz(DRIVE.cwPump) : 0;
+  const chwFlow = chwHz >= 25, cwFlow = cwHz >= 25;
+  const fanHz = cwFlow && S.fan ? vfdHz(DRIVE.fan) : 0;
   let status, cls, running = false, capacity = 0;
   if (!S.chiller) { status = 'Chiller off. The building gets no cooling, so chilled water warms up toward the return temperature.'; cls = 'off'; }
-  else if (!chwFlow) { status = 'TRIPPED: low chilled water flow. The flow switch opened, so the chiller stopped to keep the evaporator tubes from freezing.'; cls = 'trip'; }
-  else if (!cwFlow) { status = 'TRIPPED: high condenser pressure. With no condenser water, the heat has nowhere to go and pressure climbs until the safety trips.'; cls = 'trip'; }
-  else if (!S.fan) { status = 'Running, but with high head pressure. Without the fan, the tower cools less, so the chiller works harder, uses more power and gives less cooling.'; cls = 'warn'; running = true; capacity = 0.75; }
+  else if (!chwFlow) { status = S.chwPump ? `TRIPPED: low chilled water flow. VFD-1 is running the pump at only ${chwHz} Hz, too slow to close the flow switch, so the chiller stopped to keep the evaporator tubes from freezing.` : 'TRIPPED: low chilled water flow. The flow switch opened, so the chiller stopped to keep the evaporator tubes from freezing.'; cls = 'trip'; }
+  else if (!cwFlow) { status = S.cwPump ? `TRIPPED: high condenser pressure. VFD-2 is running the condenser water pump at only ${cwHz} Hz, too slow to carry the heat away, so pressure climbed until the safety tripped.` : 'TRIPPED: high condenser pressure. With no condenser water, the heat has nowhere to go and pressure climbs until the safety trips.'; cls = 'trip'; }
+  else if (fanHz < 30) { status = !S.fan ? 'Running, but with high head pressure. Without the fan, the tower cools less, so the chiller works harder, uses more power and gives less cooling.' : `Running, but with high head pressure. The tower fan is only at ${fanHz} Hz, so the water back to the chiller is warmer and the chiller works harder.`; cls = 'warn'; running = true; capacity = 0.75; }
   else { status = 'Running normally.'; cls = 'ok'; running = true; capacity = 1; }
   const T = {};
   // chilled water: 54 F return, 44 F supply at full capacity
   T.chwR = chwFlow ? 54 : null;
   T.chwS = chwFlow ? (running ? 54 - 10 * capacity : 54) : null;
   // condenser water: 85 F from tower, 95 F to tower at design
-  T.cwIn = cwFlow ? (S.fan ? 85 : 92) : null;
+  T.cwIn = cwFlow ? cwInFrom(fanHz) : null;
   T.cwOut = cwFlow ? T.cwIn + (running ? 10 * capacity : 0) : null;
   T.evap = running ? 38 : null;
-  T.cond = running ? (S.fan ? 100 : 108) : null;
-  return { status, cls, running, chwFlow, cwFlow, T, supplyAir: running && chwFlow ? 55 : 75 };
+  T.cond = running ? Math.round(100 + (T.cwIn - 85) * 8 / 7) : null;
+  return { status, cls, running, chwFlow, cwFlow, chwHz, cwHz, fanHz, T, supplyAir: running && chwFlow ? 55 : 75 };
 }
+
+/* =====================================================================
+   VARIABLE FREQUENCY DRIVES
+   Each drive shows what its keypad would: output Hz, speed, current,
+   voltage, power, DC bus, speed reference and heatsink temperature.
+   Pumps and fans follow the affinity laws, so power goes with the cube
+   of speed. Numbers are teaching-level, not from one maker's drive.
+   ===================================================================== */
+const VFD_BUS = 650;   // a 480V drive rectifies the line to about 650 VDC
+function vfdHz(d) {
+  if (d.mode === 'OFF') return 0;
+  if (d.mode === 'HAND') return d.handHz;
+  return d.autoHz();
+}
+function vfdRead(d) {
+  const hz = vfdHz(d), f = hz / 60, run = hz > 0;
+  const amps = run ? d.fla * (0.3 + 0.62 * f * f) : 0;
+  return {
+    hz, f, run, amps,
+    rpm: Math.round(d.rpm * f), pct: Math.round(f * 100),
+    volts: run ? Math.round(460 * f) : 0,
+    kw: run ? d.hp * 0.746 / 0.91 * 0.85 * f * f * f : 0,
+    powerPct: Math.round(f * f * f * 100),
+    sink: Math.round(30 + 14 * amps / d.fla),
+    ref: d.mode === 'AUTO' ? `BMS 0-10V: ${(hz / 6).toFixed(1)} V` : d.mode === 'HAND' ? 'Keypad' : 'None'
+  };
+}
+function vfdCard(d) {
+  const v = vfdRead(d);
+  const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : ['STOP', 'idle'];
+  const row = (l, val) => `<div><span>${l}</span><b>${val}</b></div>`;
+  return `<div class="vfd" data-drive="${d.id}">
+    <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+    <div class="vfd-lcd"><div class="vfd-hz">${v.hz.toFixed(1)}<small> Hz</small></div>
+      <div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
+    <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}</div>
+    ${d.mode === 'HAND' ? `<div class="vfd-spd"><button onclick="vfdNudge('${d.id}', -5)" aria-label="Slower">▼ Slower</button><span>Set to ${d.handHz} Hz</span><button onclick="vfdNudge('${d.id}', 5)" aria-label="Faster">▲ Faster</button></div>` : ''}
+    <div class="vfd-note">${d.note(v)}</div>
+    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Minimum speed set to ${d.minHz} Hz.</div>
+  </div>`;
+}
+function renderVFDs() {
+  const el = document.getElementById('vfds');
+  if (!el) return;
+  el.innerHTML = `<h3>Variable frequency drives (VFDs)</h3><div class="vfd-intro">Each drive turns 60 Hz power into whatever frequency the motor needs, so it can run slower and save energy. Press HAND to set the speed yourself, AUTO to let the BMS run it, or OFF to stop it.</div><div class="vfd-row">` +
+    drives().map(vfdCard).join('') + '</div>' + (vfdExtraNote() ? `<div class="vfd-intro">${vfdExtraNote()}</div>` : '');
+}
+function vfdMode(id, m) {
+  const d = DRIVE[id];
+  if (m === 'HAND' && d.mode !== 'HAND') d.handHz = Math.max(d.minHz, Math.round((vfdHz(d) || 45) / 5) * 5);
+  d.mode = m;
+  syncDrives();
+  draw();
+}
+function vfdNudge(id, step) {
+  const d = DRIVE[id];
+  d.handHz = Math.max(d.minHz, Math.min(60, d.handHz + step));
+  draw();
+}
+const affinity = v => v.run ? ` At ${v.pct}% speed it uses about ${v.powerPct}% of its full-speed power, because pump and fan power goes with the cube of speed.` : '';
 
 /* =====================================================================
    THE DRAWING
@@ -238,6 +347,13 @@ const COMPS = {
       ['How it protects the chiller', 'A flow switch proves condenser water flow. Without it, the chiller won\'t start, or it trips on high pressure.'],
       ['Power', 'Another 3-phase motor with its own starter panel, wired like the cabinet trainer.']],
     link: ['Open a starter panel like this pump\'s', 'index.html'] },
+  vfd: { name: 'Variable frequency drive (VFD)', short: 'VFD',
+    summary: 'Runs a motor at any speed by changing the frequency of its power. The number beside each motor is its drive\'s output in Hz.',
+    learn: [['What it does', 'The drive turns 480V 60 Hz power into DC (about 650 VDC on its bus), then switches it back into AC at whatever frequency the motor needs. Motor speed follows the frequency: 60 Hz is full speed, 30 Hz is half.'],
+      ['Why plants use them', 'Pump and fan power goes with the cube of speed, so a pump at 80% speed uses only about half the power. Drives also start motors gently, with no inrush.'],
+      ['HAND, OFF, AUTO', 'In AUTO the BMS starts the drive and sends its speed, usually as a 0-10V or 4-20mA signal. HAND runs it from the keypad. OFF stops it.'],
+      ['What the keypad shows', 'Output frequency, motor speed, output current and voltage, motor power, DC bus voltage, the speed reference and the heatsink temperature. Faults like overcurrent, overvoltage or a lost speed signal show there too.'],
+      ['Safety', 'The DC bus stays charged for several minutes after the power is off. Wait for the time on the drive\'s label and measure the bus before touching anything inside.']] },
   fs1: { name: 'Chilled water flow switch', short: 'FS-1',
     summary: 'Proves chilled water is moving. If flow stops, it opens and the chiller shuts down.',
     learn: [['What it does', 'A paddle or thermal switch in the pipe. Its contact is wired into the chiller\'s safety circuit.'],
@@ -276,7 +392,7 @@ function draw() {
 
   // Chilled water pump
   g += `<g class="comp" data-c="chwPump"><circle class="body" cx="300" cy="520" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/>`;
-  g += `<g class="${P.chwFlow ? 'spin' : ''}"><path d="M300 506 L300 534 M286 520 L314 520" stroke="#fff" stroke-width="3"/></g>`;
+  g += `<g class="${P.chwHz > 0 ? 'spin' : ''}"><path d="M300 506 L300 534 M286 520 L314 520" stroke="#fff" stroke-width="3"/></g>`;
   g += rect(285, 540, 30, 14, '#546e7a', 3, 2) + tagT(300, 494, 'CHWP', 50) + '</g>';
   // Flow switch on chilled water supply
   g += `<g class="comp" data-c="fs1"><rect class="body" x="320" y="378" width="18" height="28" rx="3" fill="${P.chwFlow ? '#43a047' : '#e53935'}" stroke="${OUT}" stroke-width="2.5"/>${txt(329, 372, 'FS-1', 10)}</g>`;
@@ -298,16 +414,20 @@ function draw() {
   for (let y = 150; y < 250; y += 12) g += `<line x1="${800 - (y - 90) * 0.02}" y1="${y}" x2="${900 + (y - 90) * 0.02}" y2="${y}" stroke="#78909c" stroke-width="3"/>`;
   g += rect(775, 280, 150, 26, '#4fc3f7', 6, 2.5);
   g += rect(830, 62, 40, 30, '#546e7a', 5, 2.5);
-  g += `<g class="${S.fan && P.cwFlow ? 'spin' : ''}"><ellipse cx="850" cy="58" rx="42" ry="7" fill="#cfd8dc" stroke="${OUT}" stroke-width="2.5"/></g>`;
+  g += `<g class="${P.fanHz > 0 ? 'spin' : ''}"><ellipse cx="850" cy="58" rx="42" ry="7" fill="#cfd8dc" stroke="${OUT}" stroke-width="2.5"/></g>`;
   if (P.cwFlow) for (let x = 806; x < 900; x += 14) g += `<path d="M${x} 132 l-4 12 M${x + 6} 132 l4 12" stroke="#4fc3f7" stroke-width="2"/>`;
-  if (S.fan && P.cwFlow) g += `<path d="M830 40 C 820 20, 840 10, 830 -5 M870 40 C 880 20, 860 10, 870 -5" stroke="#cfd8dc" stroke-width="3" fill="none" opacity="0.8"/>`;
+  if (P.fanHz > 0) g += `<path d="M830 40 C 820 20, 840 10, 830 -5 M870 40 C 880 20, 860 10, 870 -5" stroke="#cfd8dc" stroke-width="3" fill="none" opacity="0.8"/>`;
   g += tagT(735, 80, 'COOLING TOWER', 120) + '</g>';
 
   // Condenser water pump
   g += `<g class="comp" data-c="cwPump"><circle class="body" cx="740" cy="520" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/>`;
-  g += `<g class="${P.cwFlow ? 'spin' : ''}"><path d="M740 506 L740 534 M726 520 L754 520" stroke="#fff" stroke-width="3"/></g>`;
+  g += `<g class="${P.cwHz > 0 ? 'spin' : ''}"><path d="M740 506 L740 534 M726 520 L754 520" stroke="#fff" stroke-width="3"/></g>`;
   g += rect(725, 540, 30, 14, '#546e7a', 3, 2) + tagT(740, 494, 'CWP', 46) + '</g>';
   g += `<g class="comp" data-c="fs2"><rect class="body" x="671" y="300" width="18" height="28" rx="3" fill="${P.cwFlow ? '#43a047' : '#e53935'}" stroke="${OUT}" stroke-width="2.5"/>${txt(694, 318, 'FS-2', 10, 'currentColor', 800, 'start')}</g>`;
+
+  // Drive readouts beside each motor
+  const hzTag = (x, y, d, hz, anchor = 'middle') => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="${anchor}">${d.tag} ${hz.toFixed(0)} Hz</text></g>`;
+  g += hzTag(300, 574, DRIVE.chwPump, P.chwHz) + hzTag(740, 574, DRIVE.cwPump, P.cwHz) + hzTag(898, 62, DRIVE.fan, P.fanHz, 'start');
 
   // Temperatures on the pipes
   const tl = (x, y, v, color, label, anchor = 'middle') => v === null ? txt(x, y, label + ': no flow', 12, 'var(--text-3)', 800, anchor) : `<text class="temp" x="${x}" y="${y}" fill="${color}" text-anchor="${anchor}">${label} ${v.toFixed(0)}°F</text>`;
@@ -319,6 +439,7 @@ function draw() {
   const svg = document.getElementById('plant');
   svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>` + g;
   svg.querySelectorAll('.comp').forEach(el => wireComp(el));
+  renderVFDs();
   if (tourIdx >= 0) highlight(TOUR[tourIdx].c);
 
   // side panel
@@ -337,7 +458,11 @@ function draw() {
     r('Evaporator refrigerant', T.evap ? '~' + T.evap + '°F' : 'off') + r('Condenser refrigerant', T.cond ? '~' + T.cond + '°F' : 'off') +
     r('Supply air to rooms', P.supplyAir + '°F');
 }
-function toggle(k) { S[k] = !S[k]; draw(); }
+function toggle(k) {
+  if (DRIVE[k]) { DRIVE[k].mode = DRIVE[k].mode === 'OFF' ? 'AUTO' : 'OFF'; syncDrives(); }
+  else S[k] = !S[k];
+  draw();
+}
 
 /* =====================================================================
    SUMMARIES (hover or tap) AND LEARN MORE
@@ -430,7 +555,7 @@ function cycleTheme() {
 }
 if (mq && mq.addEventListener) mq.addEventListener('change', applyTheme);
 
-Object.assign(window, { toggle, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _plant: plant, _S: S, _COMPS: COMPS });
+Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _plant: plant, _S: S, _COMPS: COMPS });
 if (!canHover()) document.getElementById('hint').textContent = 'Tap any part for a quick summary. Tap it again to learn more.';
 applyTheme();
 draw();

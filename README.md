@@ -45,6 +45,14 @@ The **Starter coil** button switches the coil between 120VAC (from the control t
 
 The **Code Check** panel notes the NEC sections behind the layout (430.52, 430.72(C), 430.102, 250.119, 200.6). Phase colors brown/orange/yellow are industry practice, not an NEC rule. This is a training aid, not a substitute for the code book.
 
+## Variable frequency drives (VFDs)
+The chiller page has drives on the chilled water pump (VFD-1), the condenser water pump (VFD-2) and the cooling tower fan (VFD-3). The boiler page has one on the burner blower (VFD-1) and, in hot water mode, the hot water pump (VFD-2). Each drive's panel shows what its keypad would: output Hz, speed, current, voltage, motor power, DC bus voltage, the speed reference and the heatsink temperature. Press HAND to set the speed yourself, AUTO to let the controls run it, or OFF to stop it.
+
+- A pump below 25 Hz can't prove flow, so the chiller trips on low flow, or the boiler hits its high limit.
+- A slow tower fan sends warmer water back to the chiller, and its head pressure climbs.
+- The burner won't light until the blower is fast enough to close the air proving switch.
+- Power goes with the cube of speed, so each panel shows how much power the slower speed saves.
+
 ## Chiller plant module
 `chiller.html` (linked from the cabinet page's toolbar) shows a generic water-cooled chiller plant in the same drawn style: the air handler, chilled water pump and loop, the chiller's evaporator, compressor, condenser and expansion valve, the condenser water pump and loop, and the cooling tower.
 - Turn the chiller, both pumps and the tower fan on and off, and watch flow, temperatures and the chiller's status. With no chilled water or condenser water flow the chiller trips, the same way a real one protects itself.
