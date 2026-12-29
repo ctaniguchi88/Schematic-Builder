@@ -207,6 +207,8 @@
     .sb-nav a { flex: 1 1 0; padding: 8px 4px; min-height: 42px; font-size: 0.78rem; gap: 4px; }
   }
   #toolbar { position: relative; z-index: 20; }
+  /* Inside the chiller or boiler page: just this cabinet, its meter and its parts */
+  html.embed .sb-nav, html.embed .region-pill, html.embed #train-toggle, html.embed #wire-mode-toggle, html.embed .no-embed { display: none !important; }
   .tb-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tb-left .region-pill { margin-left: 0; }
   .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -304,13 +306,12 @@
   .circ-btn i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #000; display: inline-block; }
 
   /* Part summary bubble and Learn more card */
-  #part-tip { display: none; position: fixed; z-index: 90; width: 250px; background: #15151d; color: #fff; border: 2px solid var(--accent-color); border-radius: 10px; padding: 9px 10px; font-size: 0.76rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+  #part-tip { display: none; position: fixed; z-index: 90; width: 200px; background: #15151d; color: #fff; border: 1px solid var(--accent-color); border-radius: 8px; padding: 7px 9px; font-size: 0.72rem; line-height: 1.35; box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
+  #part-tip .tip-sum { color: #d7d7e0; margin-top: 2px; }
   #part-tip.show { display: block; }
   #part-tip b { color: #ffcc66; }
-  .tip-actions { display: flex; gap: 6px; margin-top: 8px; }
-  .tip-actions { flex-wrap: wrap; }
-  .tip-actions button { margin: 0; justify-content: center; font-size: 0.72rem; padding: 8px 8px; background: #37474f; flex: 1 1 auto; min-height: 34px; }
-  .tip-actions button.tip-remove { background: #8e2424; }
+  .tip-actions { display: flex; margin-top: 6px; }
+  .tip-actions button { margin: 0; justify-content: center; font-size: 0.72rem; padding: 6px 8px; background: #37474f; flex: 1 1 auto; min-height: 32px; }
   #learn { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
   #learn.show { display: flex; }
   .cons-card { background: #fff; color: #1b1b1b; border-radius: 14px; max-width: 460px; width: 100%; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto; }
@@ -695,8 +696,8 @@
   <div id="equip-view"></div>
 
   <div class="builder-only">
-  <div class="section-label">Plant equipment cabinets</div>
-  <div id="equip-buttons"></div>
+  <div class="section-label no-embed">Plant equipment cabinets</div>
+  <div id="equip-buttons" class="no-embed"></div>
 
   <div class="section-label">Add / Remove Parts</div>
   <div id="lib-buttons">
@@ -2994,7 +2995,17 @@ const PART_INFO = {
 };
 
 const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
-let tipKey = null, tipTimer = null, lastPointer = 'mouse';
+let tipKey = null, tipTimer = null, lastPointer = 'mouse', tipRect = null;
+// Where the pointer has been lately, so a bubble set off to the side stays open while you head for it
+const ptrTrail = [];
+window.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; ptrTrail.push([e.clientX, e.clientY, performance.now()]); if (ptrTrail.length > 6) ptrTrail.shift(); }, true);
+function headingToTip() {
+  if (!tipKey || !tipRect || ptrTrail.length < 2) return false;
+  const [x0, y0, t0] = ptrTrail[0], [x1, y1, t1] = ptrTrail[ptrTrail.length - 1];
+  if (performance.now() - t1 > 150) return false;   // the pointer has stopped
+  const d = (x, y) => Math.hypot(Math.max(tipRect.left - x, 0, x - tipRect.right), Math.max(tipRect.top - y, 0, y - tipRect.bottom));
+  return d(x1, y1) < d(x0, y0) - 4;
+}
 window.addEventListener('pointerdown', e => { lastPointer = e.pointerType || 'mouse'; }, true);
 
 function showTip(k, anchor) {
@@ -3003,25 +3014,52 @@ function showTip(k, anchor) {
   const p = PARTS[k], info = PART_INFO[k];
   if (!p || !info) return;
   tipKey = k;
-  tip.innerHTML = `<b>${p.short} · ${p.title}</b><div>${info.summary}</div>
-    <div class="tip-actions"><button class="solid" onclick="tipZoom()">🔍 Close-up</button><button class="solid" onclick="openLearn('${k}')">📖 Learn more</button>${T.lesson || WM.on ? '' : `<button class="solid tip-remove" onclick="tipRemove()" title="Take this part out of the cabinet">✕ Remove</button>`}</div>`;
+  tip.innerHTML = `<b>${p.short} · ${p.title}</b><div class="tip-sum">${info.summary}</div>
+    <div class="tip-actions"><button class="solid" onclick="openLearn('${k}')">📖 Learn more</button></div>`;
   tip.classList.add('show');
-  const r = anchor.getBoundingClientRect();
-  const tw = tip.offsetWidth || 240, th = tip.offsetHeight || 110;
-  let x = r.left + r.width / 2 - tw / 2;
-  let y = r.top - th + 6;            // touches the part, so there's no gap to cross on the way to it
-  if (y < 6) y = r.bottom - 6;
-  x = Math.max(6, Math.min(x, window.innerWidth - tw - 6));
-  y = Math.max(6, Math.min(y, window.innerHeight - th - 6));
-  tip.style.left = x + 'px';
-  tip.style.top = y + 'px';
+  placeTip(tip, anchor.getBoundingClientRect());
+}
+// Put the bubble in the nearest empty space: off the parts, the meter's controls and the leads,
+// as close to the part as it can be. It looks across the whole cabinet view, so on a wide screen
+// that's often the margin beside the cabinet, and on a phone it's a gap between parts.
+function placeTip(tip, r) {
+  const tw = tip.offsetWidth || 200, th = tip.offsetHeight || 90, pad = 6;
+  const W = window.innerWidth, H = window.innerHeight;
+  const cv = document.getElementById('canvas').getBoundingClientRect();
+  const sheet = document.getElementById('sidebar');
+  // on a phone the parts sheet covers the bottom of the screen
+  const sheetTop = sheet && getComputedStyle(sheet).position === 'fixed' ? sheet.getBoundingClientRect().top : H;
+  const area = { l: Math.max(cv.left, 0) + pad, t: Math.max(cv.top, 0) + pad, r: Math.min(cv.right, W) - pad, b: Math.min(cv.bottom, H, sheetTop) - pad };
+  const obs = [];
+  const add = (el, w) => { if (!el || el.offsetParent === null) return; const b = el.getBoundingClientRect(); if (b.width && b.height) obs.push([b.left - 4, b.top - 4, b.right + 4, b.bottom + 4, w]); };
+  document.querySelectorAll('.hw-node .art').forEach(el => add(el, 1));
+  ['.lcd-screen', '.meter-modes', '#probe-guide-box', '#inside-view', '.zoom-ctrls', '#probe-red-handle', '#probe-black-handle', '#equip-view'].forEach(q => document.querySelectorAll(q).forEach(el => add(el, 2)));
+  obs.push([r.left - 6, r.top - 6, r.right + 6, r.bottom + 6, 6]);   // never on the part itself
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const score = (x, y) => {
+    let o = 0;
+    for (const [l, t, rr, b, w] of obs) { const ix = Math.min(x + tw, rr) - Math.max(x, l), iy = Math.min(y + th, b) - Math.max(y, t); if (ix > 0 && iy > 0) o += ix * iy * w; }
+    const dx = Math.max(x - cx, 0, cx - (x + tw)), dy = Math.max(y - cy, 0, cy - (y + th));
+    return o * 10 + Math.hypot(dx, dy);
+  };
+  let best = null;
+  const tryAt = (x, y) => {
+    x = Math.max(area.l, Math.min(x, area.r - tw)); y = Math.max(area.t, Math.min(y, area.b - th));
+    const sc = score(x, y); if (!best || sc < best[2]) best = [x, y, sc];
+  };
+  // right beside the part first, then everywhere on a grid
+  [[r.right + 10, cy - th / 2], [r.left - 10 - tw, cy - th / 2], [cx - tw / 2, r.top - 10 - th], [cx - tw / 2, r.bottom + 10]].forEach(([x, y]) => tryAt(x, y));
+  for (let y = area.t; y <= area.b - th; y += 20) for (let x = area.l; x <= area.r - tw; x += 20) tryAt(x, y);
+  if (!best) best = [pad, pad];
+  tip.style.left = Math.max(pad, Math.min(best[0], W - tw - pad)) + 'px';
+  tip.style.top = Math.max(pad, Math.min(best[1], H - th - pad)) + 'px';
+  tipRect = tip.getBoundingClientRect();
 }
 function hideTip(delay = 0) {
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => { document.getElementById('part-tip').classList.remove('show'); tipKey = null; }, delay);
 }
 function tipZoom() { const k = tipKey; hideTip(); if (k) zoomTo(k); }
-function tipRemove() { const k = tipKey; hideTip(); if (k && S.present.has(k)) toggleComponent(k); }
 // The bubble stays open while the pointer is on it, and for a moment after leaving the part,
 // so there's time to reach Learn more.
 let tipIntent = null;
@@ -3044,9 +3082,10 @@ function wirePartTips(el, k) {
     clearTimeout(tipIntent);
     if (tipKey === k) { clearTimeout(tipTimer); return; }
     // a short pause before opening, so passing over a part on the way to a bubble doesn't swap it
-    tipIntent = setTimeout(() => showTip(k, art), tipKey ? 300 : 120);
+    const tryShow = (n = 0) => { if (tipKey && n < 6 && headingToTip()) { tipIntent = setTimeout(() => tryShow(n + 1), 200); return; } showTip(k, art); };
+    tipIntent = setTimeout(() => tryShow(), tipKey ? 300 : 120);
   });
-  art.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(tipIntent); if (tipKey === k) hideTip(500); } });
+  art.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(tipIntent); if (tipKey === k) hideTip(headingToTip() ? 1200 : 500); } });
 }
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest || (!e.target.closest('#part-tip') && !e.target.closest('.hw-node .art'))) hideTip();
@@ -3692,7 +3731,7 @@ function openEquipment(id, fromButton) {
   S.vfd.mode = r.mode || 'AUTO';
   S.vfd.handHz = r.handHz || 45;
   S.vfd.autoHz = r.autoHz !== undefined ? r.autoHz : 48;
-  try { history.replaceState(null, '', '?equip=' + id); } catch (e) { /* not on a web page */ }
+  try { history.replaceState(null, '', '?equip=' + id + (EMBED ? '&embed=1' : '')); } catch (e) { /* not on a web page */ }
   refresh();
   renderEquipment();
   document.getElementById('sidebar').scrollTop = 0;
@@ -3791,7 +3830,7 @@ function renderEquipment() {
   const plant = r.plant;
   let h = `<div class="section-label">Equipment cabinet</div><h2 style="border:none;padding:0">${E.name}</h2>
     <div class="scenario">This cabinet runs the ${E.name.toLowerCase()} on the ${E.plantName}, through drive ${E.tag}. What you do here, switching it off, blowing a fuse or taking out a part, happens to that motor on the ${E.plantName} page.</div>
-    <a class="equip-link" href="${E.page}">${E.plant === 'chiller' ? '❄️' : '🔥'} Open the ${E.plantName} →</a>`;
+    <a class="equip-link no-embed" href="${E.page}">${E.plant === 'chiller' ? '❄️' : '🔥'} Open the ${E.plantName} →</a>`;
   h += stops.length
     ? `<div class="equip-state bad"><b>⛔ The ${E.name.toLowerCase()} can't run.</b> ${stops.length === 1 ? 'One thing is' : stops.length + ' things are'} stopping it. Start with the first one:</div>`
     : S.motorRunning ? `<div class="equip-state ok"><b>✅ The ${E.name.toLowerCase()} is running</b> at ${S.vfd.out ? S.vfd.out.hz.toFixed(1) : '60.0'} Hz.</div>`
@@ -3801,7 +3840,7 @@ function renderEquipment() {
   h += '<ol class="step-list equip-list">' + L.map(x => `<li class="${x.ok ? 'done' : x === first ? 'now' : ''}${!x.ok && !x.block ? ' rec' : ''}">${x.label}${!x.ok && !x.block ? ' <i>(recommended)</i>' : ''}</li>`).join('') + '</ol>';
   if (plant && plant.status) h += `<div class="equip-plant ${plant.cls || ''}"><b>On the ${E.plantName}:</b> ${plant.status}</div>`;
   h += `<div class="equip-field">${E.downstream}</div>`;
-  h += `<div class="lesson-tools"><button onclick="resetEquipment()">↺ Put it back to normal</button><button onclick="leaveEquipment()">✕ Leave this cabinet</button></div>`;
+  h += `<div class="lesson-tools"><button onclick="resetEquipment()">↺ Put it back to normal</button><button class="no-embed" onclick="leaveEquipment()">✕ Leave this cabinet</button></div>`;
   v.innerHTML = h;
   updateSheetLabel();
 }
@@ -3827,6 +3866,9 @@ addEventListener('storage', e => {
 /* =====================================================================
    PHONE: the builder panel as a bottom sheet
    ===================================================================== */
+// Opened inside the chiller or boiler page, beside its drawing
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.documentElement.classList.add('embed');
 const isSheet = () => window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
 function toggleSheet(open) {
   const on = open === undefined ? !document.body.classList.contains('sheet-open') : open;

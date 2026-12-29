@@ -42,6 +42,14 @@
   .box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.76rem; line-height: 1.45; color: var(--text-2); margin-top: 8px; }
   .box b { color: var(--text); }
   .reading { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--border); }
+  .reading-h { font-weight: 800; color: var(--text); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 8px 0 2px; }
+  .reading-h:first-child { margin-top: 0; }
+  .wx-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; }
+  .wx-row b { font-family: 'Courier New', monospace; color: var(--text); }
+  #weather input[type=range] { width: 100%; margin: 4px 0 6px; accent-color: var(--accent, #1e88e5); }
+  .wx-days { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .wx-days button { width: auto; flex: 1 1 45%; margin: 0; padding: 6px 6px; font-size: 0.72rem; justify-content: center; }
+  .wx-note { margin-top: 4px; }
   .reading span:last-child { font-weight: 800; font-family: 'Courier New', monospace; color: var(--text); }
   #status { font-weight: 800; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 0.8rem; line-height: 1.35; }
   #status.ok { background: #1b5e20; color: #fff; } #status.warn { background: #e65100; color: #fff; } #status.trip { background: #b71c1c; color: #fff; } #status.off { background: #455a64; color: #fff; }
@@ -50,7 +58,23 @@
   #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   #bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 0.78rem; color: var(--text-3); }
   #bar button { width: auto; margin: 0; }
-  #stage { flex: 1; background: var(--stage); padding: 12px; overflow: auto; }
+  #stage { flex: 1; background: var(--stage); padding: 12px; overflow: auto; min-width: 0; }
+  /* The motor's cabinet beside the drawing on a big screen, under it on a smaller one */
+  #work { flex: 1; display: flex; min-height: 0; }
+  #cab-panel { display: none; flex-direction: column; width: min(46%, 780px); flex-shrink: 0; border-left: 3px solid var(--border); background: var(--panel); }
+  body.cab-open #cab-panel { display: flex; }
+  #cab-head { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  #cab-head .cab-title { font-weight: 800; font-size: 0.78rem; white-space: nowrap; }
+  #cab-head > button { width: auto; margin: 0; padding: 5px 10px; }
+  #cab-tabs { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+  #cab-tabs button { width: auto; margin: 0; padding: 5px 9px; font-size: 0.72rem; }
+  #cab-tabs button.on { background: var(--accent); color: #1b1b1b; border-color: var(--accent); }
+  #cab-frame { flex: 1; width: 100%; border: 0; min-height: 0; background: var(--stage); }
+  @media (min-width: 1400px) { #main { height: 100vh; } }
+  @media (max-width: 1399px) {
+    #work { flex-direction: column; }
+    #cab-panel { width: 100%; border-left: none; border-top: 3px solid var(--border); height: 88vh; }
+  }
   #plant { width: 100%; max-width: 1100px; display: block; margin: 0 auto; color: var(--text); }
   #plant text { font-family: 'Segoe UI', Arial, sans-serif; }
   .comp { cursor: pointer; }
@@ -70,7 +94,7 @@
   .temp { font-size: 13px; font-weight: 800; }
   .tag-bg { fill: #15151d; }
 
-  #tip { display: none; position: fixed; z-index: 90; width: 260px; background: #15151d; color: #fff; border: 2px solid var(--accent); border-radius: 10px; padding: 9px 10px; font-size: 0.78rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+  #tip { display: none; position: fixed; z-index: 90; width: 200px; background: #15151d; color: #fff; border: 1px solid var(--accent); border-radius: 8px; padding: 7px 9px; font-size: 0.72rem; line-height: 1.35; box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
   #tip.show { display: block; }
   #tip b { color: #ffcc66; }
   #tip button { margin: 8px 0 0; justify-content: center; background: #37474f; color: #fff; font-size: 0.74rem; min-height: 34px; }
@@ -148,7 +172,11 @@
   <button onclick="lwcoTest()" id="b-lwco"><span>🧪 Test the low water cutoff</span></button>
   <div id="status"></div>
 
+  <div class="label">Outdoor conditions</div>
+  <div class="box" id="weather"></div>
+
   <div class="label">Readings</div>
+  <button onclick="liveToggle()" id="live-btn"><span>⏸ Hold the readings</span><small class="on">LIVE</small></button>
   <div class="box" id="readings"></div>
 
   <div class="label">Learn</div>
@@ -165,13 +193,20 @@
     <span id="hint">Point at any part for a quick summary. Click it to learn more.</span>
     <button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button>
   </div>
+  <div id="work">
   <div id="stage">
     <svg id="plant" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boiler system drawing"></svg>
     <div id="vfds"></div>
   </div>
+  <aside id="cab-panel" aria-label="This motor's cabinet">
+    <div id="cab-head"><span class="cab-title">🧰 Its cabinet</span><div id="cab-tabs"></div><button onclick="closeCab()" aria-label="Close the cabinet">✕</button></div>
+    <iframe id="cab-frame" title="The motor's cabinet"></iframe>
+  </aside>
+  </div>
 </div>
 
 <script src="equipment.js"></script>
+<script src="live.js"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -194,21 +229,38 @@ const S = { mode: 'hw', type: 'fire', burner: true, pump: true, lwcoTest: false 
 const lowWaterNow = () => S.lwcoTest || (S.mode !== 'hw' && !S.pump);
 const DRIVE = {
   blower: { id: 'blower', equip: 'blower', tag: 'VFD-1', name: 'Burner blower', hp: 3, fla: 4.8, rpm: 3450, minHz: 20, mode: 'AUTO', handHz: 45,
-    autoHz: () => (S.burner && !lowWaterNow() ? 48 : 0),
-    note: v => (!v.run ? (DRIVE.blower.mode === 'AUTO' ? 'Waiting: the flame safeguard starts the blower on a call for heat.' : 'Stopped. Without combustion air, the burner can\'t light.')
+    autoHz: () => (S.burner && !lowWaterNow() && !wwsdNow() ? Math.round(20 + 28 * fireRate()) : 0),
+    note: v => (!v.run ? (DRIVE.blower.mode === 'AUTO' ? (wwsdNow() && S.burner ? `Waiting: it's ${W.oat}°F outside, so the BMS is holding the boiler off.` : 'Waiting: the flame safeguard starts the blower on a call for heat.') : 'Stopped. Without combustion air, the burner can\'t light.')
       : v.hz < 25 ? 'Too slow: the air proving switch stays open, so the flame safeguard won\'t light the burner.'
-      : DRIVE.blower.mode === 'AUTO' ? 'The flame safeguard runs the blower: full speed to purge the firebox, then its speed follows the firing rate.'
+      : DRIVE.blower.mode === 'AUTO' ? `The flame safeguard runs the blower: full speed to purge the firebox, then its speed follows the firing rate, now ${Math.round(fireRate() * 100)}%.`
       : 'Running at the speed you set on the keypad.') + affinity(v) },
   pump: { id: 'pump', equip: 'hwp', only: () => S.mode === 'hw', tag: 'VFD-2', name: 'Hot water pump', hp: 7.5, fla: 11, rpm: 1760, minHz: 20, mode: 'AUTO', handHz: 45,
-    autoHz: () => 45,
+    autoHz: () => Math.round(Math.max(30, BL.pumpHz * Math.min(heatLoad(), 1.15))),
     note: v => (!v.run ? 'Stopped. With no water moving, the heat stays in the boiler until the high limit trips.'
       : v.hz < 25 ? 'Too slow to carry the heat away, so the boiler climbs to its high limit.'
       : DRIVE.pump.mode === 'AUTO' ? 'The BMS sets the speed to hold the loop\'s pressure difference, so the pump slows down as the building\'s valves close.'
       : 'Running at the speed you set on the keypad.') + affinity(v) }
 };
 const drives = () => S.mode === 'hw' ? [DRIVE.blower, DRIVE.pump] : [DRIVE.blower];
+CAB.list = drives;
 const vfdExtraNote = () => S.mode === 'hw' ? '' : 'The boiler feed pump has no drive. It runs straight across the line, and the water level control starts and stops it.';
 function syncDrives() { if (S.mode === 'hw') S.pump = DRIVE.pump.mode !== 'OFF'; }
+/* =====================================================================
+   THE PLANT'S NUMBERS
+   A generic 3,000 MBH (output) boiler sized for a 10°F design day. The
+   building's heating load falls as it warms up outside, and the hot water
+   supply follows an outdoor reset schedule: 180°F at 10°F outdoors down to
+   140°F at 60°F. Above 65°F the BMS holds the boiler off (warm weather
+   shutdown). The burner turns down 4:1, so below 25% load it cycles.
+   Typical teaching values, not one maker's boiler.
+   ===================================================================== */
+const BL = { mbh: 3000, eff: 0.85, gpm: 300, pumpHz: 45, wwsd: 65 };
+const W = sbWeather('boiler', { oat: 10 });
+const DAYS = [{ name: '❄️ Design day 10°F', oat: 10 }, { name: '🌨️ Cold day 25°F', oat: 25 }, { name: '🍂 Mild day 50°F', oat: 50 }, { name: '🌸 Warm day 68°F', oat: 68 }];
+const heatLoad = () => Math.min(1.15, Math.max(0, (BL.wwsd - W.oat) / (BL.wwsd - 10)));
+const resetSet = () => Math.round(Math.min(180, Math.max(140, 180 - (W.oat - 10) * 40 / 50)));
+const wwsdNow = () => W.oat >= BL.wwsd;
+const fireRate = () => Math.min(1, Math.max(0.25, heatLoad()));
 function sim() {
   const hw = S.mode === 'hw';
   const lowWater = S.lwcoTest || (!hw && !S.pump);
@@ -224,6 +276,8 @@ function sim() {
     cls = S.lwcoTest ? 'warn' : 'trip';
   } else if (!S.burner) {
     status = 'No call for heat. The burner is off and the system is cooling down.'; cls = 'off';
+  } else if (wwsdNow()) {
+    status = `Warm weather shutdown: it's ${W.oat}°F outside, so the BMS holds the boiler off. It comes back on when it drops below ${BL.wwsd - 2}°F.`; cls = 'off';
   } else if (blowerHz < 25) {
     status = DRIVE.blower.mode === 'OFF'
       ? 'LOCKOUT: no combustion air. The blower\'s drive is OFF, so the air proving switch never closed and the flame safeguard won\'t light the burner.'
@@ -239,21 +293,31 @@ function sim() {
     status = 'TRIPPED on high limit: with no water moving, the heat stayed in the boiler until it hit the high limit, which shut the burner off.'; cls = 'trip';
   } else {
     firing = true;
-    status = hw ? 'Heating normally: 180°F water goes out to the building and comes back at 160°F.' : 'Making steam at about 2 psi. Condensate returns to the receiver and the feed pump keeps the water level up.';
+    const L = heatLoad();
+    status = hw ? `Heating normally: ${resetSet()}°F water goes out to the building and comes back at ${Math.round(resetSet() - BL.mbh * Math.min(L, 1) * 1000 / (500 * BL.gpm * pumpHz / BL.pumpHz))}°F.` : 'Making steam at about 2 psi. Condensate returns to the receiver and the feed pump keeps the water level up.';
     cls = 'ok';
+    if (L < 0.25) { status += ` The load is under the burner's 4:1 turndown, so it fires at 25% and cycles off at setpoint.`; }
+    else if (L > 1) { status = `Firing at 100%, but on a ${W.oat}°F day the building needs more heat than the boiler makes, so the ${hw ? 'supply water' : 'steam pressure'} sags below setpoint.`; cls = 'warn'; }
   }
+  const L = heatLoad(), rate = firing ? fireRate() : 0;
+  const gpm = hw && pumpHz > 0 ? BL.gpm * pumpHz / BL.pumpHz : 0;
   if (hw) {
-    R.supply = flow ? (firing ? 180 : 120) : null;
-    R.ret = flow ? (firing ? 160 : 115) : null;
-    R.boiler = !flow && S.burner && !lowWater && blowerHz >= 25 ? 200 : firing ? 180 : 120;
+    const set = resetSet(), out = BL.mbh * Math.min(L, 1);
+    const sup = set - (L > 1 ? (L - 1) * 60 : 0);
+    R.supply = flow ? (firing ? Math.round(sup) : 120) : null;
+    R.ret = flow ? (firing ? Math.round(sup - out * 1000 / (500 * gpm)) : 115) : null;
+    R.boiler = !flow && S.burner && !lowWater && blowerHz >= 25 && !wwsdNow() ? 200 : firing ? R.supply : 120;
     R.press = 12;
   } else {
-    R.steam = firing ? 2 : 0;
-    R.steamT = firing ? 218 : null;
+    R.steam = firing ? (L > 1 ? 1 : 2) : 0;
+    R.steamT = firing ? (R.steam >= 2 ? 219 : 216) : null;
     R.level = lowWater ? 'LOW' : 'Normal';
     R.cond = firing ? 'Returning' : 'Stopped';
   }
-  return { hw, lowWater, firing, status, cls, R, blowerHz, pumpHz, flow };
+  const N = { oat: W.oat, load: L, rate, set: resetSet(), gpm, mbhOut: firing ? BL.mbh * rate : 0, mbhIn: firing ? BL.mbh * rate / BL.eff : 0,
+    stack: firing ? (hw ? R.supply : 218) + 60 + 120 * rate : null, steamLb: firing && !hw ? BL.mbh * rate * 1000 / 970 : 0,
+    pumpPsi: pumpHz > 0 ? 120 * Math.pow(pumpHz / BL.pumpHz, 2) / 2.31 : 0 };
+  return { hw, lowWater, firing, status, cls, R, N, blowerHz, pumpHz, flow };
 }
 
 /* =====================================================================
@@ -286,7 +350,7 @@ function cabLine(d) {
   if (!d.equip || typeof SB_EQUIPMENT === 'undefined') return '';
   const c = cabOf(d), why = cabReason(d);
   const st = !c ? 'Ready' : why ? why.replace(/ in its cabinet$/, '') : 'Ready';
-  return `<div class="vfd-cab${why ? ' bad' : ''}"><span>Its cabinet: <b>${why ? '⛔ ' + st.charAt(0).toUpperCase() + st.slice(1) : '✓ ' + st}</b></span><a href="${sbCabinetUrl(d.equip)}">🧰 Open its cabinet</a></div>`;
+  return `<div class="vfd-cab${why ? ' bad' : ''}"><span>Its cabinet: <b>${why ? '⛔ ' + st.charAt(0).toUpperCase() + st.slice(1) : '✓ ' + st}</b></span><a href="${sbCabinetUrl(d.equip)}" onclick="return openCab('${d.equip}')">🧰 Open its cabinet</a></div>`;
 }
 function vfdRead(d) {
   const hz = vfdHz(d), f = hz / 60, run = hz > 0;
@@ -518,7 +582,7 @@ function draw() {
     g += `<g class="comp" data-c="load"><rect class="body" x="780" y="130" width="120" height="160" rx="8" fill="#ffccbc" stroke="${OUT}" stroke-width="3"/>`;
     for (let y = 146; y < 280; y += 12) g += `<line x1="792" y1="${y}" x2="888" y2="${y}" stroke="#d84315" stroke-width="3"/>`;
     g += tagT(840, 122, 'HEATING COILS', 116) + '</g>';
-    const tl = (x, y, v, color, label, a = 'middle') => v === null ? txt(x, y, label + ': no flow', 12, 'var(--text-3)', 800, a) : `<text class="temp" x="${x}" y="${y}" fill="${color}" text-anchor="${a}">${label} ${v}°F</text>`;
+    const tl = (x, y, v, color, label, a = 'middle') => v === null ? txt(x, y, label + ': no flow', 12, 'var(--text-3)', 800, a) : `<text class="temp" x="${x}" y="${y}" fill="${color}" text-anchor="${a}">${label} ${lvt('d-' + label, v, 0, 0.4, '°F')}</text>`;
     g += tl(700, 152, R.supply, 'var(--hw-s)', 'Supply');
     g += tl(870, 530, R.ret, 'var(--hw-r)', 'Return');
   } else {
@@ -532,7 +596,7 @@ function draw() {
     g += `<g class="comp" data-c="trap"><rect class="body" x="846" y="330" width="28" height="20" rx="4" fill="#8d6e63" stroke="${OUT}" stroke-width="2.5"/>${txt(882, 345, 'TRAP', 9, 'currentColor', 800, 'start')}</g>`;
     g += `<g class="comp" data-c="receiver"><rect class="body" x="660" y="420" width="90" height="70" rx="10" fill="#90a4ae" stroke="${OUT}" stroke-width="3"/><rect x="666" y="${P.firing ? 452 : 466}" width="78" height="${P.firing ? 32 : 18}" rx="6" fill="#4fc3f7" opacity="0.7"/>${tagT(705, 412, 'RECEIVER', 80)}</g>`;
     g += `<g class="comp" data-c="pump"><circle class="body" cx="614" cy="500" r="18" fill="#26a69a" stroke="${OUT}" stroke-width="3"/><g class="${S.pump ? 'spin' : ''}"><path d="M614 488 V512 M602 500 H626" stroke="#fff" stroke-width="3"/></g>${txt(614, 534, 'FEED PUMP', 10)}</g>`;
-    g += P.firing ? `<text class="temp" x="600" y="130" fill="var(--steam)" text-anchor="middle">Steam ${R.steam} psi, ~${R.steamT}°F</text>` : txt(600, 130, 'No steam', 12, 'var(--text-3)');
+    g += P.firing ? `<text class="temp" x="600" y="130" fill="var(--steam)" text-anchor="middle">Steam ${lvt('d-steam', R.steam, 1, 0.15, ' psi')}, ~${R.steamT}°F</text>` : txt(600, 130, 'No steam', 12, 'var(--text-3)');
     g += txt(800, 445, 'condensate', 11, 'var(--cond)', 800, 'start');
   }
 
@@ -545,6 +609,7 @@ function draw() {
   svg.innerHTML = g;
   svg.querySelectorAll('.comp').forEach(wireComp);
   renderVFDs();
+  if (typeof cabTabs === 'function') { cabTabs(); if (CAB.id && !drives().some(d => d.equip === CAB.id && (!d.only || d.only()))) { const d = drives().find(x => x.equip); if (d) openCab(d.equip, false); } }
   if (tourIdx >= 0 && TOUR()[tourIdx]) highlight(TOUR()[tourIdx].c);
 
   // side panel
@@ -564,9 +629,16 @@ function draw() {
   st.className = P.cls; st.textContent = P.status;
   shareWithCabinets(P.status, P.cls);
   const r = (l, v) => `<div class="reading"><span>${l}</span><span>${v}</span></div>`;
-  document.getElementById('readings').innerHTML = P.hw
-    ? r('Supply water', R.supply === null ? 'no flow' : R.supply + '°F') + r('Return water', R.ret === null ? 'no flow' : R.ret + '°F') + r('Boiler water', R.boiler + '°F') + r('System pressure', R.press + ' psi') + r('Burner', P.firing ? 'Firing' : 'Off')
-    : r('Steam pressure', R.steam + ' psi') + r('Water level', R.level) + r('Condensate', R.cond) + r('Burner', P.firing ? 'Firing' : 'Off');
+  const N = P.N, sec = t => `<div class="reading-h">${t}</div>`, pct = v => lv('r-rate', v * 100, 0, P.firing ? 0.6 : 0, '%');
+  document.getElementById('readings').innerHTML =
+    sec('Building') + r('Heating load', lv('r-load', N.load * 100, 0, 0, '% of design')) + (P.hw ? r('Reset setpoint', N.set + '°F') : '') +
+    sec('Combustion') + r('Burner', P.firing ? 'Firing' : 'Off') + r('Firing rate', pct(N.rate)) + r('Gas input', lv('r-in', N.mbhIn, 0, P.firing ? 8 : 0, ' MBH')) + r('Heat output', lv('r-out', N.mbhOut, 0, P.firing ? 6 : 0, ' MBH')) + r('Stack temperature', N.stack === null ? 'off' : lv('r-stack', N.stack, 0, 1.5, '°F')) +
+    (P.hw
+      ? sec('Hot water') + r('Supply water', R.supply === null ? 'no flow' : lv('r-sup', R.supply, 0, 0.4, '°F')) + r('Return water', R.ret === null ? 'no flow' : lv('r-ret', R.ret, 0, 0.4, '°F')) + r('Boiler water', lv('r-blr', R.boiler, 0, 0.4, '°F')) + r('Flow', lv('r-gpm', N.gpm, 0, 2, ' gpm')) + r('Pump differential', lv('r-psi', N.pumpPsi, 1, 0.2, ' psi')) + r('System pressure', lv('r-press', R.press, 1, 0.1, ' psi'))
+      : sec('Steam') + r('Steam pressure', lv('r-steam', R.steam, 1, P.firing ? 0.15 : 0, ' psi')) + r('Steam flow', lv('r-lb', N.steamLb, 0, P.firing ? 15 : 0, ' lb/hr')) + r('Water level', R.level) + r('Condensate', R.cond));
+  const note = document.getElementById('wx-note');
+  if (note) note.innerHTML = wwsdNow() ? `It's warm enough that the building needs no heat, so the boiler stays off until it drops below ${BL.wwsd - 2}°F.`
+    : `The building needs <b>${Math.round(N.load * 100)}%</b> of the boiler's design heat today${P.hw ? `, and the outdoor reset asks for <b>${N.set}°F</b> water` : ''}.`;
 }
 function toggle(k) {
   if (k === 'pump' && S.mode === 'hw') { DRIVE.pump.mode = DRIVE.pump.mode === 'OFF' ? 'AUTO' : 'OFF'; syncDrives(); }
@@ -594,9 +666,10 @@ function wireComp(el) {
     clearTimeout(tipIntent);
     if (tipKey === k) { clearTimeout(tipTimer); return; }
     // a short pause before opening, so passing over a part on the way to a bubble doesn't swap it
-    tipIntent = setTimeout(() => showTip(k, el), tipKey ? 300 : 120);
+    const tryShow = (n = 0) => { if (tipKey && n < 6 && headingToTip(tipKey)) { tipIntent = setTimeout(() => tryShow(n + 1), 200); return; } showTip(k, el); };
+    tipIntent = setTimeout(() => tryShow(), tipKey ? 300 : 120);
   });
-  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(tipIntent); if (tipKey === k) hideTip(500); } });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(tipIntent); if (tipKey === k) hideTip(headingToTip(tipKey) ? 1200 : 500); } });
   el.addEventListener('click', e => {
     if (e.pointerType === 'mouse' || (e.pointerType === undefined && canHover())) { openLearn(k); return; }
     if (tipKey === k) openLearn(k); else showTip(k, el);
@@ -608,11 +681,7 @@ function showTip(k, el) {
   tipKey = k;
   tip.innerHTML = `<b>${c.short} · ${c.name}</b><div>${summaryOf(c)}</div><button onclick="openLearn('${k}')">📖 Learn more</button>`;
   tip.classList.add('show');
-  const r = el.getBoundingClientRect(), tw = tip.offsetWidth || 260, th = tip.offsetHeight || 110;
-  let x = r.left + r.width / 2 - tw / 2, y = r.top - th + 6;   // touches the part, so there's no gap to cross
-  if (y < 6) y = r.bottom - 6;
-  tip.style.left = Math.max(6, Math.min(x, innerWidth - tw - 6)) + 'px';
-  tip.style.top = Math.max(6, Math.min(y, innerHeight - th - 6)) + 'px';
+  placePlantTip(tip, el.getBoundingClientRect());
 }
 function hideTip(delay = 0) {
   clearTimeout(tipTimer);
@@ -684,11 +753,14 @@ function cycleTheme() {
 }
 if (mq && mq.addEventListener) mq.addEventListener('change', applyTheme);
 
-Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR });
+Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab });
 if (!canHover()) document.getElementById('hint').textContent = 'Tap any part for a quick summary. Tap it again to learn more.';
 applyTheme();
 loadDrivesFromCabinets();
+weatherPanel(W, { min: -10, max: 80, wetBulb: false, days: DAYS, onChange: draw });
 draw();
+liveStart();
+cabStart();
 }
 </script>
 </body>
