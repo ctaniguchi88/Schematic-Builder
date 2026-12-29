@@ -236,11 +236,29 @@
   #cab-head > button { width: auto; margin: 0; padding: 5px 10px; flex: 0 0 auto; }
   #cab-frame { flex: 1; width: 100%; border: 0; min-height: 0; background: var(--stage); }
 
+  /* Fixes from testing in a real browser */
+  #cab-panel { width: auto; }
+  #cab-tabs { flex-wrap: nowrap; }
+  #top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #theme-btn { width: auto; margin: 0; padding: 5px 10px; font-size: 0.74rem; }
+  .sim-i { display: none; }
+  /* Keep the drawing short enough that the drive tiles show under it */
+  #plant, body.lay-b #plant { max-height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 215px); min-height: 260px; }
+  body.lay-c #plant { max-height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 260px); }
+  #stage { position: relative; }
+
   /* A: Control room. Big drawing, a rail for alarms and readings, the cabinet slides in */
-  body.lay-a #app { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "status alarms" "stage alarms" "tiles readings" "vfds readings" "learn readings"; }
+  body.lay-a #app { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "status rail" "stage rail" "tiles rail" "vfds rail" "learn rail"; }
+  body.lay-a #app > .col:nth-child(2) { grid-area: rail; display: flex; flex-direction: column; gap: 10px; position: sticky; top: calc(var(--nav-h, 50px) + var(--tb-h, 40px) + 10px); max-height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 20px); overflow-y: auto; }
+  body.lay-a #readings { grid-template-columns: 1fr; }
+  body.lay-a .al-list { max-height: 50vh; }
   body.lay-a #cab-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(900px, 60vw); z-index: 70; border-radius: 0; box-shadow: -12px 0 30px rgba(0,0,0,0.45); }
   /* B: Side by side. Plant on the left, the motor's cabinet always open on the right */
-  body.lay-b #app { grid-template-columns: minmax(0, 1fr) minmax(560px, 44%); grid-template-areas: "status cab" "alarms cab" "stage cab" "tiles cab" "readings cab" "vfds cab" "learn cab"; }
+  body.lay-b #app { grid-template-columns: minmax(0, 1fr) minmax(560px, 44%); grid-template-areas: "status cab" "stage cab" "tiles cab" "readings cab" "vfds cab" "learn cab"; }
+  body.lay-b #alarms { grid-area: stage; align-self: start; justify-self: start; width: min(440px, 44%); margin: 8px; z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+  body.lay-b #alarms.clear { width: auto; box-shadow: none; opacity: 0.92; }
+  body.lay-b .al-list { max-height: calc((100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 215px) * 0.36); }
+  body.lay-b .al-list:has(.al-more) { max-height: calc((100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 215px) * 0.8); }
   body.lay-b #cab-panel { position: sticky; top: calc(var(--nav-h, 50px) + var(--tb-h, 40px) + 10px); height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 20px); }
   body.lay-b #plant { max-height: calc(100vh - 300px); }
   /* C: Tabs. One view at a time, alarms always on the right */
@@ -260,6 +278,8 @@
   @media (max-width: 1199px) {
     body.lay-b #app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "status" "alarms" "stage" "tiles" "cab" "readings" "vfds" "learn"; }
     body.lay-b #cab-panel { position: static; height: 86vh; }
+    body.lay-b #alarms { grid-area: alarms; width: auto; margin: 0; box-shadow: none; justify-self: stretch; }
+    body.lay-b .al-list, body.lay-b .al-list:has(.al-more) { max-height: 46vh; }
   }
   /* Phones: one column, and the cabinet opens full screen */
   @media (max-width: 899px) {
@@ -268,10 +288,17 @@
     body.lay-c[data-view="cabinet"] #cab-panel { height: 82vh; }
     #toolbar { position: static; }
     #topnav { position: static; }
-    .wx-bar input[type=range] { width: 100px; }
     .sim-ctl { margin-left: 0; }
-    #plant { max-height: none; }
-    .al-list { max-height: none; }
+    #plant, body.lay-b #plant, body.lay-c #plant { max-height: none; min-width: 720px; }
+    #stage { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #stage::after { content: 'Swipe the drawing sideways to see all of it'; display: block; font-size: 0.68rem; color: var(--text-3); padding: 4px 2px 0; position: sticky; left: 0; }
+    .al-list, body.lay-a .al-list, body.lay-b .al-list, body.lay-b .al-list:has(.al-more) { max-height: none; }
+    body.lay-a #app > .col:nth-child(2) { display: contents; }
+    body.lay-a #readings { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .wx-bar { gap: 6px 10px; }
+    .wx-bar input[type=range] { width: 72px; }
+    .sim-l { display: none; } .sim-i { display: inline; }
+    #toolbar { padding: 6px 10px; gap: 6px 10px; }
   }
 </style>
 </head>
@@ -279,15 +306,14 @@
 
 <header id="topnav">
   <nav class="sb-nav" aria-label="Modules"><a href="../index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="../boiler.html"><span aria-hidden="true">🔥</span>Boilers</a></nav>
-  <div id="concepts">Layout concept:<a data-l="a" href="?layout=a">A · Control room</a><a data-l="b" href="?layout=b">B · Side by side</a><a data-l="c" href="?layout=c">C · Tabs</a></div>
+  <div id="top-right"><div id="concepts">Layout concept:<a data-l="a" href="?layout=a">A · Control room</a><a data-l="b" href="?layout=b">B · Side by side</a><a data-l="c" href="?layout=c">C · Tabs</a></div><button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button></div>
 </header>
 <div id="toolbar">
   <div class="wx-bar" id="weather"></div>
-  <div class="sim-ctl">Plant time <b id="sim-clock">00:00:00</b>
-    <select id="speed" aria-label="Simulation speed" onchange="setSpeed(this.value)"><option value="1">1× real time</option><option value="5" selected>5× faster</option><option value="20">20× faster</option><option value="60">60× faster</option></select>
+  <div class="sim-ctl"><span class="sim-l">Plant time</span><span class="sim-i" aria-hidden="true">⏱</span> <b id="sim-clock" title="Plant time">00:00:00</b>
+    <select id="speed" aria-label="Simulation speed" onchange="setSpeed(this.value)"><option value="1">1× speed</option><option value="5" selected>5× speed</option><option value="20">20× speed</option><option value="60">60× speed</option></select>
     <button onclick="settle(600)" title="Run the plant 10 minutes ahead">⏩ 10 min</button>
     <button onclick="liveToggle()" id="live-btn"><span>⏸ Pause</span></button>
-    <button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button>
   </div>
 </div>
 <main id="app">
@@ -497,6 +523,8 @@ function plant() {
       : `Chiller starting: flows proven, compressor starts in ${Math.ceil(START_DELAY - DYN.start)} s.`;
     cls = 'warn';
   }
+  else if (chwHz === 0) { status = `Running, but the chilled water pump has stopped. Flow is coasting down (${Math.round(DYN.flowChw)} gpm), and FS-1 will trip the chiller.`; cls = 'warn'; }
+  else if (cwHz === 0) { status = `Running, but the condenser water pump has stopped. Flow is coasting down (${Math.round(DYN.flowCw)} gpm), and FS-2 will trip the chiller.`; cls = 'warn'; }
   else if (DYN.cond >= 105) { status = `Running, but with high head pressure: condensing at ${Math.round(DYN.cond)}°F (${Math.round(psig(DYN.cond))} psig).`; cls = 'warn'; }
   else if (DYN.cwIn < 60) { status = `Running, but the condenser water is only ${Math.round(DYN.cwIn)}°F, too cold for good head pressure.`; cls = 'warn'; }
   else if (DYN.tons < loadTons - 3) { status = DYN.tons < loadTons * 0.6 ? 'Running and loading up.' : 'Running flat out, but it can\'t keep up with the building.'; cls = 'warn'; }
