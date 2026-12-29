@@ -57,8 +57,37 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 - The theme code and the module tabs (`.sb-nav`) are repeated on every page.
 - `concepts/` holds three chiller layout experiments (`chiller.html?layout=a|b|c`) that the main site doesn't link to. `concepts/cabinet.html` and `concepts/live.js` are lightly edited copies of `index.html` and `live.js`, while `equipment.js` is shared, so changes to it affect both. The concept chiller has its own time-based simulation (`step()`, `DYN`) and alarms (`ALARMS`). It uses the same `localStorage` state as the main site.
 
-## Content
+## Content and design
 
-- User-facing text is plain, short and written for technicians. Keep the electrical behavior and NEC references accurate, since this teaches safety.
-- Parameter names and numbers follow ABB's ACH580 manual, but the defaults are this trainer's own. Plant numbers are for generic equipment, not one maker's.
+- The audience is apprentice and journeyman stationary engineers and plant operators. User-facing text is plain and short.
+- Wiring and electrical behavior follow field practice and the US NEC. Keep NEC references accurate, since this teaches safety.
+- Art is clean, flat 2D cartoon-style SVG. No photos and no pencil look.
+- Every part has a one-line summary on hover (tap on touch) and a Learn more panel. Pop-ups are small, sit in empty space and never cover what the learner is working on. Removing parts belongs in the parts list, not the pop-up.
+- On a full-size screen, use the empty space: the cabinet and plant drawing open together and read at a glance. On a phone, the drawing comes first.
+- Every cabinet is wired to and runs the equipment it serves. Pulling a device shows its effect on the plant.
+- When a learner is stuck, say what's missing and why it matters on the job.
+- Parameter names and numbers follow ABB's ACH580 manual, but the defaults are this trainer's own typical values. 99.07, 28.52 and 28.53 weren't confirmed on a manual page. Plant numbers are for generic equipment, not one maker's.
 - Update `README.md` when a feature changes.
+
+## Working on this project
+
+- Work on a branch. Ask before opening a pull request and before each merge, and walk the owner through reviewing it.
+- Before handing over a UI change, check it in a real browser at desktop and phone sizes for clutter, overlap, clipped controls and script errors. Phone checks need touch emulation, since some code runs only when there's no hover.
+- Batch related fixes into one pull request.
+- Say plainly what wasn't tried in a real browser and which values are typical rather than from a real plant.
+
+## Roadmap
+
+`README.md` and the merged pull requests cover what's finished. Next, in order:
+
+1. The owner picks one of the three chiller layouts in `concepts/` (not picked yet).
+2. One pull request brings the picked layout, the gradual plant response and the alarms to `chiller.html`. It must also fix the live page's cabinet panel running off the right edge, the meter spilling past the side panel, the two theme buttons, and the "Its cabinet" heading.
+3. The boiler page, and all plant equipment after it, gets the same layout, gradual response and alarm pattern.
+4. Test everything in a real browser on PC and phone.
+
+Not started:
+
+- Click a part to open a 3D model that can be rotated to see its back and terminals. The cabinet itself stays 2D.
+- More plant systems, such as RO/DI water and lab air, with faults traced from the panel to the equipment.
+- Real motor nameplate values in place of the typical ones, once the owner provides them.
+- A first real plant system, chillers or boilers, depending on which photos and diagrams come first.
