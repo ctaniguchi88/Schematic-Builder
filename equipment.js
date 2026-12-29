@@ -49,6 +49,19 @@ function sbSave(id, patch) {
   }
   return all[id];
 }
+// A drive's HAND, OFF or AUTO pressed on a plant page. OFF also resets the drive's fault. Its cabinet may not
+// be open to do that itself, so clear here what the keypad clears. An open cabinet checks again and saves what it finds.
+function sbDriveMode(id, mode, handHz) {
+  const c = sbGet(id).cab, patch = { mode, handHz };
+  if (c && !c.ok && (mode === 'OFF' ? /^The drive tripped on /.test(c.why) : c.why === 'The drive is in OFF')) patch.cab = Object.assign({}, c, { ok: true, why: '' });
+  return sbSave(id, patch);
+}
+// True when a change to the saved state was someone pressing OFF on this drive from another page
+function sbOffPressed(ev, id) {
+  const at = t => { try { return (JSON.parse(t) || {})[id] || {}; } catch (e) { return {}; } };
+  const was = at(ev.oldValue), now = at(ev.newValue);
+  return now.mode === 'OFF' && (was.mode !== 'OFF' || !!(was.cab && !was.cab.ok && now.cab && now.cab.ok));
+}
 function sbForget(id) {
   const all = sbLoad();
   delete all[id];
@@ -139,6 +152,37 @@ function sbRefText(P, hz) {
 // True when the motor's current is past what 99.06 says it can carry
 const sbOverloaded = (P, amps) => amps > P['99.06'] * 1.1;
 
+/* The light and dark switch, used for each page's theme and for the parameter window.
+   Click it, or slide it left for light and right for dark. pick(light) runs when someone
+   uses it; the function it returns shows a setting without picking it. */
+function sbThemeSwitch(sw, pick) {
+  if (!document.getElementById('sb-sw-css')) {
+    const st = document.createElement('style'); st.id = 'sb-sw-css';
+    st.textContent = `button.sb-sw,button.sb-sw:hover{position:relative;display:block;flex:0 0 auto;box-sizing:border-box;width:124px!important;height:32px;min-height:0;margin:0;padding:0;border-radius:16px;cursor:pointer;touch-action:pan-y;border:1px solid #6d6d80;background:#1b1b23;filter:none}
+button.sb-sw span{position:absolute;top:2px;bottom:2px;left:2px;width:74px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#1565c0;color:#fff;font-size:.76rem;font-weight:800;transform:translateX(44px);transition:transform .2s ease-out}
+button.sb-sw span::after{content:'🌙 Dark'}
+button.sb-sw.lt,button.sb-sw.lt:hover{border-color:#8a8f99;background:#dfe3ea}
+button.sb-sw.lt span{transform:none;background:#ffb300;color:#1b1b1b}
+button.sb-sw.lt span::after{content:'☀️ Light'}
+@media (max-width:860px){.toolbar-actions button.sb-sw{width:102px!important}.toolbar-actions button.sb-sw span{width:56px;transform:translateX(40px)}.toolbar-actions button.sb-sw.lt span{transform:none}.toolbar-actions button.sb-sw span::after{content:'Dark'}.toolbar-actions button.sb-sw.lt span::after{content:'Light'}}
+@media (prefers-reduced-motion:reduce){button.sb-sw span{transition:none}}`;
+    document.head.appendChild(st);
+  }
+  sw.classList.add('sb-sw'); sw.innerHTML = '<span></span>'; sw.title = 'Slide or click: light or dark';
+  sw.setAttribute('role', 'switch'); if (!sw.hasAttribute('aria-label')) sw.setAttribute('aria-label', 'Dark mode');
+  const show = light => { sw.classList.toggle('lt', light); sw.setAttribute('aria-checked', !light); };
+  const use = light => { show(light); pick(light); };
+  let x0 = null, slid = false;
+  sw.addEventListener('pointerdown', ev => { x0 = ev.clientX; slid = false; sw.setPointerCapture(ev.pointerId); });
+  sw.addEventListener('pointerup', ev => { const dx = x0 === null ? 0 : ev.clientX - x0; x0 = null; slid = Math.abs(dx) > 10; if (slid) use(dx < 0); });
+  sw.addEventListener('click', () => { if (slid) slid = false; else use(!sw.classList.contains('lt')); });
+  return show;
+}
+
+// The parameter window has its own light or dark setting, apart from the page's. Until one is picked it matches the page.
+let sbPmTheme = null;
+try { sbPmTheme = localStorage.getItem('sb-params-theme'); } catch (e) { /* private browsing */ }
+
 // The parameter menu, the same on the cabinet and the plant pages
 function sbParamMenu(id, opts) {
   const e = opts.equip || SB_EQUIPMENT[id] || {};
@@ -148,22 +192,26 @@ function sbParamMenu(id, opts) {
     host.addEventListener('click', ev => { if (ev.target === host) sbParamClose(); });
     document.body.appendChild(host);
     const st = document.createElement('style');
-    st.textContent = `#sb-params{display:none;position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:12px}
+    // Dark unless the window has the lt class
+    st.textContent = `#sb-params{--pm-bg:#2e2e38;--pm-in:#1b1b23;--pm-btn:#3f3f4e;--pm-line:#4a4a5a;--pm-edge:#6d6d80;--pm-text:#fff;--pm-soft:#c4c4d2;--pm-id:#82b7ff;--pm-chg:#ffb74d;color-scheme:dark}
+#sb-params.lt{--pm-bg:#fff;--pm-in:#fff;--pm-btn:#eceff1;--pm-line:#ddd;--pm-edge:#bbb;--pm-text:#1b1b1b;--pm-soft:#555;--pm-id:#1565c0;--pm-chg:#bf4600;color-scheme:light}
+#sb-params{display:none;position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:12px}
 #sb-params.show{display:flex}
-#sb-params .pm{background:#fff;color:#1b1b1b;border-radius:12px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:inherit}
-#sb-params .pm-h{padding:12px 14px 8px;border-bottom:1px solid #ddd}
-#sb-params .pm-h b{font-size:.95rem}#sb-params .pm-h div{font-size:.72rem;color:#555;margin-top:3px;line-height:1.35}
+#sb-params .pm{background:var(--pm-bg);color:var(--pm-text);border-radius:12px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:inherit}
+#sb-params .pm-h{padding:12px 14px 8px;border-bottom:1px solid var(--pm-line)}
+#sb-params .pm-h b{font-size:.95rem}#sb-params .pm-h div{font-size:.72rem;color:var(--pm-soft);margin-top:3px;line-height:1.35}
+#sb-params .pm-t{float:right;margin:-3px 0 6px 10px}
 #sb-params .pm-b{overflow-y:auto;padding:4px 14px 10px}
-#sb-params h4{margin:12px 0 2px;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:#37474f}
-#sb-params h4 small{text-transform:none;letter-spacing:0;font-weight:400;color:#666;margin-left:6px}
-#sb-params .pr{display:grid;grid-template-columns:52px 1fr 120px;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px dashed #e3e3e3}
-#sb-params .pr code{font-weight:800;font-size:.78rem;color:#1565c0}
+#sb-params h4{margin:12px 0 2px;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--pm-text)}
+#sb-params h4 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--pm-soft);margin-left:6px}
+#sb-params .pr{display:grid;grid-template-columns:52px 1fr 120px;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--pm-line)}
+#sb-params .pr code{font-weight:800;font-size:.78rem;color:var(--pm-id)}
 #sb-params .pr span{font-size:.78rem;font-weight:700}
-#sb-params .pr.chg span::after{content:' • changed';color:#e65100;font-weight:700;font-size:.68rem}
-#sb-params .pr input,#sb-params .pr select{width:100%;padding:5px 6px;font-size:.8rem;border:1px solid #bbb;border-radius:6px;background:#fff;color:#1b1b1b}
-#sb-params .pr p{grid-column:2/4;margin:0;font-size:.7rem;color:#555;line-height:1.35}
-#sb-params .pm-f{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #ddd}
-#sb-params .pm-f button{flex:1;margin:0;justify-content:center;padding:9px;border-radius:8px;font-weight:800;cursor:pointer;border:1px solid #bbb;background:#eceff1;color:#1b1b1b}
+#sb-params .pr.chg span::after{content:' • changed';color:var(--pm-chg);font-weight:700;font-size:.68rem}
+#sb-params .pr input,#sb-params .pr select{width:100%;padding:5px 6px;font-size:.8rem;border:1px solid var(--pm-edge);border-radius:6px;background:var(--pm-in);color:var(--pm-text)}
+#sb-params .pr p{grid-column:2/4;margin:0;font-size:.7rem;color:var(--pm-soft);line-height:1.35}
+#sb-params .pm-f{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--pm-line)}
+#sb-params .pm-f button{flex:1;margin:0;justify-content:center;padding:9px;border-radius:8px;font-weight:800;cursor:pointer;border:1px solid var(--pm-edge);background:var(--pm-btn);color:var(--pm-text)}
 #sb-params .pm-f button.go{background:#1565c0;color:#fff;border-color:#1565c0}
 @media (max-width:520px){#sb-params{padding:0;align-items:flex-end}#sb-params .pm{max-height:92vh;border-radius:12px 12px 0 0}#sb-params .pr{grid-template-columns:46px 1fr 104px}}`;
     document.head.appendChild(st);
@@ -174,10 +222,14 @@ function sbParamMenu(id, opts) {
     ? `<select data-p="${p.id}">${p.opts.map(o => `<option${P[p.id] === o ? ' selected' : ''}>${o}</option>`).join('')}</select>`
     : `<input type="number" data-p="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${P[p.id]}" inputmode="decimal">`;
   host.innerHTML = `<div class="pm" role="dialog" aria-modal="true" aria-label="Drive parameters">
-    <div class="pm-h"><b>⚙️ ${opts.title} parameters</b><div>Numbered the way ABB numbers them on its ACH580 HVAC drives. Changes take effect right away. Try setting 99.06 below the nameplate, or 30.13 too low for the flow switch.</div></div>
+    <div class="pm-h"><button class="pm-t" aria-label="Dark mode for this window"></button><b>⚙️ ${opts.title} parameters</b><div>Numbered the way ABB numbers them on its ACH580 HVAC drives. Changes take effect right away. Try setting 99.06 below the nameplate, or 30.13 too low for the pump's flow switch or the blower's air switch.</div></div>
     <div class="pm-b">${SB_PARAM_GROUPS.map(([g, name, about]) => `<h4>${g} ${name}<small>${about}</small></h4>` +
       SB_PARAMS.filter(p => p.id.startsWith(g + '.')).map(p => `<div class="pr${P[p.id] !== D[p.id] ? ' chg' : ''}" data-row="${p.id}"><code>${p.id}</code><span>${p.name}${p.unit ? ` (${p.unit})` : ''}</span>${field(p)}<p>${p.help}</p></div>`).join('')).join('')}</div>
     <div class="pm-f"><button onclick="sbParamReset()">↺ Back to defaults</button><button class="go" onclick="sbParamClose()">Done</button></div></div>`;
+  const look = light => host.classList.toggle('lt', light);
+  const show = sbThemeSwitch(host.querySelector('.pm-t'), light => { sbPmTheme = light ? 'light' : 'dark'; try { localStorage.setItem('sb-params-theme', sbPmTheme); } catch (e) { /* private browsing */ } look(light); });
+  const lightNow = (sbPmTheme || document.documentElement.dataset.theme) === 'light';
+  look(lightNow); show(lightNow);
   host.classList.add('show');
   window.sbParamClose = () => host.classList.remove('show');
   window.sbParamReset = () => { sbSave(id, { params: {} }); opts.onChange(); sbParamMenu(id, opts); };
