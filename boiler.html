@@ -442,15 +442,29 @@ function loadDrivesFromCabinets() {
   });
   syncDrives();
 }
-// Tell each cabinet the speed the plant wants in AUTO, and how the plant is doing
+// Tell each cabinet the speed the plant wants in AUTO, and how the plant is doing.
+// Only what this page itself changed is written. Two open plant pages can disagree (one tripped,
+// one running), and if each put its own values back they'd rewrite each other without end.
+let shared = {};
 function shareWithCabinets(status, cls) {
   if (typeof sbSave !== 'function') return;
   Object.values(DRIVE).forEach(d => {
     if (!d.equip || (d.only && !d.only())) return;
-    sbSave(d.equip, { autoHz: d.autoHz(), mode: d.mode, handHz: d.handHz, plant: { status, cls } });
+    const mine = { autoHz: d.autoHz(), mode: d.mode, handHz: d.handHz, plant: { status, cls } }, key = JSON.stringify(mine);
+    if (shared[d.equip] === key) return;
+    shared[d.equip] = key;
+    sbSave(d.equip, mine);
   });
 }
-addEventListener('storage', e => { if (e.key === 'sb-equipment') { loadDrivesFromCabinets(); draw(); } });
+// What the cabinets decide for this page. A change to anything else, such as another plant page's status, needs no redraw.
+const cabInputs = () => JSON.stringify(Object.values(DRIVE).map(d => { const r = sbGet(d.equip), c = r.cab || {}; return [r.mode, r.handHz, r.params, c.ok, c.why, c.runCmd]; }));
+let cabSeen = '';
+addEventListener('storage', e => {
+  if (e.key !== 'sb-equipment' || cabInputs() === cabSeen) return;
+  cabSeen = cabInputs(); loadDrivesFromCabinets(); draw();
+});
+// The page you're looking at is the one the cabinets follow
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { shared = {}; loadDrivesFromCabinets(); draw(); } });
 addEventListener('pageshow', () => { loadDrivesFromCabinets(); draw(); });
 const affinity = v => v.run ? ` At ${v.pct}% speed it uses about ${v.powerPct}% of its full-speed power, because pump and fan power goes with the cube of speed.` : '';
 

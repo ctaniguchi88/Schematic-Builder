@@ -444,7 +444,7 @@ function commanded() {
   const fanHz = DYN.flowCw >= CW_SW && S.fan ? vfdHz(DRIVE.fan) : 0;
   return { chwHz, cwHz, fanHz, chwT: chwHz > 0 ? CH.chwGpm * chwHz / CH.chwHz : 0, cwT: cwHz > 0 ? CH.cwGpm * cwHz / CH.cwHz : 0 };
 }
-function trip(why) { DYN.trip = why; DYN.tripAt = SIM.t; DYN.run = false; DYN.start = 0; }
+function trip(why) { resetMsg = ''; DYN.trip = why; DYN.tripAt = SIM.t; DYN.run = false; DYN.start = 0; }
 // The chiller panel's reset: it only takes once the cause is gone
 function resetChiller() {
   if (!DYN.trip) return '';
@@ -615,7 +615,7 @@ function alarmAction(a) {
   return `<button class="al-go" onclick="openCab('${id}')">🧰 Open the ${SB_EQUIPMENT[id].short} cabinet</button>`;
 }
 let resetMsg = '';
-function tryReset() { resetMsg = resetChiller(); if (resetMsg) openAlarm = 'trip'; renderAlarms(true); }
+function tryReset() { resetMsg = resetChiller(); if (resetMsg) openAlarm = 'trip'; draw(); renderAlarms(true); }
 function renderAlarms(force) {
   const el = document.getElementById('alarms');
   if (!el) return;
@@ -641,7 +641,7 @@ function alarmMarks() {
 
 /* The clock: step the plant, then update the numbers without redrawing the drawing */
 let drawSig = '';
-function sigOf(P) { return JSON.stringify([P.status.replace(/\d+ s\./, ''), P.cls, P.running, P.chwFlow, P.cwFlow, P.chwHz, P.cwHz, P.fanHz, P.fs1, P.fs2, P.T.cwIn === null, P.T.evap === null, ALARMS.map(a => [a.id, a.active, a.acked])]); }
+function sigOf(P) { return JSON.stringify([P.status.replace(/[\d.]+/g, ''), P.cls, P.running, P.chwFlow, P.cwFlow, P.chwHz, P.cwHz, P.fanHz, P.fs1, P.fs2, P.T.cwIn === null, P.T.evap === null, ALARMS.map(a => [a.id, a.active, a.acked])]); }
 function simTick() {
   const now = performance.now(), dtReal = SIM.last ? Math.min(2, (now - SIM.last) / 1000) : 0.5;
   SIM.last = now;
@@ -778,15 +778,29 @@ function loadDrivesFromCabinets() {
   });
   syncDrives();
 }
-// Tell each cabinet the speed the plant wants in AUTO, and how the plant is doing
+// Tell each cabinet the speed the plant wants in AUTO, and how the plant is doing.
+// Only what this page itself changed is written. Two open plant pages can disagree (one tripped,
+// one running), and if each put its own values back they'd rewrite each other without end.
+let shared = {};
 function shareWithCabinets(status, cls) {
   if (typeof sbSave !== 'function') return;
   Object.values(DRIVE).forEach(d => {
     if (!d.equip || (d.only && !d.only())) return;
-    sbSave(d.equip, { autoHz: d.autoHz(), mode: d.mode, handHz: d.handHz, plant: { status, cls } });
+    const mine = { autoHz: d.autoHz(), mode: d.mode, handHz: d.handHz, plant: { status, cls } }, key = JSON.stringify(mine);
+    if (shared[d.equip] === key) return;
+    shared[d.equip] = key;
+    sbSave(d.equip, mine);
   });
 }
-addEventListener('storage', e => { if (e.key === 'sb-equipment') { loadDrivesFromCabinets(); draw(); } });
+// What the cabinets decide for this page. A change to anything else, such as another plant page's status, needs no redraw.
+const cabInputs = () => JSON.stringify(Object.values(DRIVE).map(d => { const r = sbGet(d.equip), c = r.cab || {}; return [r.mode, r.handHz, r.params, c.ok, c.why, c.runCmd]; }));
+let cabSeen = '';
+addEventListener('storage', e => {
+  if (e.key !== 'sb-equipment' || cabInputs() === cabSeen) return;
+  cabSeen = cabInputs(); loadDrivesFromCabinets(); draw();
+});
+// The page you're looking at is the one the cabinets follow
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { shared = {}; loadDrivesFromCabinets(); draw(); } });
 addEventListener('pageshow', () => { loadDrivesFromCabinets(); draw(); });
 const affinity = v => v.run ? ` At ${v.pct}% speed it uses about ${v.powerPct}% of its full-speed power, because pump and fan power goes with the cube of speed.` : '';
 
@@ -1073,13 +1087,14 @@ function tileFor(d) {
     ${why && d.mode !== 'OFF' ? `<div class="t-msg">⛔ ${why.charAt(0).toUpperCase() + why.slice(1)}.</div>` : fault ? `<div class="t-msg">⛔ ${fault.replace(/^its drive tripped on /, 'Tripped on ')}.</div>` : ''}
   </div>`;
 }
+function chillerOn(on) { S.chiller = on; draw(); }
 function chillerTile(P) {
   const st = DYN.trip ? ['TRIP', 'off'] : !S.chiller ? ['OFF', 'off'] : DYN.run ? ['RUN', 'run'] : ['START', 'idle'];
   return `<div class="tile${DYN.trip ? ' bad' : ''}" data-tile="chiller">
     <div class="t-top"><span><b>CH-1</b> Chiller</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
     <div class="t-num"><span><big>${lv('t-tons', P.N.tons, 0, 1, '')}</big> tons</span><span>${lv('t-kw', P.N.kw, 0, 1, ' kW')}</span></div>
-    <div class="t-keys"><button class="${S.chiller ? 'on' : ''}" onclick="S.chiller = true; draw()">ON</button><button class="${S.chiller ? '' : 'on'}" onclick="S.chiller = false; draw()">OFF</button>${DYN.trip ? '<button class="go" onclick="tryReset()">↺ Reset</button>' : ''}</div>
-    ${DYN.trip ? `<div class="t-msg">⛔ Tripped on ${TRIPS[DYN.trip]}.</div>` : ''}
+    <div class="t-keys"><button class="${S.chiller ? 'on' : ''}" onclick="chillerOn(true)">ON</button><button class="${S.chiller ? '' : 'on'}" onclick="chillerOn(false)">OFF</button>${DYN.trip ? '<button class="go" onclick="tryReset()">↺ Reset</button>' : ''}</div>
+    ${DYN.trip ? `<div class="t-msg">⛔ Tripped on ${TRIPS[DYN.trip]}.${resetMsg ? ' ' + resetMsg : ''}</div>` : ''}
   </div>`;
 }
 function readingsHTML(P) {

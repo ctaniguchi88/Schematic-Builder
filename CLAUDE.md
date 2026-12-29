@@ -49,6 +49,8 @@ All state passes through the `localStorage` key `sb-equipment`, keyed by equipme
 
 `sbSave` writes only when something changed. That keeps two open pages from waking each other in a loop, so don't save values that differ on every call, such as timestamps.
 
+Two plant pages can be open at once and disagree, since trips, the chiller's ON/OFF and the burner aren't shared. `shareWithCabinets()` therefore writes only what its own page changed, and the `storage` handler redraws only when `cabInputs()` changed. Without both, the pages overwrite each other endlessly and redraw so fast that clicks never land. Test plant page changes with two tabs open.
+
 To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE` with a matching `equip` id, and include it in `drives()`.
 
 ### Duplicated code to keep in sync
