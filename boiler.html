@@ -94,6 +94,7 @@
   .temp { font-size: 13px; font-weight: 800; }
   .tag-bg { fill: #15151d; }
 
+  .vfd .vfd-keys button.vfd-prm { flex: 0 0 auto; padding: 0 10px; background: #1565c0; border-color: #0d47a1; }
   #tip { display: none; position: fixed; z-index: 90; width: 200px; background: #15151d; color: #fff; border: 1px solid var(--accent); border-radius: 8px; padding: 7px 9px; font-size: 0.72rem; line-height: 1.35; box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
   #tip.show { display: block; }
   #tip b { color: #ffcc66; }
@@ -331,16 +332,40 @@ const VFD_BUS = 650;   // a 480V drive rectifies the line to about 650 VDC
 // A drive with its own cabinet (see equipment.js) only runs when that cabinet can run it
 const cabOf = d => (d.equip && typeof sbGet === 'function' ? (sbGet(d.equip).cab || null) : null);
 const lc = t => t.charAt(0).toLowerCase() + t.slice(1);
+// The drive's settings (see equipment.js): what was saved for it, over its motor's defaults
+const PRM = d => (typeof sbParams === 'function' ? sbParams(d.equip, SB_EQUIPMENT[d.equip] || { fla: d.fla, hp: d.hp, rpm: d.rpm, minHz: d.minHz })
+  : { '99.06': d.fla, '99.07': 460, '99.08': 60, '99.09': d.rpm, '30.13': d.minHz, '30.14': 60, '23.12': 30, '23.13': 30, '21.03': 'Coast', '28.11': 'AI1 scaled', '12.15': 'V', '12.17': 0, '12.18': 10, '28.51': 'Disabled', '31.12': 'None', '31.14': 0, '31.16': 0 });
+const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
 function vfdHz(d) {
   const c = cabOf(d);
   if (c && !c.ok) return 0;
-  if (d.mode === 'OFF') return 0;
-  if (d.mode === 'HAND') return d.handHz;
-  if (c && c.runCmd === false) return 0;
-  return d.autoHz();
+  if (d.mode === 'OFF') { d.fault = null; return 0; }   // OFF on the keypad also resets a fault
+  if (d.mode === 'AUTO' && c && c.runCmd === false) return 0;
+  const P = PRM(d);
+  const hz = sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz());
+  if (d.fault && !d.fault.cleared) { autoreset(d, P); return 0; }
+  // The drive's motor protection works from 99.06: past it, the drive trips on motor overload
+  if (hz > 0 && ampsAt(d, hz) > P['99.06'] * 1.1) {
+    d.fault = { why: 'motor overload', tries: d.fault ? d.fault.tries : 0, cleared: false };
+    autoreset(d, P); return 0;
+  }
+  if (d.fault && d.fault.cleared) d.fault = null;
+  return hz;
 }
-// Why a drive that should run isn't, in words for a status line, or '' when nothing in its cabinet stops it
-function cabReason(d) {
+const sbLimitHzSafe = (P, hz) => (typeof sbLimitHz === 'function' ? sbLimitHz(P, hz) : hz);
+// With 31.12 on, the drive resets itself after 31.16 seconds, up to 31.14 times
+function autoreset(d, P) {
+  if (P['31.12'] !== 'All faults' || d.fault.tries >= P['31.14'] || d.fault.timer) return;
+  d.fault.timer = setTimeout(() => { if (!d.fault) return; d.fault.timer = null; d.fault.tries++; d.fault.cleared = true; draw(); }, P['31.16'] * 1000);
+}
+function driveReason(d) {
+  if (!d.fault || d.fault.cleared) return '';
+  const P = PRM(d);
+  return `its drive tripped on ${d.fault.why}: 99.06 is set to ${P['99.06']} A, but the motor draws ${ampsAt(d, sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz())).toFixed(1)} A at this speed`;
+}
+// Why a drive that should run isn't, in words for a status line: its cabinet first, then the drive itself
+const cabReason = d => cabOnlyReason(d) || driveReason(d);
+function cabOnlyReason(d) {
   const c = cabOf(d);
   if (c && !c.ok) return lc(c.why) + ' in its cabinet';
   if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command is off in its cabinet';
@@ -348,21 +373,21 @@ function cabReason(d) {
 }
 function cabLine(d) {
   if (!d.equip || typeof SB_EQUIPMENT === 'undefined') return '';
-  const c = cabOf(d), why = cabReason(d);
+  const c = cabOf(d), why = cabOnlyReason(d);
   const st = !c ? 'Ready' : why ? why.replace(/ in its cabinet$/, '') : 'Ready';
   return `<div class="vfd-cab${why ? ' bad' : ''}"><span>Its cabinet: <b>${why ? '⛔ ' + st.charAt(0).toUpperCase() + st.slice(1) : '✓ ' + st}</b></span><a href="${sbCabinetUrl(d.equip)}" onclick="return openCab('${d.equip}')">🧰 Open its cabinet</a></div>`;
 }
 function vfdRead(d) {
-  const hz = vfdHz(d), f = hz / 60, run = hz > 0;
+  const P = PRM(d), hz = vfdHz(d), f = hz / 60, run = hz > 0;
   const amps = run ? d.fla * (0.3 + 0.62 * f * f) : 0;
   return {
     hz, f, run, amps,
-    rpm: Math.round(d.rpm * f), pct: Math.round(f * 100),
-    volts: run ? Math.round(460 * f) : 0,
+    rpm: Math.round(P['99.09'] * hz / P['99.08']), pct: Math.round(f * 100), P,
+    volts: run ? Math.round(Math.min(P['99.07'], P['99.07'] * hz / P['99.08'])) : 0,
     kw: run ? d.hp * 0.746 / 0.91 * 0.85 * f * f * f : 0,
     powerPct: Math.round(f * f * f * 100),
     sink: Math.round(30 + 14 * amps / d.fla),
-    ref: d.mode === 'AUTO' ? `BMS 0-10V: ${(hz / 6).toFixed(1)} V` : d.mode === 'HAND' ? 'Keypad' : 'None'
+    ref: d.mode === 'AUTO' ? (typeof sbRefText === 'function' ? sbRefText(P, hz) : `AI1 ${(hz / 6).toFixed(1)} V`) : d.mode === 'HAND' ? 'Keypad' : 'None'
   };
 }
 function vfdCard(d) {
@@ -371,13 +396,13 @@ function vfdCard(d) {
   const row = (l, val) => `<div><span>${l}</span><b>${val}</b></div>`;
   return `<div class="vfd" data-drive="${d.id}">
     <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
-    <div class="vfd-lcd"><div class="vfd-hz">${v.hz.toFixed(1)}<small> Hz</small></div>
+    <div class="vfd-lcd"><div class="vfd-hz">${hzLive(d, v.hz, 'span')}<small> Hz</small></div>
       <div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
-    <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}</div>
+    <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
     ${d.mode === 'HAND' ? `<div class="vfd-spd"><button onclick="vfdNudge('${d.id}', -5)" aria-label="Slower">▼ Slower</button><span>Set to ${d.handHz} Hz</span><button onclick="vfdNudge('${d.id}', 5)" aria-label="Faster">▲ Faster</button></div>` : ''}
     ${cabLine(d)}
-    <div class="vfd-note">${cabReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabReason(d)}. Open the cabinet to see what's stopping it.` : d.note(v)}</div>
-    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Minimum speed set to ${d.minHz} Hz.</div>
+    <div class="vfd-note">${cabOnlyReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabOnlyReason(d)}. Open the cabinet to see what's stopping it.` : driveReason(d) ? `FAULT: ${driveReason(d).replace(/^its drive tripped on /, '')}. Set 99.06 to the nameplate ${d.fla} A in Parameters, then press OFF to reset it.${PRM(d)['31.12'] === 'All faults' && d.fault.tries < PRM(d)['31.14'] ? ' Autoreset will try again on its own.' : ''}` : d.note(v)}</div>
+    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div>
   </div>`;
 }
 function renderVFDs() {
@@ -386,9 +411,15 @@ function renderVFDs() {
   el.innerHTML = `<h3>Variable frequency drives (VFDs)</h3><div class="vfd-intro">Each drive turns 60 Hz power into whatever frequency the motor needs, so it can run slower and save energy. Press HAND to set the speed yourself, AUTO to let the BMS run it, or OFF to stop it.</div><div class="vfd-row">` +
     drives().map(vfdCard).join('') + '</div>' + (vfdExtraNote() ? `<div class="vfd-intro">${vfdExtraNote()}</div>` : '');
 }
+// The keypad's Hz, ramping on 23.12 and 23.13 the way the real drive does
+function hzLive(d, hz, tag) {
+  const P = PRM(d), up = P['30.14'] / P['23.12'], down = P['21.03'] === 'Coast' && hz === 0 ? Infinity : P['30.14'] / P['23.13'];
+  return lv('hz-' + d.id + tag, hz, tag === 'span' ? 1 : 0, d.mode === 'AUTO' && hz > 0 ? 0.08 : 0, '', tag, { up, down });
+}
+function openParams(id) { const d = DRIVE[id]; sbParamMenu(d.equip, { title: `${d.tag} ${d.name}`, equip: SB_EQUIPMENT[d.equip], onChange: () => { if (d.fault) d.fault.tries = 0; draw(); } }); }
 function vfdMode(id, m) {
   const d = DRIVE[id];
-  if (m === 'HAND' && d.mode !== 'HAND') d.handHz = Math.max(d.minHz, Math.round((vfdHz(d) || 45) / 5) * 5);
+  if (m === 'HAND' && d.mode !== 'HAND') d.handHz = Math.max(PRM(d)['30.13'], Math.min(PRM(d)['30.14'], Math.round((vfdHz(d) || 45) / 5) * 5));
   d.mode = m;
   if (d.equip && typeof sbSave === 'function') sbSave(d.equip, { mode: d.mode, handHz: d.handHz });
   syncDrives();
@@ -396,7 +427,7 @@ function vfdMode(id, m) {
 }
 function vfdNudge(id, step) {
   const d = DRIVE[id];
-  d.handHz = Math.max(d.minHz, Math.min(60, d.handHz + step));
+  d.handHz = Math.max(PRM(d)['30.13'], Math.min(PRM(d)['30.14'], d.handHz + step));
   if (d.equip && typeof sbSave === 'function') sbSave(d.equip, { handHz: d.handHz });
   draw();
 }
@@ -601,7 +632,7 @@ function draw() {
   }
 
   // Drive readouts beside each motor on a VFD
-  const hzTag = (x, y, d, hz) => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="middle">${d.tag} ${hz.toFixed(0)} Hz</text></g>`;
+  const hzTag = (x, y, d, hz) => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="middle">${d.tag} ${hzLive(d, hz, 'tspan')} Hz</text></g>`;
   g += hzTag(265, 478, DRIVE.blower, P.blowerHz);
   if (P.hw) g += hzTag(658, 540, DRIVE.pump, P.pumpHz);
 

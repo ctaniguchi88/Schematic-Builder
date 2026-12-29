@@ -56,3 +56,145 @@ function sbForget(id) {
 }
 const sbCabinetUrl = id => 'index.html?equip=' + id;
 const sbEquipFor = (plant, drive) => Object.keys(SB_EQUIPMENT).find(k => SB_EQUIPMENT[k].plant === plant && SB_EQUIPMENT[k].drive === drive);
+
+/* =====================================================================
+   DRIVE PARAMETERS
+   Numbered and named the way ABB numbers them on its ACH580 HVAC drive
+   (and the ACS580 family it shares its parameter layout with), so the
+   numbers here match what you'd scroll to on a real keypad. Defaults are
+   this trainer's typical start-up values, not ABB's factory defaults.
+   Every drive keeps its own settings, shared by its cabinet and its
+   plant page. They change how the simulated drive runs.
+   ===================================================================== */
+const SB_PARAM_GROUPS = [
+  ['99', 'Motor data', 'Copied from the motor nameplate at start-up.'],
+  ['30', 'Limits', 'The slowest and fastest the drive will run the motor.'],
+  ['23', 'Ramps', 'How fast the drive speeds the motor up and slows it down.'],
+  ['21', 'Start/stop mode', 'What the drive does when the run command goes away.'],
+  ['28', 'Frequency reference', 'Where the speed command comes from in AUTO, and speeds to skip.'],
+  ['12', 'Analog input AI1', 'The BMS speed signal wired to AI1.'],
+  ['31', 'Fault functions', 'Whether the drive restarts by itself after a fault.']
+];
+const SB_PARAMS = [
+  { id: '99.06', name: 'Motor nominal current', unit: 'A', min: 0.5, max: 200, step: 0.1, def: e => e.fla,
+    help: 'The nameplate full load amps. The drive\'s motor overload protection works from this, so set it to the nameplate, never higher.' },
+  { id: '99.07', name: 'Motor nominal voltage', unit: 'V', min: 200, max: 600, step: 1, def: () => 460,
+    help: 'The nameplate voltage. The drive gives the motor this voltage at its nominal frequency, and less at lower speeds.' },
+  { id: '99.08', name: 'Motor nominal frequency', unit: 'Hz', min: 50, max: 60, step: 10, def: () => 60,
+    help: '60 Hz for a North American motor.' },
+  { id: '99.09', name: 'Motor nominal speed', unit: 'rpm', min: 500, max: 3600, step: 5, def: e => e.rpm,
+    help: 'The nameplate speed at full load. The keypad\'s speed reading is worked out from it.' },
+  { id: '99.10', name: 'Motor nominal power', unit: 'hp', min: 0.5, max: 500, step: 0.5, def: e => e.hp,
+    help: 'The nameplate horsepower.' },
+  { id: '30.13', name: 'Minimum frequency', unit: 'Hz', min: 0, max: 60, step: 1, def: e => e.minHz,
+    help: 'The drive never runs slower than this. Pumps need enough speed to prove flow, and motors cooled by their own fan run hot when they\'re too slow.' },
+  { id: '30.14', name: 'Maximum frequency', unit: 'Hz', min: 10, max: 66, step: 1, def: () => 60,
+    help: 'The drive never runs faster than this. Above 60 Hz a pump or fan needs more power than its motor is rated for.' },
+  { id: '23.12', name: 'Acceleration time 1', unit: 's', min: 1, max: 300, step: 1, def: () => 30,
+    help: 'Seconds to ramp from 0 up to maximum. A gentle ramp keeps the start current low and avoids water hammer.' },
+  { id: '23.13', name: 'Deceleration time 1', unit: 's', min: 1, max: 300, step: 1, def: () => 30,
+    help: 'Seconds to ramp from maximum down to 0. Too short on a big fan and the drive trips on high DC bus voltage.' },
+  { id: '21.03', name: 'Stop mode', opts: ['Coast', 'Ramp'], def: () => 'Coast',
+    help: 'Coast cuts the output and lets the motor spin down by itself. Ramp slows it on the deceleration time, which is gentler on a pump\'s piping.' },
+  { id: '28.11', name: 'Ext1 frequency ref1', opts: ['AI1 scaled', 'EFB ref1'], def: () => 'AI1 scaled',
+    help: 'AI1 is a wired 0-10V or 4-20mA signal from the BMS. EFB ref1 is the speed sent over the drive\'s built-in fieldbus, such as BACnet MS/TP.' },
+  { id: '28.51', name: 'Critical frequency function', opts: ['Disabled', 'Enabled'], def: () => 'Disabled',
+    help: 'Skips a band of speeds where the equipment vibrates, such as a tower fan\'s resonance. The drive passes through the band but won\'t stay in it.' },
+  { id: '28.52', name: 'Critical frequency 1 low', unit: 'Hz', min: 0, max: 66, step: 1, def: () => 0, help: 'Bottom of the band to skip.' },
+  { id: '28.53', name: 'Critical frequency 1 high', unit: 'Hz', min: 0, max: 66, step: 1, def: () => 0, help: 'Top of the band to skip.' },
+  { id: '12.15', name: 'AI1 unit selection', opts: ['V', 'mA'], def: () => 'V',
+    help: 'Match the BMS output: volts for 0-10V, mA for 4-20mA. The switch on the drive\'s control board has to match too.' },
+  { id: '12.17', name: 'AI1 min', unit: 'V or mA', min: 0, max: 20, step: 0.5, def: () => 0,
+    help: 'The signal that means minimum speed: 0 V, or 4 mA for a 4-20mA loop. With 4 mA, a broken wire reads as 0 mA and the drive can tell.' },
+  { id: '12.18', name: 'AI1 max', unit: 'V or mA', min: 1, max: 20, step: 0.5, def: () => 10,
+    help: 'The signal that means maximum speed: 10 V, or 20 mA.' },
+  { id: '31.12', name: 'Autoreset selection', opts: ['None', 'All faults'], def: () => 'None',
+    help: 'Which faults the drive resets by itself. Be careful: with autoreset on, equipment can restart without anyone at the drive.' },
+  { id: '31.14', name: 'Number of trials', unit: '', min: 0, max: 5, step: 1, def: () => 0,
+    help: 'How many times the drive resets itself before it stays faulted and waits for a person.' },
+  { id: '31.16', name: 'Delay time', unit: 's', min: 0, max: 120, step: 1, def: () => 0,
+    help: 'Seconds the drive waits after the cause clears before it resets itself.' }
+];
+const sbParamDefaults = e => Object.fromEntries(SB_PARAMS.map(p => [p.id, p.def(e)]));
+// A drive's settings: what was saved for it, over the defaults for its motor
+function sbParams(id, e) {
+  e = e || SB_EQUIPMENT[id] || {};
+  return Object.assign(sbParamDefaults(e), (id && sbGet(id).params) || {});
+}
+function sbSetParam(id, pid, v) { const params = Object.assign({}, sbGet(id).params, { [pid]: v }); return sbSave(id, { params }); }
+// The speed the drive actually runs at for a request, after its limits and skip band
+function sbLimitHz(P, hz) {
+  if (!(hz > 0)) return 0;
+  hz = Math.min(P['30.14'], Math.max(P['30.13'], hz));
+  const lo = P['28.52'], hi = P['28.53'];
+  if (P['28.51'] === 'Enabled' && hi > lo && hz > lo && hz < hi) hz = hz < (lo + hi) / 2 ? lo : hi;
+  return hz;
+}
+// What the BMS is sending for a speed, as the drive sees it
+function sbRefText(P, hz) {
+  if (P['28.11'] === 'EFB ref1') return `BACnet ${Math.round(hz / P['30.14'] * 100)}%`;
+  const u = P['12.15'], lo = P['12.17'], hi = P['12.18'];
+  return `AI1 ${(lo + (hi - lo) * Math.min(1, hz / P['30.14'])).toFixed(1)} ${u}`;
+}
+// True when the motor's current is past what 99.06 says it can carry
+const sbOverloaded = (P, amps) => amps > P['99.06'] * 1.1;
+
+// The parameter menu, the same on the cabinet and the plant pages
+function sbParamMenu(id, opts) {
+  const e = opts.equip || SB_EQUIPMENT[id] || {};
+  let host = document.getElementById('sb-params');
+  if (!host) {
+    host = document.createElement('div'); host.id = 'sb-params';
+    host.addEventListener('click', ev => { if (ev.target === host) sbParamClose(); });
+    document.body.appendChild(host);
+    const st = document.createElement('style');
+    st.textContent = `#sb-params{display:none;position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:12px}
+#sb-params.show{display:flex}
+#sb-params .pm{background:#fff;color:#1b1b1b;border-radius:12px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:inherit}
+#sb-params .pm-h{padding:12px 14px 8px;border-bottom:1px solid #ddd}
+#sb-params .pm-h b{font-size:.95rem}#sb-params .pm-h div{font-size:.72rem;color:#555;margin-top:3px;line-height:1.35}
+#sb-params .pm-b{overflow-y:auto;padding:4px 14px 10px}
+#sb-params h4{margin:12px 0 2px;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:#37474f}
+#sb-params h4 small{text-transform:none;letter-spacing:0;font-weight:400;color:#666;margin-left:6px}
+#sb-params .pr{display:grid;grid-template-columns:52px 1fr 120px;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px dashed #e3e3e3}
+#sb-params .pr code{font-weight:800;font-size:.78rem;color:#1565c0}
+#sb-params .pr span{font-size:.78rem;font-weight:700}
+#sb-params .pr.chg span::after{content:' • changed';color:#e65100;font-weight:700;font-size:.68rem}
+#sb-params .pr input,#sb-params .pr select{width:100%;padding:5px 6px;font-size:.8rem;border:1px solid #bbb;border-radius:6px;background:#fff;color:#1b1b1b}
+#sb-params .pr p{grid-column:2/4;margin:0;font-size:.7rem;color:#555;line-height:1.35}
+#sb-params .pm-f{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #ddd}
+#sb-params .pm-f button{flex:1;margin:0;justify-content:center;padding:9px;border-radius:8px;font-weight:800;cursor:pointer;border:1px solid #bbb;background:#eceff1;color:#1b1b1b}
+#sb-params .pm-f button.go{background:#1565c0;color:#fff;border-color:#1565c0}
+@media (max-width:520px){#sb-params{padding:0;align-items:flex-end}#sb-params .pm{max-height:92vh;border-radius:12px 12px 0 0}#sb-params .pr{grid-template-columns:46px 1fr 104px}}`;
+    document.head.appendChild(st);
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && host.classList.contains('show')) host.classList.remove('show'); });
+  }
+  const P = sbParams(id, e), D = sbParamDefaults(e);
+  const field = p => p.opts
+    ? `<select data-p="${p.id}">${p.opts.map(o => `<option${P[p.id] === o ? ' selected' : ''}>${o}</option>`).join('')}</select>`
+    : `<input type="number" data-p="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${P[p.id]}" inputmode="decimal">`;
+  host.innerHTML = `<div class="pm" role="dialog" aria-modal="true" aria-label="Drive parameters">
+    <div class="pm-h"><b>⚙️ ${opts.title} parameters</b><div>Numbered the way ABB numbers them on its ACH580 HVAC drives. Changes take effect right away. Try setting 99.06 below the nameplate, or 30.13 too low for the flow switch.</div></div>
+    <div class="pm-b">${SB_PARAM_GROUPS.map(([g, name, about]) => `<h4>${g} ${name}<small>${about}</small></h4>` +
+      SB_PARAMS.filter(p => p.id.startsWith(g + '.')).map(p => `<div class="pr${P[p.id] !== D[p.id] ? ' chg' : ''}" data-row="${p.id}"><code>${p.id}</code><span>${p.name}${p.unit ? ` (${p.unit})` : ''}</span>${field(p)}<p>${p.help}</p></div>`).join('')).join('')}</div>
+    <div class="pm-f"><button onclick="sbParamReset()">↺ Back to defaults</button><button class="go" onclick="sbParamClose()">Done</button></div></div>`;
+  host.classList.add('show');
+  window.sbParamClose = () => host.classList.remove('show');
+  window.sbParamReset = () => { sbSave(id, { params: {} }); opts.onChange(); sbParamMenu(id, opts); };
+  host.querySelectorAll('[data-p]').forEach(el => el.addEventListener('change', () => {
+    const p = SB_PARAMS.find(x => x.id === el.dataset.p);
+    let v = p.opts ? el.value : Math.min(p.max, Math.max(p.min, +el.value || 0));
+    if (!p.opts) { v = Math.round(v / p.step) * p.step; v = +v.toFixed(2); el.value = v; }
+    const cur = Object.assign(sbParams(id, e), { [p.id]: v });
+    // keep pairs in order: minimum below maximum, low below high
+    if (p.id === '30.13' && v >= cur['30.14']) { v = cur['30.14'] - 1; el.value = v; }
+    if (p.id === '30.14' && v <= cur['30.13']) { v = cur['30.13'] + 1; el.value = v; }
+    if (p.id === '12.18' && v <= cur['12.17']) { v = cur['12.17'] + 1; el.value = v; }
+    if (p.id === '12.15') { const ma = v === 'mA'; sbSetParam(id, '12.17', ma ? 4 : 0); sbSetParam(id, '12.18', ma ? 20 : 10); }
+    sbSetParam(id, p.id, v);
+    opts.onChange();
+    if (p.id === '12.15') { sbParamMenu(id, opts); return; }
+    el.closest('.pr').classList.toggle('chg', sbParams(id, e)[p.id] !== D[p.id]);
+  }));
+  const first = host.querySelector('[data-p]'); if (first && first.focus) first.focus();
+}
