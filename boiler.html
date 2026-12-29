@@ -88,6 +88,27 @@
   .tour-nav { display: flex; gap: 6px; margin-top: 8px; }
   .tour-nav button { margin: 0; justify-content: center; }
 
+  /* Variable frequency drives, drawn like a drive's keypad */
+  #vfds { max-width: 1100px; margin: 14px auto 0; }
+  #vfds h3 { margin: 0 0 4px; font-size: 0.92rem; color: var(--accent-text); }
+  .vfd-intro { font-size: 0.74rem; color: var(--text-3); line-height: 1.4; margin: 0 0 10px; }
+  .vfd-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 10px; }
+  .vfd { background: #263238; color: #eceff1; border: 3px solid #15151d; border-radius: 12px; padding: 10px; font-size: 0.74rem; }
+  .vfd-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .vfd-head b { color: #ffcc66; }
+  .vfd-st { font-weight: 900; padding: 2px 8px; border-radius: 10px; font-size: 0.66rem; letter-spacing: 0.5px; }
+  .vfd-st.run { background: #2e7d32; } .vfd-st.idle { background: #546e7a; } .vfd-st.off { background: #8e2424; }
+  .vfd-lcd { background: #b9d9a6; color: #10230c; border: 2px solid #15151d; border-radius: 6px; padding: 8px; font-family: 'Courier New', monospace; }
+  .vfd-hz { font-size: 1.9rem; font-weight: 900; line-height: 1; margin-bottom: 4px; }
+  .vfd-hz small { font-size: 0.9rem; }
+  .vfd-grid div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px dashed rgba(16, 35, 12, 0.3); padding: 2px 0; }
+  .vfd .vfd-keys { display: flex; gap: 6px; margin-top: 8px; }
+  .vfd .vfd-keys button, .vfd .vfd-spd button { width: auto; flex: 1; margin: 0; justify-content: center; text-align: center; background: #37474f; color: #fff; border-color: #15151d; min-height: 36px; }
+  .vfd .vfd-keys button.on { background: #ff9900; color: #15151d; border-color: #ff9900; }
+  .vfd-spd { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .vfd-spd span { flex: 1.2; text-align: center; font-weight: 800; }
+  .vfd-note { margin-top: 8px; color: #cfd8dc; line-height: 1.4; }
+  .vfd-plate { margin-top: 6px; font-size: 0.64rem; color: #90a4ae; }
   /* Module tabs, the same on every page */
   .sb-nav { display: flex; gap: 4px; background: rgba(127,127,127,0.16); padding: 3px; border-radius: 10px; }
   .sb-nav a { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: 8px; color: inherit; text-decoration: none; font-weight: 800; font-size: 0.8rem; white-space: nowrap; min-height: 34px; }
@@ -146,6 +167,7 @@
   </div>
   <div id="stage">
     <svg id="plant" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boiler system drawing"></svg>
+    <div id="vfds"></div>
   </div>
 </div>
 
@@ -166,9 +188,32 @@ const tagT = (x, y, s, w) => `<rect class="tag-bg" x="${x - w / 2}" y="${y - 12}
    STATE (typical teaching values, not a real boiler's settings)
    ===================================================================== */
 const S = { mode: 'hw', type: 'fire', burner: true, pump: true, lwcoTest: false };
+// The burner blower runs on a VFD in both modes. In hot water mode the circulator does too.
+// The blower needs 25 Hz to close the air proving switch, and the pump needs 25 Hz to move the water.
+const lowWaterNow = () => S.lwcoTest || (S.mode !== 'hw' && !S.pump);
+const DRIVE = {
+  blower: { id: 'blower', tag: 'VFD-1', name: 'Burner blower', hp: 3, fla: 4.8, rpm: 3450, minHz: 20, mode: 'AUTO', handHz: 45,
+    autoHz: () => (S.burner && !lowWaterNow() ? 48 : 0),
+    note: v => (!v.run ? (DRIVE.blower.mode === 'AUTO' ? 'Waiting: the flame safeguard starts the blower on a call for heat.' : 'Stopped. Without combustion air, the burner can\'t light.')
+      : v.hz < 25 ? 'Too slow: the air proving switch stays open, so the flame safeguard won\'t light the burner.'
+      : DRIVE.blower.mode === 'AUTO' ? 'The flame safeguard runs the blower: full speed to purge the firebox, then its speed follows the firing rate.'
+      : 'Running at the speed you set on the keypad.') + affinity(v) },
+  pump: { id: 'pump', tag: 'VFD-2', name: 'Hot water pump', hp: 7.5, fla: 11, rpm: 1760, minHz: 20, mode: 'AUTO', handHz: 45,
+    autoHz: () => 45,
+    note: v => (!v.run ? 'Stopped. With no water moving, the heat stays in the boiler until the high limit trips.'
+      : v.hz < 25 ? 'Too slow to carry the heat away, so the boiler climbs to its high limit.'
+      : DRIVE.pump.mode === 'AUTO' ? 'The BMS sets the speed to hold the loop\'s pressure difference, so the pump slows down as the building\'s valves close.'
+      : 'Running at the speed you set on the keypad.') + affinity(v) }
+};
+const drives = () => S.mode === 'hw' ? [DRIVE.blower, DRIVE.pump] : [DRIVE.blower];
+const vfdExtraNote = () => S.mode === 'hw' ? '' : 'The boiler feed pump has no drive. It runs straight across the line, and the water level control starts and stops it.';
+function syncDrives() { if (S.mode === 'hw') S.pump = DRIVE.pump.mode !== 'OFF'; }
 function sim() {
   const hw = S.mode === 'hw';
   const lowWater = S.lwcoTest || (!hw && !S.pump);
+  const blowerHz = vfdHz(DRIVE.blower);
+  const pumpHz = hw && S.pump ? vfdHz(DRIVE.pump) : 0;
+  const flow = hw ? pumpHz >= 25 : S.pump;
   let status, cls, firing = false;
   const R = {};
   if (lowWater) {
@@ -178,6 +223,13 @@ function sim() {
     cls = S.lwcoTest ? 'warn' : 'trip';
   } else if (!S.burner) {
     status = 'No call for heat. The burner is off and the system is cooling down.'; cls = 'off';
+  } else if (blowerHz < 25) {
+    status = DRIVE.blower.mode === 'OFF'
+      ? 'LOCKOUT: no combustion air. The blower\'s drive is OFF, so the air proving switch never closed and the flame safeguard won\'t light the burner.'
+      : `LOCKOUT: not enough combustion air. The blower is only at ${blowerHz} Hz, so the air proving switch stays open and the flame safeguard won't light the burner.`;
+    cls = 'trip';
+  } else if (hw && !flow && S.pump) {
+    status = `TRIPPED on high limit: VFD-2 is running the pump at only ${pumpHz} Hz, too slow to carry the heat away, so the boiler climbed to its high limit and the burner shut off.`; cls = 'trip';
   } else if (hw && !S.pump) {
     status = 'TRIPPED on high limit: with no water moving, the heat stayed in the boiler until it hit the high limit, which shut the burner off.'; cls = 'trip';
   } else {
@@ -186,9 +238,9 @@ function sim() {
     cls = 'ok';
   }
   if (hw) {
-    R.supply = S.pump ? (firing ? 180 : 120) : null;
-    R.ret = S.pump ? (firing ? 160 : 115) : null;
-    R.boiler = !S.pump && S.burner && !lowWater ? 200 : firing ? 180 : 120;
+    R.supply = flow ? (firing ? 180 : 120) : null;
+    R.ret = flow ? (firing ? 160 : 115) : null;
+    R.boiler = !flow && S.burner && !lowWater && blowerHz >= 25 ? 200 : firing ? 180 : 120;
     R.press = 12;
   } else {
     R.steam = firing ? 2 : 0;
@@ -196,13 +248,80 @@ function sim() {
     R.level = lowWater ? 'LOW' : 'Normal';
     R.cond = firing ? 'Returning' : 'Stopped';
   }
-  return { hw, lowWater, firing, status, cls, R };
+  return { hw, lowWater, firing, status, cls, R, blowerHz, pumpHz, flow };
 }
+
+/* =====================================================================
+   VARIABLE FREQUENCY DRIVES
+   Each drive shows what its keypad would: output Hz, speed, current,
+   voltage, power, DC bus, speed reference and heatsink temperature.
+   Pumps and fans follow the affinity laws, so power goes with the cube
+   of speed. Numbers are teaching-level, not from one maker's drive.
+   ===================================================================== */
+const VFD_BUS = 650;   // a 480V drive rectifies the line to about 650 VDC
+function vfdHz(d) {
+  if (d.mode === 'OFF') return 0;
+  if (d.mode === 'HAND') return d.handHz;
+  return d.autoHz();
+}
+function vfdRead(d) {
+  const hz = vfdHz(d), f = hz / 60, run = hz > 0;
+  const amps = run ? d.fla * (0.3 + 0.62 * f * f) : 0;
+  return {
+    hz, f, run, amps,
+    rpm: Math.round(d.rpm * f), pct: Math.round(f * 100),
+    volts: run ? Math.round(460 * f) : 0,
+    kw: run ? d.hp * 0.746 / 0.91 * 0.85 * f * f * f : 0,
+    powerPct: Math.round(f * f * f * 100),
+    sink: Math.round(30 + 14 * amps / d.fla),
+    ref: d.mode === 'AUTO' ? `BMS 0-10V: ${(hz / 6).toFixed(1)} V` : d.mode === 'HAND' ? 'Keypad' : 'None'
+  };
+}
+function vfdCard(d) {
+  const v = vfdRead(d);
+  const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : ['STOP', 'idle'];
+  const row = (l, val) => `<div><span>${l}</span><b>${val}</b></div>`;
+  return `<div class="vfd" data-drive="${d.id}">
+    <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+    <div class="vfd-lcd"><div class="vfd-hz">${v.hz.toFixed(1)}<small> Hz</small></div>
+      <div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
+    <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}</div>
+    ${d.mode === 'HAND' ? `<div class="vfd-spd"><button onclick="vfdNudge('${d.id}', -5)" aria-label="Slower">▼ Slower</button><span>Set to ${d.handHz} Hz</span><button onclick="vfdNudge('${d.id}', 5)" aria-label="Faster">▲ Faster</button></div>` : ''}
+    <div class="vfd-note">${d.note(v)}</div>
+    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Minimum speed set to ${d.minHz} Hz.</div>
+  </div>`;
+}
+function renderVFDs() {
+  const el = document.getElementById('vfds');
+  if (!el) return;
+  el.innerHTML = `<h3>Variable frequency drives (VFDs)</h3><div class="vfd-intro">Each drive turns 60 Hz power into whatever frequency the motor needs, so it can run slower and save energy. Press HAND to set the speed yourself, AUTO to let the BMS run it, or OFF to stop it.</div><div class="vfd-row">` +
+    drives().map(vfdCard).join('') + '</div>' + (vfdExtraNote() ? `<div class="vfd-intro">${vfdExtraNote()}</div>` : '');
+}
+function vfdMode(id, m) {
+  const d = DRIVE[id];
+  if (m === 'HAND' && d.mode !== 'HAND') d.handHz = Math.max(d.minHz, Math.round((vfdHz(d) || 45) / 5) * 5);
+  d.mode = m;
+  syncDrives();
+  draw();
+}
+function vfdNudge(id, step) {
+  const d = DRIVE[id];
+  d.handHz = Math.max(d.minHz, Math.min(60, d.handHz + step));
+  draw();
+}
+const affinity = v => v.run ? ` At ${v.pct}% speed it uses about ${v.powerPct}% of its full-speed power, because pump and fan power goes with the cube of speed.` : '';
 
 /* =====================================================================
    PART TEXT
    ===================================================================== */
 const COMMON = {
+  vfd: { name: 'Variable frequency drive (VFD)', short: 'VFD',
+    summary: 'Runs a motor at any speed by changing the frequency of its power. The number beside each motor is its drive\'s output in Hz.',
+    learn: [['What it does', 'The drive turns 480V 60 Hz power into DC (about 650 VDC on its bus), then switches it back into AC at whatever frequency the motor needs. Motor speed follows the frequency: 60 Hz is full speed, 30 Hz is half.'],
+      ['On a boiler', 'The burner blower\'s drive lets the flame safeguard purge at full speed, then match the air to the firing rate. That saves power and keeps the fuel-to-air mix right. The hot water pump\'s drive slows down as the building\'s valves close.'],
+      ['HAND, OFF, AUTO', 'In AUTO the controls start the drive and send its speed, usually as a 0-10V or 4-20mA signal. HAND runs it from the keypad. OFF stops it.'],
+      ['What the keypad shows', 'Output frequency, motor speed, output current and voltage, motor power, DC bus voltage, the speed reference and the heatsink temperature. Faults like overcurrent, overvoltage or a lost speed signal show there too.'],
+      ['Safety', 'The DC bus stays charged for several minutes after the power is off. Wait for the time on the drive\'s label and measure the bus before touching anything inside.']] },
   boiler: { name: 'Boiler', short: 'BLR',
     summary: () => S.type === 'fire'
       ? 'A fire-tube boiler: hot gases from the burner pass through tubes, and the water surrounds them.'
@@ -335,7 +454,7 @@ function draw() {
   g += `<g class="comp" data-c="gas"><rect class="body" x="120" y="508" width="50" height="24" rx="4" fill="#fdd835" stroke="${OUT}" stroke-width="2.5"/>${txt(145, 548, 'GAS TRAIN', 10)}</g>`;
   // burner
   g += `<g class="comp" data-c="burner"><rect class="body" x="230" y="400" width="70" height="60" rx="8" fill="#546e7a" stroke="${OUT}" stroke-width="3"/>`;
-  g += `<circle cx="252" cy="430" r="14" fill="#cfd8dc" stroke="${OUT}" stroke-width="2"/><g class="${P.firing ? 'spin' : ''}"><path d="M252 418 V442 M240 430 H264" stroke="${OUT}" stroke-width="3"/></g>`;
+  g += `<circle cx="252" cy="430" r="14" fill="#cfd8dc" stroke="${OUT}" stroke-width="2"/><g class="${P.blowerHz > 0 ? 'spin' : ''}"><path d="M252 418 V442 M240 430 H264" stroke="${OUT}" stroke-width="3"/></g>`;
   if (P.firing) g += `<path class="flame" d="M302 430 C 315 412, 330 418, 340 412 C 332 426, 338 438, 340 448 C 330 442, 315 448, 302 430 Z" fill="#ff9800" stroke="#e65100" stroke-width="2"/>`;
   g += tagT(265, 392, 'BURNER', 70) + '</g>';
   g += boilerBody(P);
@@ -347,7 +466,7 @@ function draw() {
     g += `<g class="comp" data-c="relief"><rect class="body" x="318" y="214" width="22" height="22" rx="4" fill="#ffca28" stroke="${OUT}" stroke-width="2.5"/><line x1="329" y1="236" x2="329" y2="250" stroke="${OUT}" stroke-width="3"/>${txt(312, 210, 'RELIEF', 9, 'currentColor', 800, 'end')}</g>`;
     g += `<g class="comp" data-c="separator"><rect class="body" x="600" y="140" width="40" height="40" rx="8" fill="#b0bec5" stroke="${OUT}" stroke-width="2.5"/>${txt(620, 132, 'AIR SEP', 9)}</g>`;
     g += `<g class="comp" data-c="tank"><line x1="620" y1="180" x2="620" y2="214" stroke="${OUT}" stroke-width="3"/><rect class="body" x="596" y="214" width="48" height="70" rx="22" fill="#e0e0e0" stroke="${OUT}" stroke-width="2.5"/>${txt(620, 300, 'EXP TANK', 9)}</g>`;
-    g += `<g class="comp" data-c="pump"><circle class="body" cx="658" cy="500" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/><g class="${S.pump ? 'spin' : ''}"><path d="M658 486 V514 M644 500 H672" stroke="#fff" stroke-width="3"/></g>${tagT(658, 474, 'CIRCULATOR', 90)}</g>`;
+    g += `<g class="comp" data-c="pump"><circle class="body" cx="658" cy="500" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/><g class="${P.pumpHz > 0 ? 'spin' : ''}"><path d="M658 486 V514 M644 500 H672" stroke="#fff" stroke-width="3"/></g>${tagT(658, 474, 'CIRCULATOR', 90)}</g>`;
     g += `<g class="comp" data-c="load"><rect class="body" x="780" y="130" width="120" height="160" rx="8" fill="#ffccbc" stroke="${OUT}" stroke-width="3"/>`;
     for (let y = 146; y < 280; y += 12) g += `<line x1="792" y1="${y}" x2="888" y2="${y}" stroke="#d84315" stroke-width="3"/>`;
     g += tagT(840, 122, 'HEATING COILS', 116) + '</g>';
@@ -369,9 +488,15 @@ function draw() {
     g += txt(800, 445, 'condensate', 11, 'var(--cond)', 800, 'start');
   }
 
+  // Drive readouts beside each motor on a VFD
+  const hzTag = (x, y, d, hz) => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="middle">${d.tag} ${hz.toFixed(0)} Hz</text></g>`;
+  g += hzTag(265, 478, DRIVE.blower, P.blowerHz);
+  if (P.hw) g += hzTag(658, 540, DRIVE.pump, P.pumpHz);
+
   const svg = document.getElementById('plant');
   svg.innerHTML = g;
   svg.querySelectorAll('.comp').forEach(wireComp);
+  renderVFDs();
   if (tourIdx >= 0 && TOUR()[tourIdx]) highlight(TOUR()[tourIdx].c);
 
   // side panel
@@ -394,8 +519,12 @@ function draw() {
     ? r('Supply water', R.supply === null ? 'no flow' : R.supply + '°F') + r('Return water', R.ret === null ? 'no flow' : R.ret + '°F') + r('Boiler water', R.boiler + '°F') + r('System pressure', R.press + ' psi') + r('Burner', P.firing ? 'Firing' : 'Off')
     : r('Steam pressure', R.steam + ' psi') + r('Water level', R.level) + r('Condensate', R.cond) + r('Burner', P.firing ? 'Firing' : 'Off');
 }
-function toggle(k) { S[k] = !S[k]; draw(); }
-function setMode(m) { S.mode = m; S.pump = true; S.burner = true; S.lwcoTest = false; if (tourIdx >= 0) { tourIdx = 0; showTour(); } draw(); }
+function toggle(k) {
+  if (k === 'pump' && S.mode === 'hw') { DRIVE.pump.mode = DRIVE.pump.mode === 'OFF' ? 'AUTO' : 'OFF'; syncDrives(); }
+  else S[k] = !S[k];
+  draw();
+}
+function setMode(m) { S.mode = m; S.pump = true; DRIVE.pump.mode = 'AUTO'; S.burner = true; S.lwcoTest = false; if (tourIdx >= 0) { tourIdx = 0; showTour(); } draw(); }
 function setType(t) { S.type = t; draw(); }
 let lwcoTimer = null;
 function lwcoTest() {
@@ -506,7 +635,7 @@ function cycleTheme() {
 }
 if (mq && mq.addEventListener) mq.addEventListener('change', applyTheme);
 
-Object.assign(window, { toggle, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR });
+Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR });
 if (!canHover()) document.getElementById('hint').textContent = 'Tap any part for a quick summary. Tap it again to learn more.';
 applyTheme();
 draw();
