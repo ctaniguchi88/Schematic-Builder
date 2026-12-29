@@ -139,6 +139,12 @@ function sbRefText(P, hz) {
 // True when the motor's current is past what 99.06 says it can carry
 const sbOverloaded = (P, amps) => amps > P['99.06'] * 1.1;
 
+// Straight to the other look, using the page's own theme button so its setting stays in step
+function sbThemeFlip() {
+  const was = document.documentElement.dataset.theme;
+  for (let i = 0; i < 3 && document.documentElement.dataset.theme === was; i++) cycleTheme();
+}
+
 // The parameter menu, the same on the cabinet and the plant pages
 function sbParamMenu(id, opts) {
   const e = opts.equip || SB_EQUIPMENT[id] || {};
@@ -148,22 +154,27 @@ function sbParamMenu(id, opts) {
     host.addEventListener('click', ev => { if (ev.target === host) sbParamClose(); });
     document.body.appendChild(host);
     const st = document.createElement('style');
-    st.textContent = `#sb-params{display:none;position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:12px}
+    // Dark unless the page is in its light theme
+    st.textContent = `#sb-params{--pm-bg:#2e2e38;--pm-in:#1b1b23;--pm-btn:#3f3f4e;--pm-line:#4a4a5a;--pm-edge:#6d6d80;--pm-text:#fff;--pm-soft:#c4c4d2;--pm-id:#82b7ff;--pm-chg:#ffb74d;color-scheme:dark}
+html[data-theme="light"] #sb-params{--pm-bg:#fff;--pm-in:#fff;--pm-btn:#eceff1;--pm-line:#ddd;--pm-edge:#bbb;--pm-text:#1b1b1b;--pm-soft:#555;--pm-id:#1565c0;--pm-chg:#bf4600;color-scheme:light}
+#sb-params{display:none;position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:12px}
 #sb-params.show{display:flex}
-#sb-params .pm{background:#fff;color:#1b1b1b;border-radius:12px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:inherit}
-#sb-params .pm-h{padding:12px 14px 8px;border-bottom:1px solid #ddd}
-#sb-params .pm-h b{font-size:.95rem}#sb-params .pm-h div{font-size:.72rem;color:#555;margin-top:3px;line-height:1.35}
+#sb-params .pm{background:var(--pm-bg);color:var(--pm-text);border-radius:12px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:inherit}
+#sb-params .pm-h{padding:12px 14px 8px;border-bottom:1px solid var(--pm-line)}
+#sb-params .pm-h b{font-size:.95rem}#sb-params .pm-h div{font-size:.72rem;color:var(--pm-soft);margin-top:3px;line-height:1.35}
+#sb-params .pm-t{float:right;width:auto;margin:-3px 0 6px 10px;padding:6px 11px;border-radius:8px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid var(--pm-edge);background:var(--pm-btn);color:var(--pm-text)}
+#sb-params .pm-t .d,html[data-theme="light"] #sb-params .pm-t .l{display:none}html[data-theme="light"] #sb-params .pm-t .d{display:inline}
 #sb-params .pm-b{overflow-y:auto;padding:4px 14px 10px}
-#sb-params h4{margin:12px 0 2px;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:#37474f}
-#sb-params h4 small{text-transform:none;letter-spacing:0;font-weight:400;color:#666;margin-left:6px}
-#sb-params .pr{display:grid;grid-template-columns:52px 1fr 120px;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px dashed #e3e3e3}
-#sb-params .pr code{font-weight:800;font-size:.78rem;color:#1565c0}
+#sb-params h4{margin:12px 0 2px;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--pm-text)}
+#sb-params h4 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--pm-soft);margin-left:6px}
+#sb-params .pr{display:grid;grid-template-columns:52px 1fr 120px;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--pm-line)}
+#sb-params .pr code{font-weight:800;font-size:.78rem;color:var(--pm-id)}
 #sb-params .pr span{font-size:.78rem;font-weight:700}
-#sb-params .pr.chg span::after{content:' • changed';color:#e65100;font-weight:700;font-size:.68rem}
-#sb-params .pr input,#sb-params .pr select{width:100%;padding:5px 6px;font-size:.8rem;border:1px solid #bbb;border-radius:6px;background:#fff;color:#1b1b1b}
-#sb-params .pr p{grid-column:2/4;margin:0;font-size:.7rem;color:#555;line-height:1.35}
-#sb-params .pm-f{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #ddd}
-#sb-params .pm-f button{flex:1;margin:0;justify-content:center;padding:9px;border-radius:8px;font-weight:800;cursor:pointer;border:1px solid #bbb;background:#eceff1;color:#1b1b1b}
+#sb-params .pr.chg span::after{content:' • changed';color:var(--pm-chg);font-weight:700;font-size:.68rem}
+#sb-params .pr input,#sb-params .pr select{width:100%;padding:5px 6px;font-size:.8rem;border:1px solid var(--pm-edge);border-radius:6px;background:var(--pm-in);color:var(--pm-text)}
+#sb-params .pr p{grid-column:2/4;margin:0;font-size:.7rem;color:var(--pm-soft);line-height:1.35}
+#sb-params .pm-f{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--pm-line)}
+#sb-params .pm-f button{flex:1;margin:0;justify-content:center;padding:9px;border-radius:8px;font-weight:800;cursor:pointer;border:1px solid var(--pm-edge);background:var(--pm-btn);color:var(--pm-text)}
 #sb-params .pm-f button.go{background:#1565c0;color:#fff;border-color:#1565c0}
 @media (max-width:520px){#sb-params{padding:0;align-items:flex-end}#sb-params .pm{max-height:92vh;border-radius:12px 12px 0 0}#sb-params .pr{grid-template-columns:46px 1fr 104px}}`;
     document.head.appendChild(st);
@@ -174,7 +185,7 @@ function sbParamMenu(id, opts) {
     ? `<select data-p="${p.id}">${p.opts.map(o => `<option${P[p.id] === o ? ' selected' : ''}>${o}</option>`).join('')}</select>`
     : `<input type="number" data-p="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${P[p.id]}" inputmode="decimal">`;
   host.innerHTML = `<div class="pm" role="dialog" aria-modal="true" aria-label="Drive parameters">
-    <div class="pm-h"><b>⚙️ ${opts.title} parameters</b><div>Numbered the way ABB numbers them on its ACH580 HVAC drives. Changes take effect right away. Try setting 99.06 below the nameplate, or 30.13 too low for the flow switch.</div></div>
+    <div class="pm-h"><button class="pm-t" onclick="sbThemeFlip()" title="Switch between light and dark"><span class="l">☀️ Light mode</span><span class="d">🌙 Dark mode</span></button><b>⚙️ ${opts.title} parameters</b><div>Numbered the way ABB numbers them on its ACH580 HVAC drives. Changes take effect right away. Try setting 99.06 below the nameplate, or 30.13 too low for the flow switch.</div></div>
     <div class="pm-b">${SB_PARAM_GROUPS.map(([g, name, about]) => `<h4>${g} ${name}<small>${about}</small></h4>` +
       SB_PARAMS.filter(p => p.id.startsWith(g + '.')).map(p => `<div class="pr${P[p.id] !== D[p.id] ? ' chg' : ''}" data-row="${p.id}"><code>${p.id}</code><span>${p.name}${p.unit ? ` (${p.unit})` : ''}</span>${field(p)}<p>${p.help}</p></div>`).join('')).join('')}</div>
     <div class="pm-f"><button onclick="sbParamReset()">↺ Back to defaults</button><button class="go" onclick="sbParamClose()">Done</button></div></div>`;

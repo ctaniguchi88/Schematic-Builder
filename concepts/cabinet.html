@@ -682,7 +682,7 @@
 <body>
 
 <!-- The plant equipment list, shared with the chiller and boiler pages -->
-<script src="../equipment.js?v=19"></script>
+<script src="../equipment.js?v=21"></script>
 
 <!-- ========== Left: component library ========== -->
 <div id="sidebar">
@@ -2365,6 +2365,8 @@ if (themeMq) {
   if (themeMq.addEventListener) themeMq.addEventListener('change', applyTheme);
   else if (themeMq.addListener) themeMq.addListener(applyTheme);
 }
+// Picked on another page, or on the plant page this cabinet is open in
+addEventListener('storage', e => { if (e.key === 'sb-theme') { themePref = e.newValue || 'auto'; applyTheme(); } });
 
 /* =====================================================================
    TRAINING MODE: guided lessons

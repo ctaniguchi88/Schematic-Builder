@@ -2363,6 +2363,8 @@ if (themeMq) {
   if (themeMq.addEventListener) themeMq.addEventListener('change', applyTheme);
   else if (themeMq.addListener) themeMq.addListener(applyTheme);
 }
+// Picked on another page, or on the plant page this cabinet is open in
+addEventListener('storage', e => { if (e.key === 'sb-theme') { themePref = e.newValue || 'auto'; applyTheme(); } });
 
 /* =====================================================================
    TRAINING MODE: guided lessons
