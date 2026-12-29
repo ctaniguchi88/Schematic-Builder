@@ -24,7 +24,9 @@ function liveTick() {
     // Close a third of the gap each second, then wobble a little around the target
     let v = Math.abs(gap) < Math.pow(10, -r.d) / 2 ? r.t : r.ramp ? c + Math.sign(gap) * Math.min(Math.abs(gap), gap > 0 ? r.ramp.up : r.ramp.down) : c + gap / 3;
     LIVE.cur[k] = v;
-    const shown = v + (r.w && r.t !== 0 ? (Math.random() - 0.5) * 2 * r.w : 0);
+    // No wobble near zero, and a reading that can't go below zero never shows below zero
+    let shown = v + (r.w && Math.abs(r.t) > 5 * r.w ? (Math.random() - 0.5) * 2 * r.w : 0);
+    if (r.t >= 0 && shown < 0) shown = 0;
     document.querySelectorAll(`[data-live="${k}"]`).forEach(el => { el.textContent = (Math.abs(shown) < Math.pow(10, -r.d) / 2 ? 0 : shown).toFixed(r.d) + r.u; });
   });
 }
@@ -122,7 +124,7 @@ function cabTabs() {
   const el = document.getElementById('cab-tabs');
   if (!el) return;
   el.innerHTML = CAB.list().filter(d => d.equip && (!d.only || d.only())).map(d =>
-    `<button class="${CAB.id === d.equip ? 'on' : ''}" onclick="openCab('${d.equip}')">${d.tag} · ${d.name}</button>`).join('');
+    `<button class="${CAB.id === d.equip ? 'on' : ''}" onclick="openCab('${d.equip}')" title="${d.name}">${d.tag} · ${SB_EQUIPMENT[d.equip].short}</button>`).join('');
 }
 function openCab(id, scroll = true) {
   const panel = document.getElementById('cab-panel'), fr = document.getElementById('cab-frame');
