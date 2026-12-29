@@ -78,6 +78,7 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 
 - Work on a branch. Ask before opening a pull request and before each merge, and walk the owner through reviewing it.
 - Before handing over a UI change, check it in a real browser at desktop and phone sizes for clutter, overlap, clipped controls and script errors. Phone checks need touch emulation, since some code runs only when there's no hover.
+- Keep the whole site consistent. A change to something that appears in more than one place goes everywhere it applies (cabinet, chiller, boiler), and gets checked on each page.
 - Batch related fixes into one pull request.
 - Say plainly what wasn't tried in a real browser and which values are typical rather than from a real plant.
 

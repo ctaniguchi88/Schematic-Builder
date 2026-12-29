@@ -132,7 +132,7 @@ function cabTabs() {
 function openCab(id, scroll = true) {
   const panel = document.getElementById('cab-panel'), fr = document.getElementById('cab-frame');
   if (!panel || !fr || typeof SB_EQUIPMENT === 'undefined' || !SB_EQUIPMENT[id]) { location.href = sbCabinetUrl(id); return false; }
-  if (CAB.id !== id) { CAB.id = id; fr.src = sbCabinetUrl(id) + '&embed=1'; }
+  if (CAB.id !== id) { CAB.id = id; fr.src = sbCabinetUrl(id) + '&embed=1&t=' + Date.now(); }   // the time makes the browser fetch the current cabinet, not one it saved before an update
   document.body.classList.add('cab-open');
   cabTabs();
   if (scroll && getComputedStyle(panel).position !== 'fixed' && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
