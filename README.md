@@ -83,6 +83,22 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 - Pump speed sets the flow, so running the chilled water pump fast in HAND shows low delta T.
 - The numbers are for a generic 300-ton chiller (720 gpm chilled water, 900 gpm condenser water), not one maker's equipment.
 
+## Drive parameters
+Every drive has a **⚙️ Params** key on its card on the chiller and boiler pages, and **⚙️ Drive parameters** in its cabinet. Both open the same settings, numbered and named the way ABB numbers them on its ACH580 HVAC drives (the ACS580 family shares the layout), so they match what you'd scroll to on a real keypad. The defaults are this trainer's typical start-up values, not ABB's factory settings.
+
+| Parameter | What it changes here |
+|---|---|
+| 99.06 to 99.10 Motor data | Nameplate amps, volts, Hz, rpm and hp. Set 99.06 below the motor's current and the drive trips on motor overload. |
+| 30.13 / 30.14 Minimum / maximum frequency | The slowest and fastest the drive will run, in HAND and AUTO. Set 30.13 too low and a pump can't prove flow. |
+| 23.12 / 23.13 Acceleration / deceleration time 1 | How fast the keypad's Hz ramps up and down. |
+| 21.03 Stop mode | Coast drops the output at once; Ramp slows down on 23.13. |
+| 28.11 Ext1 frequency ref1 | AI1 (a wired 0-10V or 4-20mA signal) or EFB ref1 (BACnet). The keypad shows the signal. |
+| 28.51 to 28.53 Critical frequency 1 | A band of speeds the drive won't stay in, like a tower fan's resonance. |
+| 12.15, 12.17, 12.18 AI1 | Volts or mA, and the signal that means minimum and maximum speed. |
+| 31.12, 31.14, 31.16 Autoreset | Whether the drive resets a fault by itself, how many times, and after how long. |
+
+A drive fault now stays latched after its cause is fixed, as on a real drive: press OFF to reset it, or turn on autoreset. Parameter names come from ABB's ACH580 HVAC control program firmware manual (3AXD50000027537) and the ACS580 and ACQ580 firmware manuals. 99.07 and 28.52 to 28.53 follow the same numbering but weren't seen on a manual page.
+
 ## Each motor's cabinet beside the drawing
 On a big screen (1400 px wide or more), the chiller and boiler pages open the first motor's cabinet right beside the drawing. Tabs switch between that page's motors, and **🧰 Open its cabinet** on a drive's card opens it there too. On a smaller screen the cabinet opens under the drawing when you ask for it. Turn off the disconnect, blow a fuse or take a part out from the parts list, and the pump or fan on the drawing stops at once. New equipment gets this the same way once it's in `equipment.js`.
 

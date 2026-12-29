@@ -7,13 +7,14 @@
    ===================================================================== */
 const LIVE = { cur: {}, reg: {}, on: true, timer: null };
 // A live number. tag is 'span' for the side panel and 'tspan' inside the SVG drawing.
-function lv(key, target, digits = 0, wobble = 0, unit = '', tag = 'span') {
+function lv(key, target, digits = 0, wobble = 0, unit = '', tag = 'span', ramp = null) {
   if (typeof target !== 'number' || !isFinite(target)) { delete LIVE.cur[key]; delete LIVE.reg[key]; return String(target); }
   if (LIVE.cur[key] === undefined) LIVE.cur[key] = target;
-  LIVE.reg[key] = { t: target, d: digits, w: wobble, u: unit };
+  LIVE.reg[key] = { t: target, d: digits, w: wobble, u: unit, ramp };
   return `<${tag} data-live="${key}">${liveFmt(key, LIVE.cur[key])}</${tag}>`;
 }
 const lvt = (key, target, digits, wobble, unit) => lv(key, target, digits, wobble, unit, 'tspan');
+// A ramp moves at a set rate (units a second) instead of easing, the way a drive ramps its output
 function liveFmt(key, v) { const r = LIVE.reg[key]; return (r ? v.toFixed(r.d) : String(v)) + (r ? r.u : ''); }
 function liveTick() {
   if (!LIVE.on) return;
@@ -21,7 +22,7 @@ function liveTick() {
     const r = LIVE.reg[k], c = LIVE.cur[k];
     const gap = r.t - c;
     // Close a third of the gap each second, then wobble a little around the target
-    let v = Math.abs(gap) < Math.pow(10, -r.d) / 2 ? r.t : c + gap / 3;
+    let v = Math.abs(gap) < Math.pow(10, -r.d) / 2 ? r.t : r.ramp ? c + Math.sign(gap) * Math.min(Math.abs(gap), gap > 0 ? r.ramp.up : r.ramp.down) : c + gap / 3;
     LIVE.cur[k] = v;
     const shown = v + (r.w && r.t !== 0 ? (Math.random() - 0.5) * 2 * r.w : 0);
     document.querySelectorAll(`[data-live="${k}"]`).forEach(el => { el.textContent = (Math.abs(shown) < Math.pow(10, -r.d) / 2 ? 0 : shown).toFixed(r.d) + r.u; });

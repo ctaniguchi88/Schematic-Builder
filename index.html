@@ -1505,15 +1505,25 @@ function solve() {
     if (has('vfd') && !has('starter')) {
       const ins = ['vfd.L1', 'vfd.L2', 'vfd.L3'].map(id => ac.get(net(id))).filter(a => a && a.direct && a.g === 'sys' && cAbs(a.v) > 200);
       const powered = ins.length > 0;
-      const fault = powered && ins.length < 3 ? 'F003 INPUT PHASE LOSS' : null;
+      const V = S.vfd, P = cabParams();
+      const ask = V.mode === 'HAND' ? V.handHz : V.autoHz;
+      const want0 = powered && (V.mode === 'HAND' || (V.mode === 'AUTO' && net('vfd.DI1') === net('vfd.24V')));
+      const hz0 = want0 ? sbLimitHz(P, ask) : 0;
+      // The drive's motor protection works from 99.06: past it, the drive trips on motor overload
+      const live = powered && ins.length < 3 ? 'INPUT PHASE LOSS' : hz0 > 0 && S.motorFLA * (0.3 + 0.62 * (hz0 / 60) ** 2) / 0.92 > P['99.06'] * 1.1 ? 'MOTOR OVERLOAD' : null;
+      // A fault stays latched after its cause is gone, until someone resets it (OFF) or autoreset does
+      if (!powered) V.latched = null;           // no power, no fault memory in this trainer
+      else if (live && V.latched !== live) { V.latched = live; V.tripTries = V.tripTries || 0; }
+      if (V.latched && !live) cabAutoreset(P);
+      if (V.latched && V.latched === live) cabAutoreset(P, true);
+      const fault = V.latched;
       const runCmd = net('vfd.DI1') === net('vfd.24V');
-      const V = S.vfd;
       const want = powered && !fault && (V.mode === 'HAND' || (V.mode === 'AUTO' && runCmd));
-      const hz = want ? (V.mode === 'HAND' ? V.handHz : V.autoHz) : 0;
+      const hz = want ? hz0 : 0;
       const run = want && hz > 0;   // in AUTO at 0 Hz the drive is waiting for the plant to ask for speed
       if (run) PHASES.forEach((p, i) => setAC(net('vfd.T' + (i + 1)), cScale(p, hz / 60), 'sys'));
-      if (powered && !fault) dc.set(net('vfd.24V'), { v: 24, g: 'vfd24' });
-      vfdOut = { powered, fault, runCmd, run, hz };
+      if (powered && fault !== 'INPUT PHASE LOSS') dc.set(net('vfd.24V'), { v: 24, g: 'vfd24' });
+      vfdOut = { powered, fault, liveFault: live, runCmd, run, hz };
     }
 
     // Motor windings: a dead phase is backfed from the live ones
@@ -1618,7 +1628,8 @@ function solve() {
       if (V.bus < 5) { V.bus = 0; V.busFrom = null; }
     }
     if (V.bus > 0) { res.dc.set(res.net('vfd.DC+'), { v: V.bus, g: 'vfdbus' }); res.dc.set(res.net('vfd.DC-'), { v: 0, g: 'vfdbus' }); }
-    V.out = { ...vo, rpm: Math.round(S.motorRPM * f), amps: motorI[0], volts: vo.run ? Math.round(460 * f) : 0, kw, bus: V.bus };
+    const P = cabParams();
+    V.out = { ...vo, rpm: Math.round(P['99.09'] * vo.hz / P['99.08']), amps: motorI[0], volts: vo.run ? Math.round(Math.min(P['99.07'], P['99.07'] * vo.hz / P['99.08'])) : 0, kw, bus: V.bus, ref: vo.run && S.vfd.mode === 'AUTO' ? sbRefText(P, vo.hz) : '' };
     // while the bus bleeds down, keep the meter and the charge light current
     if (V.bus > 0 && !vo.powered && !vfdBleedTimer) vfdBleedTimer = setInterval(() => { refresh(); }, 1000);
     if ((V.bus === 0 || vo.powered) && vfdBleedTimer) { clearInterval(vfdBleedTimer); vfdBleedTimer = null; }
@@ -1936,6 +1947,21 @@ function toggleComponent(k) {
   refresh();
 }
 
+// This cabinet's drive settings (equipment.js): its equipment's, or a plain build's own
+const cabParamId = () => (S.equip ? S.equip : '_cabinet');
+const cabParams = () => sbParams(cabParamId(), S.equip && hasEquipment() ? SB_EQUIPMENT[S.equip] : { fla: S.motorFLA, hp: S.motorHP, rpm: S.motorRPM, minHz: 10 });
+let cabResetTimer = null;
+// With 31.12 on, the drive resets itself 31.16 seconds after the cause is gone, up to 31.14 times.
+// A fault whose cause is still there trips again right after each try.
+function cabAutoreset(P, stillThere) {
+  const V = S.vfd;
+  if (P['31.12'] !== 'All faults' || (V.tripTries || 0) >= P['31.14'] || cabResetTimer) return;
+  cabResetTimer = setTimeout(() => { cabResetTimer = null; V.tripTries = (V.tripTries || 0) + 1; V.latched = null; refresh(); }, P['31.16'] * 1000);
+}
+function openCabParams() {
+  const E = S.equip && hasEquipment() ? SB_EQUIPMENT[S.equip] : null;
+  sbParamMenu(cabParamId(), { title: E ? `${E.tag} ${E.name}` : 'Cabinet VFD', equip: E || { fla: S.motorFLA, hp: S.motorHP, rpm: S.motorRPM, minHz: 10 }, onChange: () => { S.vfd.tripTries = 0; refresh(); } });
+}
 function zoneAction(a) {
   if (wireLockout() && a === 'disc') { wmMessage('info', 'The feeder stays locked out until every wire is in. Finish the wiring, then switch the disconnect on to test it.'); return; }
   if (!lessonAllowsZone(a)) return;
@@ -1948,12 +1974,12 @@ function zoneAction(a) {
   else if (a === 'bms') S.bmsRun = !S.bmsRun;
   else if (a === 'ol') S.olTripped = !S.olTripped;
   else if (a === 'vfdHand') S.vfd.mode = 'HAND';
-  else if (a === 'vfdOff') S.vfd.mode = 'OFF';
+  else if (a === 'vfdOff') { S.vfd.mode = 'OFF'; S.vfd.latched = null; S.vfd.tripTries = 0; }   // OFF also resets a fault
   else if (a === 'vfdAuto') S.vfd.mode = 'AUTO';
   else if (a === 'vfdUp' || a === 'vfdDown') {
     if (S.vfd.mode !== 'HAND') { showNote('VFD SPEED', 'The speed keys work in HAND. In AUTO the BMS sets the speed.', ''); return; }
-    const minHz = S.equip && hasEquipment() ? SB_EQUIPMENT[S.equip].minHz : 10;
-    S.vfd.handHz = Math.max(minHz, Math.min(60, S.vfd.handHz + (a === 'vfdUp' ? 5 : -5)));
+    const P = cabParams();
+    S.vfd.handHz = Math.max(P['30.13'], Math.min(P['30.14'], S.vfd.handHz + (a === 'vfdUp' ? 5 : -5)));
   }
   refresh();
 }
@@ -3746,6 +3772,7 @@ function leaveEquipment() {
 function resetEquipment() {
   const id = S.equip;
   if (!id) return;
+  S.vfd.latched = null; S.vfd.tripTries = 0;
   sbSave(id, { panel: { discOn: true, mccbOn: true, fuseOk: [true, true, true], cptFuseOk: [true, true], bmsRun: true }, mode: 'AUTO', handHz: 45 });
   openEquipment(id);
 }
@@ -3782,7 +3809,8 @@ function equipChecklist() {
   if (has('vfd') && !has('starter')) {
     add(o.powered, 'The drive has power', 'The drive is dark: power isn\'t reaching L1, L2 and L3.',
       'Measure 480V at the drive\'s input before you condemn the drive. Most "dead drives" are an open fuse or breaker upstream.', true, 'The drive has no power');
-    add(!o.fault, 'The drive has no fault', `The drive tripped: ${o.fault}. Fix the cause, then press OFF to reset it.`,
+    add(!o.fault, 'The drive has no fault', o.liveFault === 'MOTOR OVERLOAD' ? `The drive tripped on motor overload. 99.06 Motor nominal current is set to ${cabParams()['99.06']} A, below what this ${S.motorFLA} A motor draws. Set it to the nameplate in ⚙️ Drive parameters, then press OFF to reset.`
+        : o.liveFault ? `The drive tripped on ${o.fault.toLowerCase()}. Fix the cause, then press OFF to reset it.` : `The drive tripped on ${String(o.fault).toLowerCase()} and the cause is gone, but a drive holds its fault until someone resets it. Press OFF, then AUTO.`,
       'Write the fault code down before you reset. The drive\'s fault log tells the next tech what happened.', true, `The drive tripped on ${o.fault}`);
     add(V.mode !== 'OFF', 'The drive is in HAND or AUTO', 'Press AUTO on the drive\'s keypad so the BMS can run it, or HAND to run it yourself.',
       'Leave drives in AUTO unless you\'re testing. A drive left in HAND keeps running when the plant\'s controls think it\'s off.', true, 'The drive is in OFF');
@@ -3840,7 +3868,7 @@ function renderEquipment() {
   h += '<ol class="step-list equip-list">' + L.map(x => `<li class="${x.ok ? 'done' : x === first ? 'now' : ''}${!x.ok && !x.block ? ' rec' : ''}">${x.label}${!x.ok && !x.block ? ' <i>(recommended)</i>' : ''}</li>`).join('') + '</ol>';
   if (plant && plant.status) h += `<div class="equip-plant ${plant.cls || ''}"><b>On the ${E.plantName}:</b> ${plant.status}</div>`;
   h += `<div class="equip-field">${E.downstream}</div>`;
-  h += `<div class="lesson-tools"><button onclick="resetEquipment()">↺ Put it back to normal</button><button class="no-embed" onclick="leaveEquipment()">✕ Leave this cabinet</button></div>`;
+  h += `<div class="lesson-tools"><button onclick="openCabParams()">⚙️ Drive parameters</button><button onclick="resetEquipment()">↺ Put it back to normal</button><button class="no-embed" onclick="leaveEquipment()">✕ Leave this cabinet</button></div>`;
   v.innerHTML = h;
   updateSheetLabel();
 }
