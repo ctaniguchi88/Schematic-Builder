@@ -3,7 +3,7 @@
 An interactive 480V control cabinet for practicing safe multimeter checks. Open `index.html` in a browser, or view it on GitHub Pages.
 
 ## What you can do
-- Load a **Chiller Pump Starter** or **Boiler & BMS** panel, or add and remove parts one at a time. The panel wires itself the way it's landed in the field.
+- Open the cabinet for a piece of plant equipment, or add and remove parts one at a time. The panel wires itself the way it's landed in the field.
 - Click any part for a **close-up** that shows each terminal and where its wires land.
 - Drag the **red and black leads** (mouse or touch) onto terminals to read AC volts, DC volts or ohms.
 - Switch to **clamp** mode and click a wire to read its current.
@@ -32,13 +32,25 @@ Press **🔧 Wire it yourself** in the toolbar and pick a panel: the chiller pum
 - **Theme** follows your device's light or dark setting. Press it to pick light or dark yourself.
 
 ## VFD in the cabinet
-Add **🎛️ VFD** from the parts list, or load **🎛️ Pump Panel with a VFD**. The drive takes the starter's spot (adding one takes the other out).
+Add **🎛️ VFD** from the parts list, or open one of the plant equipment cabinets below. The drive takes the starter's spot (adding one takes the other out).
 
 - Its keypad shows output Hz, RPM, motor current, output voltage and the DC bus. **HAND** runs it from the keypad with ▲ and ▼, **AUTO** runs it when the BMS relay puts the drive's own 24V on DI1, and **OFF** stops it and resets a fault.
 - At 48 Hz the motor terminals read about 384 V. The drive input still reads 480 V.
 - Clamp an input wire and a motor wire: the line current is lower than the motor current.
 - Blow a fuse and the drive trips on input phase loss instead of single-phasing the motor.
 - Measure DC+ to DC− on V⎓ DC: about 650 VDC, and it stays charged after the disconnect is off. The CHARGE light and the meter show it bleeding down (faster here than a real drive's 5 minutes).
+
+## Plant equipment cabinets
+Each motor on the chiller and boiler pages has its own cabinet: the chilled water pump, condenser water pump and cooling tower fan, and the burner blower and hot water pump. Open one from **Plant equipment cabinets** in the parts list, or from **🧰 Open its cabinet** on a drive's card on the chiller or boiler page.
+
+- The cabinet's disconnect, breaker, fuses, drive and BMS run command decide whether that motor runs on the plant page. Turn the disconnect off and the plant page shows the pump stopped, and says why.
+- HAND, OFF and AUTO and the HAND speed are shared both ways. In AUTO the cabinet runs at the speed the plant asks for.
+- A **start checklist** goes through the cabinet in the order you'd check it in the field: disconnect, breaker, fuses, drive, motor leads, then the run command. The first item that fails is shown as **What to fix**, with why it matters and a tip for the real job.
+- **Reset this cabinet** puts it back to normal. **Leave** goes back to a plain build.
+- The cabinets talk through the browser's own storage, so they only link up on the same device and browser.
+
+### Adding equipment
+Each cabinet comes from one entry in `equipment.js`: its name, which page and drive it runs, the motor's HP, FLA and RPM, the drive's lowest speed, and what it proves and feeds. Add an entry there, and an `equip` id on that page's drive, and the new equipment gets a cabinet with the same checklist.
 
 ## On a phone
 - The tabs at the top (🧰 Cabinet, ❄️ Chiller plant, 🔥 Boilers) switch between the three pages. On the chiller and boiler pages the drawing comes first, with its controls under it.
