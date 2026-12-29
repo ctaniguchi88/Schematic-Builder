@@ -26,7 +26,7 @@ Press **🔧 Wire it yourself** in the toolbar and pick a panel: the chiller pum
 - The feeder stays locked out until every wire is in. Then switch the disconnect on, put the selector in HAND and test your work with the meter.
 
 ## Getting around
-- Point at any part (or tap it on a phone) for a quick summary, then **Learn more** for a full breakdown, or **Remove** to take it out of the cabinet. The bubble stays open while you move onto it.
+- Point at any part (or tap it on a phone) for a quick summary, then **Learn more** for a full breakdown. The summary sits in the empty space beside the cabinet so it doesn't cover anything, and it stays open while you move the pointer over to it. Add and remove parts from the parts list.
 - In a close-up, drag to move the drawing, and use **＋ / －**, the mouse wheel or a pinch to zoom. **⤢ Full cabinet** (or Esc) goes back.
 - **Highlight** buttons above the cabinet show one circuit at a time: 480V power, 120V control, 24V DC or ground.
 - **Theme** follows your device's light or dark setting. Press it to pick light or dark yourself.
@@ -78,7 +78,13 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 `chiller.html` (linked from the cabinet page's toolbar) shows a generic water-cooled chiller plant in the same drawn style: the air handler, chilled water pump and loop, the chiller's evaporator, compressor, condenser and expansion valve, the condenser water pump and loop, and the cooling tower.
 - Turn the chiller, both pumps and the tower fan on and off, and watch flow, temperatures and the chiller's status. With no chilled water or condenser water flow the chiller trips, the same way a real one protects itself.
 - Take the tour for the cycle step by step, or point at (or tap) any part for a summary and Learn more.
-- Temperatures are typical design values (44/54°F chilled water, 85/95°F condenser water), not readings from a real plant.
+- **Live readings:** flows, temperatures, R-134a pressures (psig), tower approach, tons and compressor kW per ton ease toward their new values over a few seconds and wobble a little, like a real BMS screen. **⏸ Hold the readings** freezes them so you can write them down.
+- **Outdoor conditions:** set the outdoor air and wet bulb, or pick a design day, a warm day, a mild day or a heat wave. Outdoor air sets the building's load (about a quarter of it is lights and people all year). The wet bulb sets how cold the tower can make the water, so a hot, humid day pushes up head pressure and can trip the chiller on high pressure. On a cool day the tower fan cycles off and the bypass valve holds 65°F.
+- Pump speed sets the flow, so running the chilled water pump fast in HAND shows low delta T.
+- The numbers are for a generic 300-ton chiller (720 gpm chilled water, 900 gpm condenser water), not one maker's equipment.
+
+## Each motor's cabinet beside the drawing
+On a big screen (1400 px wide or more), the chiller and boiler pages open the first motor's cabinet right beside the drawing. Tabs switch between that page's motors, and **🧰 Open its cabinet** on a drive's card opens it there too. On a smaller screen the cabinet opens under the drawing when you ask for it. Turn off the disconnect, blow a fuse or take a part out from the parts list, and the pump or fan on the drawing stops at once. New equipment gets this the same way once it's in `equipment.js`.
 
 ## Boiler module
 `boiler.html` (linked from the cabinet page's toolbar and the chiller page) shows a generic building boiler in the same drawn style.
@@ -87,3 +93,5 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 - Fire the burner, stop the pump and test the low water cutoff. With no circulation a hot water boiler trips on its high limit, and with no feed water a steam boiler's level falls until the low water cutoff shuts the burner off.
 - Take the tour, or point at (or tap) any part for a summary and Learn more.
 - Temperatures and pressures are typical values (180/160°F hot water, about 2 psi steam), not settings for a real boiler.
+- **Outdoor temperature:** the heating load falls as it warms up. The hot water supply follows an outdoor reset schedule, 180°F at 10°F outdoors down to 140°F at 60°F. The firing rate and blower speed follow the load, the burner fires at 25% and cycles below that (4:1 turndown), and above 65°F the BMS holds the boiler off (warm weather shutdown).
+- **Live readings:** firing rate, gas input and heat output (MBH), stack temperature, flow and steam flow move the same way as on the chiller page. The numbers are for a generic 3,000 MBH boiler.
