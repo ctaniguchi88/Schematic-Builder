@@ -616,7 +616,7 @@ function plant() {
       : DYN.trip === 'hp' ? `the tower couldn't get the water cold enough on a ${W.oat}°F day with a ${W.wb}°F wet bulb${fanHz === 0 ? ' and no tower fan' : ''}`
       : 'chilled water flow fell, so the refrigerant got cold enough to freeze the tubes';
     const back = (DYN.trip === 'lchwf' && c.chwT >= CHW_SW) || (DYN.trip === 'lcwf' && c.cwT >= CW_SW);   // the pump is running again
-    status = `TRIPPED on ${TRIPS[DYN.trip]}` + (!resetBlock() ? '. The cause is fixed, but a chiller stays off until someone resets it. Press Reset chiller to start it again.'
+    status = `TRIPPED on ${TRIPS[DYN.trip]}` + (!resetBlock() ? (DYN.trip === 'hp' ? `. The condenser has cooled enough to reset${fanHz === 0 ? ', but the tower fan is still off, so it can trip again. Get the fan running first' : '. Find out why it got hot, then press Reset chiller to start it again'}.` : '. The cause is fixed, but a chiller stays off until someone resets it. Press Reset chiller to start it again.')
       : back ? '. The pump is running again and flow is coming back.' : `: ${why}. It stays off until the cause is fixed and someone resets it.`); cls = 'trip';
   }
   else if (!S.chiller) { status = 'Chiller off. The building gets no cooling, so the chilled water warms up.'; cls = 'off'; }
@@ -680,7 +680,7 @@ function alarmDefs(P) {
       : DYN.trip === 'lcwf' ? ['Get the condenser water pump running and proving flow (FS-2 closed).', 'Check the tower basin level and make-up water.', 'Look up the trip in the chiller\'s alarm history before you reset.']
       : ['Get the tower fan running and in AUTO.', 'Check the condenser tubes for fouling and the tower fill for scale if it happens on mild days.', 'Let the head pressure come down before you reset.'], act: 'reset' });
   add(DYN.run && DYN.cond >= 105, { id: 'hihead', sev: 'warn', where: 'cond', title: `High head pressure: condensing at ${Math.round(DYN.cond)}°F`,
-    why: `${Math.round(psig(DYN.cond))} psig. The chiller trips at about 125°F (171 psig).`, clear: 'Clears when condensing temperature drops below 105°F.',
+    why: `${Math.round(psig(DYN.cond))} psig. The chiller trips at about 125°F (${Math.round(psig(125))} psig).`, clear: 'Clears when condensing temperature drops below 105°F.',
     tips: ['Check the tower fan is running and in AUTO.', `The tower can\'t cool below the ${W.wb}°F wet bulb. On a hot, humid day expect higher head pressure.`, 'Check condenser water flow and the condenser tubes for fouling.'], act: 'cab:ctfan' });
   add(DYN.hiChws > 60, { id: 'hichws', sev: 'warn', where: 'evap', title: `High chilled water supply: ${Math.round(DYN.chwS)}°F`,
     why: 'The supply has been above 48°F for over a minute. The building is losing cooling.', clear: 'Clears when the supply is back under 48°F.',
@@ -778,8 +778,8 @@ const PRM = d => (typeof sbParams === 'function' ? sbParams(d.equip, SB_EQUIPMEN
 const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
 function vfdHz(d) {
   const c = cabOf(d);
-  if (c && !c.ok) return 0;
   if (d.mode === 'OFF') { d.fault = null; return 0; }   // OFF on the keypad also resets a fault
+  if (c && !c.ok) return 0;
   if (d.mode === 'AUTO' && c && c.runCmd === false) return 0;
   const P = PRM(d);
   const hz = sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz());
@@ -1054,6 +1054,7 @@ function draw() {
   g += tl(700, 110, T.cwOut, 'var(--cw-h)', 'CW to tower');
   g += tl(920, 420, T.cwIn, 'var(--cw-c)', 'CW from tower');
 
+  updateAlarms(P);
   g += alarmMarks();
   const svg = document.getElementById('plant');
   svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>` + g;
@@ -1062,13 +1063,12 @@ function draw() {
   if (typeof cabTabs === 'function') { cabTabs(); if (CAB.id && !drives().some(d => d.equip === CAB.id && (!d.only || d.only()))) { const d = drives().find(x => x.equip); if (d) openCab(d.equip, false); } }
   if (tourIdx >= 0) highlight(TOUR[tourIdx].c);
 
-  updateAlarms(P);
   renderPanels(P);
   shareWithCabinets(P.status, P.cls);
   drawSig = sigOf(P);
 }
 function toggle(k) {
-  if (DRIVE[k]) { DRIVE[k].mode = DRIVE[k].mode === 'OFF' ? 'AUTO' : 'OFF'; syncDrives(); }
+  if (DRIVE[k]) { vfdMode(k, DRIVE[k].mode === 'OFF' ? 'AUTO' : 'OFF'); return; }
   else S[k] = !S[k];
   draw();
 }

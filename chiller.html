@@ -204,7 +204,7 @@
   </div>
 </div>
 
-<script src="equipment.js"></script>
+<script src="equipment.js?v=26"></script>
 <script src="live.js"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
@@ -367,8 +367,8 @@ const PRM = d => (typeof sbParams === 'function' ? sbParams(d.equip, SB_EQUIPMEN
 const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
 function vfdHz(d) {
   const c = cabOf(d);
-  if (c && !c.ok) return 0;
   if (d.mode === 'OFF') { d.fault = null; return 0; }   // OFF on the keypad also resets a fault
+  if (c && !c.ok) return 0;
   if (d.mode === 'AUTO' && c && c.runCmd === false) return 0;
   const P = PRM(d);
   const hz = sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz());
@@ -672,7 +672,7 @@ function draw() {
   if (note) note.innerHTML = `The building needs <b>${Math.round(N.loadTons)} tons</b> today. The tower can't cool water below the ${N.wb}°F wet bulb${N.approach !== null ? `, and it's running ${N.approach.toFixed(0)}°F above it` : ''}.`;
 }
 function toggle(k) {
-  if (DRIVE[k]) { DRIVE[k].mode = DRIVE[k].mode === 'OFF' ? 'AUTO' : 'OFF'; syncDrives(); }
+  if (DRIVE[k]) { vfdMode(k, DRIVE[k].mode === 'OFF' ? 'AUTO' : 'OFF'); return; }
   else S[k] = !S[k];
   draw();
 }

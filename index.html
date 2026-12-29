@@ -680,7 +680,7 @@
 <body>
 
 <!-- The plant equipment list, shared with the chiller and boiler pages -->
-<script src="equipment.js"></script>
+<script src="equipment.js?v=26"></script>
 
 <!-- ========== Left: component library ========== -->
 <div id="sidebar">
@@ -3808,7 +3808,7 @@ function equipChecklist() {
       'Write the fault code down before you reset. The drive\'s fault log tells the next tech what happened.', true, `The drive tripped on ${o.fault}`);
     add(V.mode !== 'OFF', 'The drive is in HAND or AUTO', 'Press AUTO on the drive\'s keypad so the BMS can run it, or HAND to run it yourself.',
       'Leave drives in AUTO unless you\'re testing. A drive left in HAND keeps running when the plant\'s controls think it\'s off.', true, 'The drive is in OFF');
-    if (V.mode === 'AUTO') {
+    {
       // the run command: control transformer → 24V supply → BMS → its relay → drive DI1
       const why = !has('cpt') ? ['Add the control transformer. It makes the 120V that powers the 24V supply for the BMS.', 'No control power is the first thing to check when the BMS is dark.']
         : !S.cptFuseOk.every(Boolean) ? ['Replace the control transformer fuse. The BMS has no power without it.', 'A blown control fuse takes out every control circuit after it, so check it early.']
@@ -3819,7 +3819,9 @@ function equipChecklist() {
         : !o.runCmd ? ['The run command isn\'t reaching DI1. Check the wiring from the drive\'s +24V through the BMS relay back to DI1.', 'Measure 24VDC at DI1 to COM with the BMS calling. No voltage means the relay or the wiring.']
         : V.autoHz <= 0 ? [`The plant isn't asking for any speed right now. ${E.downstream}`, 'A drive in AUTO at 0 Hz is often just waiting for the sequence. Look at what the plant is doing before you change anything.']
         : null;
-      add(!why, 'The BMS run command reaches the drive', why ? why[0] : '', why ? why[1] : '', true, why ? 'The BMS run command isn\'t reaching the drive' : '');
+      // Worked out in every mode, so the plant page knows it when someone presses AUTO. Waiting for a speed isn't a missing command.
+      L.runCmd = !why || (!!o.runCmd && S.bmsRun && V.autoHz <= 0);
+      if (V.mode === 'AUTO') add(!why, 'The BMS run command reaches the drive', why ? why[0] : '', why ? why[1] : '', true, why ? 'The BMS run command isn\'t reaching the drive' : '');
     }
   }
   return L;
@@ -3827,9 +3829,8 @@ function equipChecklist() {
 function equipCab() {
   const L = equipChecklist(), o = S.vfd.out || {};
   const stop = L.find(x => x.block && !x.ok && x.label !== 'The BMS run command reaches the drive');
-  const runItem = L.find(x => x.label === 'The BMS run command reaches the drive');
   return {
-    ok: !stop, why: stop ? stop.short : '', runCmd: runItem ? runItem.ok : true,
+    ok: !stop, why: stop ? stop.short : '', runCmd: L.runCmd !== false,
     hz: o.run && S.motorRunning ? o.hz : 0, running: !!S.motorRunning
   };
 }
@@ -3883,6 +3884,8 @@ addEventListener('storage', e => {
   if (r.mode && r.mode !== S.vfd.mode) { S.vfd.mode = r.mode; changed = true; }
   if (r.handHz && r.handHz !== S.vfd.handHz) { S.vfd.handHz = r.handHz; changed = true; }
   if (r.autoHz !== undefined && r.autoHz !== S.vfd.autoHz) { S.vfd.autoHz = r.autoHz; changed = true; }
+  // The same cabinet open in another tab: follow its switches and fuses, or the two would overwrite each other
+  ['discOn', 'mccbOn', 'fuseOk', 'cptFuseOk', 'bmsRun'].forEach(k => { const v = (r.panel || {})[k]; if (v !== undefined && JSON.stringify(v) !== JSON.stringify(S[k])) { S[k] = v; changed = true; } });
   changed ? refresh() : renderEquipment();
 });
 

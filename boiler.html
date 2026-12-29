@@ -212,7 +212,7 @@
   </div>
 </div>
 
-<script src="equipment.js"></script>
+<script src="equipment.js?v=26"></script>
 <script src="live.js"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
@@ -344,8 +344,8 @@ const PRM = d => (typeof sbParams === 'function' ? sbParams(d.equip, SB_EQUIPMEN
 const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
 function vfdHz(d) {
   const c = cabOf(d);
-  if (c && !c.ok) return 0;
   if (d.mode === 'OFF') { d.fault = null; return 0; }   // OFF on the keypad also resets a fault
+  if (c && !c.ok) return 0;
   if (d.mode === 'AUTO' && c && c.runCmd === false) return 0;
   const P = PRM(d);
   const hz = sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz());
@@ -692,11 +692,11 @@ function draw() {
     : `The building needs <b>${Math.round(N.load * 100)}%</b> of the boiler's design heat today${P.hw ? `, and the outdoor reset asks for <b>${N.set}°F</b> water` : ''}.`;
 }
 function toggle(k) {
-  if (k === 'pump' && S.mode === 'hw') { DRIVE.pump.mode = DRIVE.pump.mode === 'OFF' ? 'AUTO' : 'OFF'; syncDrives(); }
+  if (k === 'pump' && S.mode === 'hw') { vfdMode('pump', DRIVE.pump.mode === 'OFF' ? 'AUTO' : 'OFF'); return; }
   else S[k] = !S[k];
   draw();
 }
-function setMode(m) { S.mode = m; S.pump = true; DRIVE.pump.mode = 'AUTO'; S.burner = true; S.lwcoTest = false; if (tourIdx >= 0) { tourIdx = 0; showTour(); } draw(); }
+function setMode(m) { S.mode = m; S.pump = true; DRIVE.pump.mode = 'AUTO'; if (m === 'hw') sbDriveMode('hwp', 'AUTO', DRIVE.pump.handHz); S.burner = true; S.lwcoTest = false; if (tourIdx >= 0) { tourIdx = 0; showTour(); } draw(); }
 function setType(t) { S.type = t; draw(); }
 let lwcoTimer = null;
 function lwcoTest() {
