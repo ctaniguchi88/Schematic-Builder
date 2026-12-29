@@ -160,7 +160,7 @@
   #toolbar select { background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font-weight: 700; }
   .wx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
   .wx-bar label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .wx-bar input[type=range] { width: 120px; accent-color: var(--accent); }
+  #weather.wx-bar input[type=range] { width: 120px; margin: 0; accent-color: var(--accent); }
   .wx-bar b, #sim-clock { font-family: 'Courier New', monospace; color: var(--text); min-width: 3.2em; display: inline-block; }
   .sim-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
   #app { display: grid; gap: 10px; padding: 10px 14px 18px; align-items: start; }
@@ -247,6 +247,36 @@
   body.lay-c #plant { max-height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 260px); }
   #stage { position: relative; }
 
+  .ic-l { display: none; }
+  .al-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+  .al-all { display: none !important; }
+  .al-sum { min-width: 0; }
+  @media (min-width: 1200px) {
+    body.lay-b .al-all { display: inline-flex !important; }
+    body.lay-b #alarms:not(.all) .al-list > li:nth-child(n+2) { display: none; }
+    body.lay-b #alarms:not(.all) .al-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    body.lay-b #alarms:not(.all) .al-t { grid-template-columns: auto minmax(0, 1fr) auto; }
+  }
+  /* With the cabinet closed, side by side gives the plant the whole width */
+  body.lay-b:not(.cab-open) #app { grid-template-columns: minmax(0, 1fr); }
+  body.lay-b #plant { max-height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 250px); min-height: 300px; }
+  /* A narrow tile puts its two icon buttons on a second row instead of spilling out */
+  .tile { container-type: inline-size; }
+  @container (max-width: 215px) {
+    .t-keys { flex-wrap: wrap; }
+    .t-keys button:not(.ic) { flex: 1 1 28%; }
+    .t-keys button.ic { flex: 1 1 40%; }
+    .t-keys .ic-l { display: inline; }
+    .t-num { font-size: 0.68rem; }
+    .t-num span { white-space: nowrap; }
+    .t-num big { font-size: 1rem; }
+  }
+  /* Tiles fit four across on a laptop */
+  #tiles { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
+  .t-top > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .t-keys button { padding: 6px 2px; }
+  .t-keys button.ic { padding: 6px 6px; }
+
   /* A: Control room. Big drawing, a rail for alarms and readings, the cabinet slides in */
   body.lay-a #app { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "status rail" "stage rail" "tiles rail" "vfds rail" "learn rail"; }
   body.lay-a #app > .col:nth-child(2) { grid-area: rail; display: flex; flex-direction: column; gap: 10px; position: sticky; top: calc(var(--nav-h, 50px) + var(--tb-h, 40px) + 10px); max-height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 20px); overflow-y: auto; }
@@ -255,7 +285,7 @@
   body.lay-a #cab-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(900px, 60vw); z-index: 70; border-radius: 0; box-shadow: -12px 0 30px rgba(0,0,0,0.45); }
   /* B: Side by side. Plant on the left, the motor's cabinet always open on the right */
   body.lay-b #app { grid-template-columns: minmax(0, 1fr) minmax(560px, 44%); grid-template-areas: "status cab" "stage cab" "tiles cab" "readings cab" "vfds cab" "learn cab"; }
-  body.lay-b #alarms { grid-area: stage; align-self: start; justify-self: start; width: min(440px, 44%); margin: 8px; z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+  body.lay-b #alarms { grid-area: stage; align-self: start; justify-self: start; width: min(460px, 48%); margin: 8px; z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
   body.lay-b #alarms.clear { width: auto; box-shadow: none; opacity: 0.92; }
   body.lay-b .al-list { max-height: calc((100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 215px) * 0.36); }
   body.lay-b .al-list:has(.al-more) { max-height: calc((100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 215px) * 0.8); }
@@ -296,7 +326,8 @@
     body.lay-a #app > .col:nth-child(2) { display: contents; }
     body.lay-a #readings { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
     .wx-bar { gap: 6px 10px; }
-    .wx-bar input[type=range] { width: 72px; }
+    #weather.wx-bar input[type=range] { width: 72px; }
+    .tb-l { display: none; }
     .sim-l { display: none; } .sim-i { display: inline; }
     #toolbar { padding: 6px 10px; gap: 6px 10px; }
   }
@@ -322,6 +353,9 @@
   body.win-on #status { border-radius: 0; }
   body.lay-b.win-on #alarms { width: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; opacity: 1; }
   body.lay-b.win-on .al-list, body.lay-b.win-on .al-list:has(.al-more) { max-height: 60vh; }
+  /* In its own window the alarm list covers nothing, so it always shows every alarm */
+  body.lay-b.win-on .al-all { display: none !important; }
+  body.lay-b.win-on #alarms:not(.all) .al-list > li:nth-child(n+2) { display: list-item; }
   /* With nothing wrong, the alarm window is just its title bar */
   body.win-on .alarm-win:has(#alarms.clear) #alarms { display: none; }
   body.win-on .alarm-win:has(#alarms.clear) .win-head > b::after { content: '✅ None'; margin-left: 10px; color: var(--ok); }
@@ -338,11 +372,7 @@
   body.win-on #tiles { display: block; container-type: inline-size; }
   body.win-on #tiles > .tile-row { display: grid; gap: 8px; padding: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile-row { display: contents; }
-  @container (min-width: 660px) { body.win-on #tiles > .tile-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  @container (min-width: 660px) and (max-width: 959px) {
-    .tile-row .t-keys { flex-wrap: wrap; } .tile-row .t-keys button { flex-basis: 28%; padding: 6px 2px; } .tile-row .t-keys button.ic { flex: 1 1 40%; }
-    .tile-row .t-num { flex-wrap: wrap; gap: 0 6px; } .tile-row .t-num > :first-child { flex: 1 0 100%; }
-  }
+  @container (min-width: 740px) { body.win-on #tiles > .tile-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>
 </head>
 <body>
@@ -380,9 +410,9 @@
   </aside>
 </main>
 
-<script src="../equipment.js"></script>
-<script src="live.js"></script>
-<script src="windows.js"></script>
+<script src="../equipment.js?v=19"></script>
+<script src="live.js?v=19"></script>
+<script src="windows.js?v=21"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -651,7 +681,8 @@ function ackAlarm(id) {
 }
 function ackAll() { [...ALARMS].forEach(a => ackAlarm(a.id)); }
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-let openAlarm = null, alarmSig = '';
+let openAlarm = null, alarmSig = '', alarmsAll = false;
+function toggleAllAlarms() { alarmsAll = !alarmsAll; renderAlarms(true); }
 function alarmAction(a) {
   if (!a.act) return '';
   if (a.act === 'reset') return `<button class="al-go" onclick="tryReset()">↺ Reset chiller</button>`;
@@ -663,13 +694,13 @@ function tryReset() { resetMsg = resetChiller(); if (resetMsg) openAlarm = 'trip
 function renderAlarms(force) {
   const el = document.getElementById('alarms');
   if (!el) return;
-  const sig = JSON.stringify(ALARMS.map(a => [a.id, a.active, a.acked, a.title, openAlarm === a.id]));
+  const sig = JSON.stringify([alarmsAll, ALARMS.map(a => [a.id, a.active, a.acked, a.title, openAlarm === a.id])]);
   if (!force && sig === alarmSig) return;
   alarmSig = sig;
   const unacked = ALARMS.filter(a => !a.acked).length, act = ALARMS.filter(a => a.active).length;
   const worst = ALARMS.find(a => a.active && a.sev === 'alarm') || ALARMS.find(a => a.active) || ALARMS[0];
-  el.className = !ALARMS.length ? 'clear' : ALARMS.some(a => a.active && a.sev === 'alarm') ? 'alarm' : ALARMS.some(a => a.active) ? 'warn' : 'rtn';
-  el.innerHTML = `<div class="al-head"><span class="al-sum">${!ALARMS.length ? '✅ No alarms' : `🔔 ${act} active${unacked ? ` · ${unacked} to acknowledge` : ''}`}</span>${unacked ? '<button class="al-ackall" onclick="ackAll()">Acknowledge all</button>' : ''}</div>` +
+  el.className = (alarmsAll || openAlarm ? 'all ' : '') + (!ALARMS.length ? 'clear' : ALARMS.some(a => a.active && a.sev === 'alarm') ? 'alarm' : ALARMS.some(a => a.active) ? 'warn' : 'rtn');
+  el.innerHTML = `<div class="al-head"><span class="al-sum">${!ALARMS.length ? '✅ No alarms' : `🔔 ${act} active${unacked ? ` · ${unacked} to acknowledge` : ''}`}</span><span class="al-btns">${ALARMS.length > 1 ? `<button class="al-all" onclick="toggleAllAlarms()" aria-expanded="${alarmsAll}">${alarmsAll ? 'Newest only ▴' : `All ${ALARMS.length} ▾`}</button>` : ''}${unacked ? '<button class="al-ackall" onclick="ackAll()" title="Acknowledge all">Ack all</button>' : ''}</span></div>` +
     (ALARMS.length ? `<ul class="al-list">${ALARMS.map(a => `<li class="al ${a.sev}${a.active ? '' : ' rtn'}${a.acked ? ' acked' : ''}" data-al="${a.id}">
       <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
       ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p><p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol>${alarmAction(a)}<div id="al-msg">${a.id === 'trip' ? resetMsg : ''}</div></div>` : ''}
@@ -1092,7 +1123,7 @@ let pref = (() => { try { return localStorage.getItem('sb-theme') || 'auto'; } c
 function applyTheme() {
   const light = pref === 'light' || (pref === 'auto' && !!(mq && mq.matches));
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  document.getElementById('theme-btn').textContent = { auto: '🌗 Theme: Device', light: '☀️ Theme: Light', dark: '🌙 Theme: Dark' }[pref];
+  { const tb = document.getElementById('theme-btn'), t = { auto: ['🌗', 'Device'], light: ['☀️', 'Light'], dark: ['🌙', 'Dark'] }[pref]; tb.innerHTML = `${t[0]}<span class="tb-l"> Theme: ${t[1]}</span>`; tb.title = 'Theme: ' + t[1]; tb.setAttribute('aria-label', 'Theme: ' + t[1]); }
 }
 function cycleTheme() {
   pref = { auto: 'light', light: 'dark', dark: 'auto' }[pref] || 'auto';
@@ -1136,13 +1167,14 @@ function measureBars() {
   document.documentElement.style.setProperty('--tb-h', (t ? t.offsetHeight : 40) + 'px');
 }
 addEventListener('resize', measureBars);
+const TILE_NAME = { chwPump: 'CHW pump', cwPump: 'CW pump', fan: 'Tower fan' };
 function tileFor(d) {
   const v = vfdRead(d), why = cabOnlyReason(d), fault = driveReason(d);
   const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : fault ? ['FAULT', 'off'] : ['STOP', 'idle'];
   return `<div class="tile${fault || (why && d.mode !== 'OFF') ? ' bad' : ''}" data-tile="${d.id}">
-    <div class="t-top"><span><b>${d.tag}</b> ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+    <div class="t-top"><span title="${d.name}"><b>${d.tag}</b> ${TILE_NAME[d.id] || d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
     <div class="t-num"><span><big>${hzLive(d, v.hz, 'span')}</big> Hz</span><span>${v.amps.toFixed(1)} A</span><span>${v.kw.toFixed(1)} kW</span></div>
-    <div class="t-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="ic" onclick="openParams('${d.id}')" title="Drive parameters">⚙️</button><button class="ic go" onclick="openCab('${d.equip}')" title="Open its cabinet">🧰</button></div>
+    <div class="t-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="ic" onclick="openParams('${d.id}')" title="Drive parameters">⚙️<span class="ic-l"> Params</span></button><button class="ic go" onclick="openCab('${d.equip}')" title="Open its cabinet">🧰<span class="ic-l"> Cabinet</span></button></div>
     ${d.mode === 'HAND' ? `<div class="t-keys"><button onclick="vfdNudge('${d.id}', -5)">▼ Slower</button><button onclick="vfdNudge('${d.id}', 5)">▲ Faster</button></div>` : ''}
     ${why && d.mode !== 'OFF' ? `<div class="t-msg">⛔ ${why.charAt(0).toUpperCase() + why.slice(1)}.</div>` : fault ? `<div class="t-msg">⛔ ${fault.replace(/^its drive tripped on /, 'Tripped on ')}.</div>` : ''}
   </div>`;
@@ -1206,7 +1238,8 @@ if (LAYOUT === 'b') setUpWindows();   // before the cabinet's iframe loads, so n
 draw();
 measureBars();
 simStart();
-if (LAYOUT === 'b') cabStart(); else cabTabs();
+// Side by side opens the first cabinet whenever the screen is wide enough for two columns
+if (LAYOUT === 'b' && innerWidth >= 1200) { const d0 = CAB.list().find(x => x.equip); if (d0) openCab(d0.equip, false); } else cabTabs();
 }
 </script>
 </body>
