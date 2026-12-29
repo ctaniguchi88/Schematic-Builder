@@ -85,7 +85,7 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 
 1. The owner picked layout B, with the cabinet on the left, the plant on the right, and windows the learner can move. It's built in `concepts/chiller.html?layout=b` for them to try.
 2. After they approve it, one pull request brings that layout, the gradual plant response and the alarms to `chiller.html`. It must also fix the live page's cabinet panel running off the right edge, the meter spilling past the side panel, the two theme buttons, and the "Its cabinet" heading.
-3. The boiler page, and all plant equipment after it, gets the same layout, gradual response and alarm pattern.
+3. The boiler page, and all plant equipment after it, gets the same layout, gradual response and alarm pattern. A boiler trial is built in `concepts/boiler.html` for the owner to try.
 4. Test everything in a real browser on PC and phone.
 
 Not started:
