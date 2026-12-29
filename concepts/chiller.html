@@ -380,11 +380,23 @@
   .win-chip { position: fixed; z-index: 99; background: #15151d; color: #fff; border: 1px solid var(--accent); border-radius: 8px; padding: 6px 10px; font-size: 0.78rem; font-weight: 800; pointer-events: none; box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
   body.win-busy { user-select: none; -webkit-user-select: none; } body.win-busy iframe { pointer-events: none; }
   body.win-busy .win-head { cursor: grabbing; }
-  /* The four tiles share one row when there's room, or sit two by two, never three and one */
-  body.win-on #tiles { display: block; container-type: inline-size; }
-  body.win-on #tiles > .tile-row { display: grid; gap: 8px; padding: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The keypads are the drives' controls here, so the small tiles are left out. The chiller's own display and buttons sit by its status. */
+  body.win-on #tiles { display: none; }
   .tile-row { display: contents; }
-  @container (min-width: 740px) { body.win-on #tiles > .tile-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  #ch-panel { display: none; }
+  body.win-on #ch-panel { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 0.76rem; font-weight: 800; white-space: nowrap; }
+  body.win-on #status-wrap { gap: 0; }
+  #ch-panel .ch-lcd { min-width: 74px; padding: 4px 8px; border: 2px solid #15151d; border-radius: 6px; background: #b9d9a6; color: #10230c; font-family: 'Courier New', monospace; text-align: right; }
+  #ch-panel button { width: auto; margin: 0; padding: 5px 12px; }
+  #ch-panel button.on { background: #ff9900; border-color: #ff9900; color: #15151d; }
+  /* Two columns of readings on each keypad, so its buttons show without scrolling */
+  body.win-on .vfd { container-type: inline-size; }
+  @container (min-width: 290px) {
+    body.win-on .vfd-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; font-size: 0.66rem; }
+    body.win-on .vfd-grid div:first-child, body.win-on .vfd-grid div:nth-child(n+6) { grid-column: 1 / -1; }
+    body.win-on .vfd-hz { font-size: 1.4rem; margin-bottom: 2px; }
+    body.win-on .vfd-lcd { padding: 5px 8px; }
+  }
 </style>
 </head>
 <body>
@@ -404,7 +416,7 @@
 <main id="app">
   <div class="col">
     <nav id="view-tabs" aria-label="Views"><button data-v="plant" class="on" onclick="setView('plant')">Plant</button><button data-v="drives" onclick="setView('drives')">Drives</button><button data-v="cabinet" onclick="setView('cabinet')">Cabinet</button><button data-v="readings" onclick="setView('readings')">Readings</button></nav>
-    <section id="status-wrap"><div id="status"></div><button id="st-reset" onclick="tryReset()" hidden>↺ Reset chiller</button></section>
+    <section id="status-wrap"><div id="status"></div><div id="ch-panel" role="group" aria-label="Chiller CH-1"></div><button id="st-reset" onclick="tryReset()" hidden>↺ Reset chiller</button></section>
     <section id="stage"><svg id="plant" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Water-cooled chiller plant drawing"></svg></section>
     <section id="tiles" aria-label="Equipment controls"></section>
     <section id="vfds-wrap" class="panel"><details id="vfds-d"><summary>Drive keypads: every reading on each VFD</summary><div id="vfds"></div></details></section>
@@ -1169,9 +1181,8 @@ function setUpWindows() {
     { id: 'cabinet', el: $('cab-panel'), title: 'Motor cabinet', col: 0, head: $('cab-head'), fill: 0.45 },
     { id: 'plant', el: win, title: '❄️ Chiller plant', col: 1, fill: 0.37 },
     { id: 'alarms', el: al, title: '🔔 Alarms', col: 1, keep: true },
-    { id: 'controls', el: $('tiles'), title: '🎛️ Chiller and drive controls', col: 1, keep: true },
+    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1, keep: true },
     { id: 'readings', el: $('readings-wrap'), title: '📈 Readings', col: 1 },
-    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1, shut: true },
     { id: 'learn', el: $('learn-wrap'), title: '🎓 Learn', col: 1, shut: true }
   ] });
 }
@@ -1222,12 +1233,14 @@ function retarget(P) {
   const set = (k, v) => { if (LIVE.reg[k] && typeof v === 'number') { LIVE.reg[k].t = v; if (!k.startsWith('hz-')) LIVE.cur[k] = v; } };
   const T = P.T, N = P.N;
   set('d-CHW supply', T.chwS); set('d-CHW return', T.chwR); set('d-CW to tower', T.cwOut); set('d-CW from tower', T.cwIn); set('d-air', P.supplyAir);
-  set('r-load', N.loadTons); set('r-tons', N.tons); set('t-tons', N.tons); set('r-air', P.supplyAir); set('r-zone', N.zone);
+  set('r-load', N.loadTons); set('r-tons', N.tons); set('t-tons', N.tons); set('s-tons', N.tons); set('r-air', P.supplyAir); set('r-zone', N.zone);
   set('r-chws', T.chwS); set('r-chwr', T.chwR); set('r-chwg', N.chwGpm); set('r-chwp', N.chwPsi);
   set('r-cwi', T.cwIn); set('r-cwo', T.cwOut); set('r-cwg', N.cwGpm); set('r-app', N.approach);
   set('r-evt', T.evap); set('r-evp', N.evapPsi); set('r-cot', T.cond); set('r-cop', N.condPsi); set('r-kw', N.kw); set('t-kw', N.kw); set('r-kwt', N.kwt);
 }
 function renderPanels(P) {
+  const cp = document.getElementById('ch-panel');
+  if (cp) cp.innerHTML = `<span>CH-1</span><span class="ch-lcd">${lv('s-tons', P.N.tons, 0, 1, ' tons')}</span><button class="${S.chiller ? 'on' : ''}" onclick="chillerOn(true)">ON</button><button class="${S.chiller ? '' : 'on'}" onclick="chillerOn(false)">OFF</button>`;
   const tl = document.getElementById('tiles');
   if (tl) { let row = tl.querySelector('.tile-row'); if (!row) { row = document.createElement('div'); row.className = 'tile-row'; tl.append(row); } row.innerHTML = chillerTile(P) + drives().map(tileFor).join(''); }
   const rd = document.getElementById('readings');
@@ -1248,7 +1261,7 @@ function weatherBar() {
   document.getElementById('wx-day').addEventListener('change', e => { const d = DAYS[+e.target.value]; if (d) { W.oat = d.oat; W.wb = d.wb; upd(); } e.target.value = ''; });
 }
 
-Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, startTour, tourStep, endTour, openLearn, closeLearn, _plant: plant, _S: S, _COMPS: COMPS, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, setView, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, resetChiller, _DYN: DYN, _ALARMS: ALARMS, _SIM: SIM, step });
+Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, startTour, tourStep, endTour, openLearn, closeLearn, _plant: plant, _S: S, _COMPS: COMPS, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, setView, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, resetChiller, chillerOn, _DYN: DYN, _ALARMS: ALARMS, _SIM: SIM, step });
 applyTheme();
 loadDrivesFromCabinets();
 weatherBar();
