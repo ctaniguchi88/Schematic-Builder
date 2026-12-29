@@ -58,6 +58,7 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 - The "VARIABLE FREQUENCY DRIVES" section is identical in `chiller.html` and `boiler.html`. Motor current and overload formulas are repeated in `solve()` in `index.html`.
 - The theme code and the module tabs (`.sb-nav`) are repeated on every page.
 - `concepts/` holds three chiller layout experiments (`chiller.html?layout=a|b|c`) that the main site doesn't link to. `concepts/cabinet.html` and `concepts/live.js` are lightly edited copies of `index.html` and `live.js`, while `equipment.js` is shared, so changes to it affect both. The concept chiller has its own time-based simulation (`step()`, `DYN`) and alarms (`ALARMS`). It uses the same `localStorage` state as the main site.
+- Layout B's movable windows come from `concepts/windows.js` (`sbWindows()`), written to be reused on the live plant pages. It places windows with CSS grid and never moves them in the DOM, because moving the cabinet's iframe reloads it. Below 1200 px wide it switches off and the one-column layout applies. The arrangement is saved under `sb-windows-chiller`.
 
 ## Content and design
 
@@ -82,8 +83,8 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 
 `README.md` and the merged pull requests cover what's finished. Next, in order:
 
-1. The owner picks one of the three chiller layouts in `concepts/` (not picked yet).
-2. One pull request brings the picked layout, the gradual plant response and the alarms to `chiller.html`. It must also fix the live page's cabinet panel running off the right edge, the meter spilling past the side panel, the two theme buttons, and the "Its cabinet" heading.
+1. The owner picked layout B, with the cabinet on the left, the plant on the right, and windows the learner can move. It's built in `concepts/chiller.html?layout=b` for them to try.
+2. After they approve it, one pull request brings that layout, the gradual plant response and the alarms to `chiller.html`. It must also fix the live page's cabinet panel running off the right edge, the meter spilling past the side panel, the two theme buttons, and the "Its cabinet" heading.
 3. The boiler page, and all plant equipment after it, gets the same layout, gradual response and alarm pattern.
 4. Test everything in a real browser on PC and phone.
 

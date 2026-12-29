@@ -300,13 +300,56 @@
     .sim-l { display: none; } .sim-i { display: inline; }
     #toolbar { padding: 6px 10px; gap: 6px 10px; }
   }
+
+  /* B on a big screen: windows you can move (windows.js). On anything smaller the wrappers vanish and the layouts above apply. */
+  .plant-win, .alarm-win { display: contents; }
+  .win-grip, .win-fold, .win-own, .win-size, .win-split, .win-mark, .win-chip, #win-reset { display: none; }
+  body.win-on #win-reset { display: inline-block; width: auto; margin: 0; padding: 5px 10px; font-size: 0.74rem; }
+  body.win-on #app { grid-template-areas: none; grid-auto-rows: 2px; gap: 0 14px; position: relative; padding: 10px 14px 8px; }
+  body.win-on .win { min-width: 0; padding: 0; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  body.win-on .plant-win, body.win-on .alarm-win { display: block; }
+  body.win-on .win > .win-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--panel); border-bottom: 1px solid var(--border); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.win-on .win-own > b { flex: 1; font-size: 0.78rem; }
+  body.win-on .win-grip, body.win-on .win-fold { display: inline-block; width: auto; margin: 0; padding: 4px 8px; min-height: 28px; flex: 0 0 auto; font-size: 0.8rem; line-height: 1; }
+  body.win-on .win-grip { cursor: grab; border-color: transparent; background: transparent; color: var(--text-2); font-size: 1rem; }
+  body.win-on .win.shut > :not(.win-head) { display: none !important; }
+  body.win-on .win.shut > .win-head { border-bottom: 0; }
+  body.win-on .win.moving { opacity: 0.45; }
+  body.win-on section.panel.win > h3 { display: none; }
+  body.win-on #readings, body.win-on #vfds-d, body.win-on #learn-wrap > :not(.win-head) { margin: 8px 12px; }
+  body.win-on #learn-wrap > button { width: calc(100% - 24px); }
+  body.win-on #stage { border-radius: 0; }
+  body.win-on #status { border-radius: 0; }
+  body.lay-b.win-on #alarms { width: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; opacity: 1; }
+  body.lay-b.win-on .al-list, body.lay-b.win-on .al-list:has(.al-more) { max-height: 60vh; }
+  /* With nothing wrong, the alarm window is just its title bar */
+  body.win-on .alarm-win:has(#alarms.clear) #alarms { display: none; }
+  body.win-on .alarm-win:has(#alarms.clear) .win-head > b::after { content: '✅ None'; margin-left: 10px; color: var(--ok); }
+  body.win-on #cab-panel.shut { height: auto; }
+  body.win-on .win-size { display: block; flex: 0 0 9px; cursor: ns-resize; touch-action: none; background: linear-gradient(var(--text-3), var(--text-3)) center / 44px 3px no-repeat; }
+  body.win-on .win-split { display: block; position: absolute; top: 10px; bottom: 18px; width: 14px; cursor: col-resize; touch-action: none; z-index: 6; background: linear-gradient(var(--border), var(--border)) center / 3px 100% no-repeat; }
+  body.win-on .win-split::after { content: ''; position: sticky; display: block; top: 50vh; height: 46px; width: 6px; margin: 0 4px; border-radius: 4px; background: var(--text-3); }
+  body.win-on .win-split:hover, body.win-on .win-split:focus-visible { background-image: linear-gradient(var(--accent), var(--accent)); }
+  .win-mark { position: absolute; z-index: 30; background: var(--accent); border-radius: 4px; opacity: 0.8; pointer-events: none; }
+  .win-chip { position: fixed; z-index: 99; background: #15151d; color: #fff; border: 1px solid var(--accent); border-radius: 8px; padding: 6px 10px; font-size: 0.78rem; font-weight: 800; pointer-events: none; box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
+  body.win-busy { user-select: none; -webkit-user-select: none; } body.win-busy iframe { pointer-events: none; }
+  body.win-busy .win-head { cursor: grabbing; }
+  /* The four tiles share one row when there's room, or sit two by two, never three and one */
+  body.win-on #tiles { display: block; container-type: inline-size; }
+  body.win-on #tiles > .tile-row { display: grid; gap: 8px; padding: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile-row { display: contents; }
+  @container (min-width: 660px) { body.win-on #tiles > .tile-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @container (min-width: 660px) and (max-width: 959px) {
+    .tile-row .t-keys { flex-wrap: wrap; } .tile-row .t-keys button { flex-basis: 28%; padding: 6px 2px; } .tile-row .t-keys button.ic { flex: 1 1 40%; }
+    .tile-row .t-num { flex-wrap: wrap; gap: 0 6px; } .tile-row .t-num > :first-child { flex: 1 0 100%; }
+  }
 </style>
 </head>
 <body>
 
 <header id="topnav">
   <nav class="sb-nav" aria-label="Modules"><a href="../index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="../boiler.html"><span aria-hidden="true">🔥</span>Boilers</a></nav>
-  <div id="top-right"><div id="concepts">Layout concept:<a data-l="a" href="?layout=a">A · Control room</a><a data-l="b" href="?layout=b">B · Side by side</a><a data-l="c" href="?layout=c">C · Tabs</a></div><button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button></div>
+  <div id="top-right"><div id="concepts">Layout concept:<a data-l="a" href="?layout=a">A · Control room</a><a data-l="b" href="?layout=b">B · Side by side</a><a data-l="c" href="?layout=c">C · Tabs</a></div><button id="win-reset" onclick="WINS.reset()" title="Put every window back where it started">↺ Reset windows</button><button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button></div>
 </header>
 <div id="toolbar">
   <div class="wx-bar" id="weather"></div>
@@ -339,6 +382,7 @@
 
 <script src="../equipment.js"></script>
 <script src="live.js"></script>
+<script src="windows.js"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -636,7 +680,7 @@ function toggleAlarm(id) { openAlarm = openAlarm === id ? null : id; resetMsg = 
 const MARK = { chwPump: [300, 470], cwPump: [740, 470], fs1: [329, 360], fs2: [680, 290], comp: [600, 300], cond: [628, 236], evap: [628, 388], ahu: [190, 300], tower: [930, 180] };
 function alarmMarks() {
   return ALARMS.filter(a => a.active && MARK[a.where]).map(a => { const [x, y] = MARK[a.where];
-    return `<g class="al-mark ${a.sev}${a.acked ? '' : ' blink'}" onclick="toggleAlarm('${a.id}'); document.getElementById('alarms').scrollIntoView({ block: 'nearest' })"><polygon points="${x},${y - 13} ${x + 12},${y + 8} ${x - 12},${y + 8}"/><text x="${x}" y="${y + 5}" text-anchor="middle">!</text></g>`; }).join('');
+    return `<g class="al-mark ${a.sev}${a.acked ? '' : ' blink'}" onclick="toggleAlarm('${a.id}'); if (window.WINS) WINS.open('alarms'); document.getElementById('alarms').scrollIntoView({ block: 'nearest' })"><polygon points="${x},${y - 13} ${x + 12},${y + 8} ${x - 12},${y + 8}"/><text x="${x}" y="${y + 5}" text-anchor="middle">!</text></g>`; }).join('');
 }
 
 /* The clock: step the plant, then update the numbers without redrawing the drawing */
@@ -914,9 +958,9 @@ function draw() {
   // Chiller frame
   g += rect(360, 200, 280, 250, 'rgba(120,144,156,0.25)', 14, 2) + txt(500, 196, 'CHILLER', 13);
   // Condenser
-  g += `<g class="comp" data-c="cond"><rect class="body" x="380" y="228" width="240" height="56" rx="28" fill="#ef9a9a" stroke="${OUT}" stroke-width="3"/>${txt(500, 258, 'CONDENSER', 12, OUT)}${P.running ? txt(500, 277, `refrigerant condenses at ~${T.cond}°F`, 9, OUT, 700) : ''}</g>`;
+  g += `<g class="comp" data-c="cond"><rect class="body" x="380" y="228" width="240" height="56" rx="28" fill="#ef9a9a" stroke="${OUT}" stroke-width="3"/>${txt(500, 258, 'CONDENSER', 12, OUT)}${P.running ? txt(500, 277, `refrigerant condenses at ~${Math.round(T.cond)}°F`, 9, OUT, 700) : ''}</g>`;
   // Evaporator
-  g += `<g class="comp" data-c="evap"><rect class="body" x="380" y="380" width="240" height="56" rx="28" fill="#90caf9" stroke="${OUT}" stroke-width="3"/>${txt(500, 410, 'EVAPORATOR', 12, OUT)}${P.running ? txt(500, 429, `refrigerant boils at ~${T.evap}°F`, 9, OUT, 700) : ''}</g>`;
+  g += `<g class="comp" data-c="evap"><rect class="body" x="380" y="380" width="240" height="56" rx="28" fill="#90caf9" stroke="${OUT}" stroke-width="3"/>${txt(500, 410, 'EVAPORATOR', 12, OUT)}${P.running ? txt(500, 429, `refrigerant boils at ~${Math.round(T.evap)}°F`, 9, OUT, 700) : ''}</g>`;
   // Compressor
   g += `<g class="comp" data-c="comp"><circle class="body" cx="560" cy="330" r="32" fill="#78909c" stroke="${OUT}" stroke-width="3"/>`;
   g += `<g class="${P.running ? 'spin' : ''}"><path d="M560 305 L560 355 M535 330 L585 330" stroke="${OUT}" stroke-width="4"/></g>${txt(522, 334, 'COMPRESSOR', 10, 'currentColor', 800, 'end')}</g>`;
@@ -1069,6 +1113,22 @@ function setView(v) {
   document.querySelectorAll('#view-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (v === 'cabinet' && !CAB.id) { const d = drives().find(x => x.equip); if (d) openCab(d.equip, false); }
 }
+// Layout B is made of windows you can move. The cabinet starts on the left, the plant on the right.
+function setUpWindows() {
+  const $ = id => document.getElementById(id), app = $('app');
+  const win = document.createElement('section'), al = document.createElement('section');
+  win.className = 'plant-win'; al.className = 'alarm-win';
+  app.prepend(win, al); win.append($('status-wrap'), $('stage')); al.append($('alarms'));
+  window.WINS = sbWindows({ root: app, key: 'sb-windows-chiller', split: 44, minWidth: 1200, wins: [
+    { id: 'cabinet', el: $('cab-panel'), title: 'Motor cabinet', col: 0, head: $('cab-head'), resize: true },
+    { id: 'plant', el: win, title: '❄️ Chiller plant', col: 1 },
+    { id: 'alarms', el: al, title: '🔔 Alarms', col: 1 },
+    { id: 'controls', el: $('tiles'), title: '🎛️ Chiller and drive controls', col: 1 },
+    { id: 'readings', el: $('readings-wrap'), title: '📈 Readings', col: 1 },
+    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1 },
+    { id: 'learn', el: $('learn-wrap'), title: '🎓 Learn', col: 1 }
+  ] });
+}
 // Keep the sticky bars from covering things: measure them
 function measureBars() {
   const n = document.getElementById('topnav'), t = document.getElementById('toolbar');
@@ -1118,7 +1178,7 @@ function retarget(P) {
 }
 function renderPanels(P) {
   const tl = document.getElementById('tiles');
-  if (tl) tl.innerHTML = chillerTile(P) + drives().map(tileFor).join('');
+  if (tl) { let row = tl.querySelector('.tile-row'); if (!row) { row = document.createElement('div'); row.className = 'tile-row'; tl.append(row); } row.innerHTML = chillerTile(P) + drives().map(tileFor).join(''); }
   const rd = document.getElementById('readings');
   if (rd) rd.innerHTML = readingsHTML(P);
   const st = document.getElementById('status'); if (st) { st.className = P.cls; st.textContent = P.status; }
@@ -1142,6 +1202,7 @@ applyTheme();
 loadDrivesFromCabinets();
 weatherBar();
 measureBars();
+if (LAYOUT === 'b') setUpWindows();   // before the cabinet's iframe loads, so nothing reloads it later
 draw();
 measureBars();
 simStart();
