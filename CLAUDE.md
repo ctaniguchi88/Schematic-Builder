@@ -38,7 +38,7 @@ Handlers change the state object `S`, then call `refresh()`, which rebuilds ever
 
 ### Plant pages
 
-`step(dt)` moves the plant forward in time and keeps its state in `DYN` (temperatures, flows, trips). `plant()` (chiller) or `sim()` (boiler) turns that into status and readings, and `draw()` rebuilds the SVG and panels. Between redraws `simTick()` updates the numbers wrapped in `lv()`/`lvt()`. `alarmDefs()` lists the alarms. A trip stays latched until `resetBlock()` returns nothing and the learner resets it.
+`step(dt)` moves the plant forward in time and keeps its state in `DYN` (temperatures, flows, trips). `plant()` (chiller) or `sim()` (boiler) turns that into status and readings, and `draw()` rebuilds the SVG and panels. Between redraws `simTick()` updates the numbers wrapped in `lv()`/`lvt()`. `alarmDefs()` lists the alarms. A trip stays latched until `resetBlock()` returns nothing and the learner resets it, and `keepTrip()` holds it in `sessionStorage` through a refresh. On the chiller, AUTO pumps and the fan run only while `calls(id)` is true: the call drops `POST_RUN` seconds after the chiller stops, at once for a pump whose lost flow caused the trip, and never for the chilled water pump on a freeze trip. So `resetBlock()` checks whether the pump is able to run, not whether flow is proven. Reset sits on the drawing (`showReset()`), never in the alarm list.
 
 ### How cabinets and plants connect
 
@@ -85,7 +85,7 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 
 `README.md` and the merged pull requests cover what's finished. Next, in order:
 
-1. Test the chiller and boiler pages on a real phone.
+1. Test the chiller and boiler pages on a real phone. Paused by the owner on 2026-12-29: work on the PC site first.
 2. All plant equipment added from here gets the same windows, gradual response and alarm pattern.
 3. The chiller's pump heads are high for their motor sizes. Correct them with the owner's nameplate numbers.
 
