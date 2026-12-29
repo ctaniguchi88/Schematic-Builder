@@ -11,10 +11,11 @@
    the cabinet's iframe would reload it and lose its state.
    Below opts.minWidth the page's own one-column layout takes over.
 
-   sbWindows({ root, key, split, minWidth, wins: [{ id, el, title, col, head, fill, keep, shut }] })
+   sbWindows({ root, key, split, minWidth, wins: [{ id, el, title, col, head, fill, min, keep, shut }] })
      head: an existing title bar to use; without one, a bar is added
      fill: a big window that takes the room the others leave, and at least
            this share of the height (0.45 is 45%). One per column at most.
+     min:  the least height in pixels a big window needs to be readable
      keep: stays open on a short screen, where the others fold to their titles
      shut: starts folded
    ===================================================================== */
@@ -99,7 +100,7 @@ function sbWindows(opts) {
 
   // One column's windows as rows with heights that together fit in H. Folded small windows share a row.
   function fit(ws, H, width) {
-    const open = ws.filter(w => !L.shut[w.id]), want = new Map(open.map(w => [w, w.fill ? w.fill * H : need(w)]));
+    const open = ws.filter(w => !L.shut[w.id]), want = new Map(open.map(w => [w, w.fill ? Math.max(w.fill * H, Math.min(w.min || 0, H * 0.65)) : need(w)]));
     const full = w => want.get(w), least = w => w.fill ? full(w) : Math.min(full(w), SMALL), sum = (a, f) => a.reduce((n, w) => n + f(w), 0);
     const perRow = Math.max(1, Math.min(3, Math.floor(width / 210)));
     const rows = () => ws.reduce((out, w) => {

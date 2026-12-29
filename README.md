@@ -53,7 +53,7 @@ Each motor on the chiller and boiler pages has its own cabinet: the chilled wate
 Each cabinet comes from one entry in `equipment.js`: its name, which page and drive it runs, the motor's HP, FLA and RPM, the drive's lowest speed, and what it proves and feeds. Add an entry there, and an `equip` id on that page's drive, and the new equipment gets a cabinet with the same checklist.
 
 ## On a phone
-- The tabs at the top (🧰 Cabinet, ❄️ Chiller plant, 🔥 Boilers) switch between the three pages. On the chiller and boiler pages the drawing comes first, with its controls under it.
+- The tabs at the top (🧰 Cabinet, ❄️ Chiller plant, 🔥 Boilers) switch between the three pages. On the chiller and boiler pages the status and alarms come first, then the drawing, with the controls under it.
 - The parts, lessons and wiring tools sit in a panel along the bottom of the screen. Tap its bar to open or close it.
 - Use **＋** and **－** in the corner of the cabinet, or pinch, to zoom in on the full cabinet, then drag to move around. **⤢ Full cabinet** goes back to normal size.
 - In Wire it yourself, tapping close to a terminal picks it, and picking a wire color closes the panel so you can reach the terminals.
@@ -78,7 +78,7 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 `chiller.html` (linked from the cabinet page's toolbar) shows a generic water-cooled chiller plant in the same drawn style: the air handler, chilled water pump and loop, the chiller's evaporator, compressor, condenser and expansion valve, the condenser water pump and loop, and the cooling tower.
 - Turn the chiller, both pumps and the tower fan on and off, and watch flow, temperatures and the chiller's status. With no chilled water or condenser water flow the chiller trips, the same way a real one protects itself.
 - Take the tour for the cycle step by step, or point at (or tap) any part for a summary and Learn more.
-- **Live readings:** flows, temperatures, R-134a pressures (psig), tower approach, tons and compressor kW per ton ease toward their new values over a few seconds and wobble a little, like a real BMS screen. **⏸ Hold the readings** freezes them so you can write them down.
+- **Live readings:** flows, temperatures, R-134a pressures (psig), tower approach, tons and compressor kW per ton move and wobble a little, like a real BMS screen. **⏸ Pause** holds them so you can write them down.
 - **Outdoor conditions:** set the outdoor air and wet bulb, or pick a design day, a warm day, a mild day or a heat wave. Outdoor air sets the building's load (about a quarter of it is lights and people all year). The wet bulb sets how cold the tower can make the water, so a hot, humid day pushes up head pressure and can trip the chiller on high pressure. On a cool day the tower fan cycles off and the bypass valve holds 65°F.
 - Pump speed sets the flow, so running the chilled water pump fast in HAND shows low delta T.
 - The numbers are for a generic 300-ton chiller (720 gpm chilled water, 900 gpm condenser water), not one maker's equipment.
@@ -100,13 +100,20 @@ Every drive has a **⚙️ Params** key on its card on the chiller and boiler pa
 A drive fault now stays latched after its cause is fixed, as on a real drive: press OFF to reset it, or turn on autoreset. Parameter names come from ABB's ACH580 HVAC control program firmware manual (3AXD50000027537) and the ACS580 and ACQ580 firmware manuals. 99.07 and 28.52 to 28.53 follow the same numbering but weren't seen on a manual page.
 
 ## Each motor's cabinet beside the drawing
-On a big screen (1400 px wide or more), the chiller and boiler pages open the first motor's cabinet right beside the drawing. Tabs switch between that page's motors, and **🧰 Open its cabinet** on a drive's card opens it there too. On a smaller screen the cabinet opens under the drawing when you ask for it. Turn off the disconnect, blow a fuse or take a part out from the parts list, and the pump or fan on the drawing stops at once. New equipment gets this the same way once it's in `equipment.js`.
+On a screen 1200 px wide or more, the chiller and boiler pages are made of windows, with the first motor's cabinet open beside the drawing. Tabs switch between that page's motors, and **🧰 Open its cabinet** on a drive's card opens it there too. On a smaller screen the page is one column, and the cabinet opens when you ask for it. Turn off the disconnect, blow a fuse or take a part out from the parts list, and the pump or fan on the drawing stops at once. New equipment gets this the same way once it's in `equipment.js`.
+
+## Windows, plant time and alarms
+The chiller and boiler pages work the same way.
+- **Windows:** drag a window by its title bar to move it, or drag the cabinet or the plant to the other side to swap the two. Drag the bar between the columns to share out the width, and fold a window with its arrow. Everything always fits the screen, and the arrangement is saved in your browser. **↺ Reset windows** puts it back.
+- **Plant time:** temperatures, pressures and levels change over time, as they do in a real plant. Run it at 1× to 60×, skip ahead 10 minutes, or pause it.
+- **Alarms:** each one says what happened, how to clear it and what to check. It stays on the list until you acknowledge it.
+- **Trips:** the chiller, the boiler's high limit and its flame safeguard stay off after a trip until the cause is fixed and you press **Reset**.
 
 ## Boiler module
 `boiler.html` (linked from the cabinet page's toolbar and the chiller page) shows a generic building boiler in the same drawn style.
 - Switch between a **hot water** heating system (circulator, expansion tank, air separator, heating coils) and a **low-pressure steam** system (pressure control, gauge glass, radiators, steam trap, condensate receiver and feed pump).
 - Switch between **fire-tube** and **water-tube** construction to see the difference.
-- Fire the burner, stop the pump and test the low water cutoff. With no circulation a hot water boiler trips on its high limit, and with no feed water a steam boiler's level falls until the low water cutoff shuts the burner off.
+- Fire the burner, stop the pump and test the low water cutoff. The burner purges, lights and then heats, and it never fires harder than the blower's air allows. With no circulation a hot water boiler trips on its high limit, and with no feed water a steam boiler's level falls until the low water cutoff shuts the burner off.
 - Take the tour, or point at (or tap) any part for a summary and Learn more.
 - Temperatures and pressures are typical values (180/160°F hot water, about 2 psi steam), not settings for a real boiler.
 - **Outdoor temperature:** the heating load falls as it warms up. The hot water supply follows an outdoor reset schedule, 180°F at 10°F outdoors down to 140°F at 60°F. The firing rate and blower speed follow the load, the burner fires at 25% and cycles below that (4:1 turndown), and above 65°F the BMS holds the boiler off (warm weather shutdown).

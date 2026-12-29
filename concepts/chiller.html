@@ -402,7 +402,7 @@
 <body>
 
 <header id="topnav">
-  <nav class="sb-nav" aria-label="Modules"><a href="../index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html"><span aria-hidden="true">🔥</span>Boilers</a></nav>
+  <nav class="sb-nav" aria-label="Modules"><a href="../index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="../boiler.html"><span aria-hidden="true">🔥</span>Boilers</a></nav>
   <div id="top-right"><div id="concepts">Layout concept:<a data-l="a" href="?layout=a">A · Control room</a><a data-l="b" href="?layout=b">B · Side by side</a><a data-l="c" href="?layout=c">C · Tabs</a></div><button id="win-reset" onclick="WINS.reset()" title="Put every window back where it started">↺ Reset windows</button><button id="theme-btn" aria-label="Dark mode"></button></div>
 </header>
 <div id="toolbar">
@@ -434,9 +434,9 @@
   </aside>
 </main>
 
-<script src="../equipment.js?v=26"></script>
+<script src="../equipment.js?v=27"></script>
 <script src="live.js?v=19"></script>
-<script src="windows.js?v=23"></script>
+<script src="../windows.js?v=24"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -786,7 +786,7 @@ function vfdHz(d) {
   if (d.fault && !d.fault.cleared) { autoreset(d, P); return 0; }
   // The drive's motor protection works from 99.06: past it, the drive trips on motor overload
   if (hz > 0 && ampsAt(d, hz) > P['99.06'] * 1.1) {
-    d.fault = { why: 'motor overload', tries: d.fault ? d.fault.tries : 0, cleared: false };
+    d.fault = { why: 'motor overload', amps: ampsAt(d, hz), tries: d.fault ? d.fault.tries : 0, cleared: false };
     autoreset(d, P); return 0;
   }
   if (d.fault && d.fault.cleared) d.fault = null;
@@ -801,7 +801,7 @@ function autoreset(d, P) {
 function driveReason(d) {
   if (!d.fault || d.fault.cleared) return '';
   const P = PRM(d);
-  return `its drive tripped on ${d.fault.why}: 99.06 is set to ${P['99.06']} A, but the motor draws ${ampsAt(d, sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz())).toFixed(1)} A at this speed`;
+  return `its drive tripped on ${d.fault.why}: 99.06 is set to ${P['99.06']} A, but the motor draws ${d.fault.amps.toFixed(1)} A at this speed`;
 }
 // Why a drive that should run isn't, in words for a status line: its cabinet first, then the drive itself
 const cabReason = d => cabOnlyReason(d) || driveReason(d);
@@ -1179,7 +1179,7 @@ function setUpWindows() {
   app.prepend(win, al); win.append($('status-wrap'), $('stage')); al.append($('alarms'));
   window.WINS = sbWindows({ root: app, key: 'sb-windows-chiller', split: 44, minWidth: 1200, wins: [
     { id: 'cabinet', el: $('cab-panel'), title: 'Motor cabinet', col: 0, head: $('cab-head'), fill: 0.45 },
-    { id: 'plant', el: win, title: '❄️ Chiller plant', col: 1, fill: 0.37 },
+    { id: 'plant', el: win, title: '❄️ Chiller plant', col: 1, fill: 0.37, min: 300 },
     { id: 'alarms', el: al, title: '🔔 Alarms', col: 1, keep: true },
     { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1, keep: true },
     { id: 'readings', el: $('readings-wrap'), title: '📈 Readings', col: 1 },

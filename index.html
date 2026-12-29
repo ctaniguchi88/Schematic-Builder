@@ -208,7 +208,9 @@
   }
   #toolbar { position: relative; z-index: 20; }
   /* Inside the chiller or boiler page: just this cabinet, its meter and its parts */
-  html.embed .sb-nav, html.embed .region-pill, html.embed #train-toggle, html.embed #wire-mode-toggle, html.embed #theme-toggle, html.embed .no-embed { display: none !important; }
+  html.embed .circ-group { flex-wrap: wrap !important; overflow: visible !important; }
+  html.embed #view-hint { display: none; }
+  html.embed .sb-nav, html.embed .region-pill, html.embed #train-toggle, html.embed #wire-mode-toggle, html.embed #theme-toggle, html.embed .toolbar-actions .builder-only, html.embed .no-embed { display: none !important; }
   .tb-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tb-left .region-pill { margin-left: 0; }
   .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -680,7 +682,7 @@
 <body>
 
 <!-- The plant equipment list, shared with the chiller and boiler pages -->
-<script src="equipment.js?v=26"></script>
+<script src="equipment.js?v=27"></script>
 
 <!-- ========== Left: component library ========== -->
 <div id="sidebar">
@@ -3821,7 +3823,7 @@ function equipChecklist() {
         : null;
       // Worked out in every mode, so the plant page knows it when someone presses AUTO. Waiting for a speed isn't a missing command.
       L.runCmd = !why || (!!o.runCmd && S.bmsRun && V.autoHz <= 0);
-      if (V.mode === 'AUTO') add(!why, 'The BMS run command reaches the drive', why ? why[0] : '', why ? why[1] : '', true, why ? 'The BMS run command isn\'t reaching the drive' : '');
+      if (V.mode === 'AUTO') add(L.runCmd, 'The BMS run command reaches the drive', why ? why[0] : '', why ? why[1] : '', true, why ? 'The BMS run command isn\'t reaching the drive' : '');
     }
   }
   return L;

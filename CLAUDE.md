@@ -14,16 +14,17 @@ python3 -m http.server 8000
 
 The site is published on GitHub Pages, so keep paths relative.
 
-To check a change, drive the pages in a browser. The plant pages expose hooks for this on `window`: `_S`, `_DRIVE`, `_W` (weather), `_LIVE`, `_vfdRead`, `liveSettle()` (jump all readings to their targets), and `_plant()` (chiller) or `_sim()` (boiler). `index.html` runs at top-level script scope, so `S`, `solved`, `refresh()`, `loadCabinet()` etc. can be used directly from the console.
+To check a change, drive the pages in a browser. The plant pages expose hooks for this on `window`: `_S`, `_DRIVE`, `_W` (weather), `_LIVE`, `_vfdRead`, `_ALARMS`, `settle(seconds)` (run the plant ahead), `_plant()` and `_DYN` (chiller) or `_sim()` and `_dyn()` (boiler). `index.html` runs at top-level script scope, so `S`, `solved`, `refresh()`, `loadCabinet()` etc. can be used directly from the console.
 
 ## Architecture
 
-Classic scripts, no modules, so load order matters: `equipment.js`, then `live.js` (plant pages only), then the page's inline script. Names in the shared files are globals. The plant pages wrap their script in a `{ }` block, so their `const`s aren't global; anything needed outside goes in the `Object.assign(window, …)` near the end.
+Classic scripts, no modules, so load order matters: `equipment.js`, then `live.js` and `windows.js` (plant pages only), then the page's inline script. Names in the shared files are globals. The plant pages wrap their script in a `{ }` block, so their `const`s aren't global; anything needed outside goes in the `Object.assign(window, …)` near the end.
 
 - `index.html`: the cabinet, meter, lessons and wiring mode.
 - `chiller.html`, `boiler.html`: plant simulations.
 - `equipment.js`: `SB_EQUIPMENT`, drive parameters (`SB_PARAMS`, ABB ACH580 numbering) and their menu, and the shared `localStorage` helpers.
 - `live.js`: easing readings, the weather panel, tooltip placement and the embedded cabinet frame.
+- `windows.js`: `sbWindows()`, the movable windows on the plant pages.
 
 ### Cabinet (`index.html`)
 
@@ -37,7 +38,7 @@ Handlers change the state object `S`, then call `refresh()`, which rebuilds ever
 
 ### Plant pages
 
-`plant()` (chiller) or `sim()` (boiler) computes the settled values from `S`, `DRIVE` and the weather `W`, and `draw()` rebuilds the SVG and side panel. Numbers wrapped in `lv()`/`lvt()` then ease toward those targets once a second without a redraw.
+`step(dt)` moves the plant forward in time and keeps its state in `DYN` (temperatures, flows, trips). `plant()` (chiller) or `sim()` (boiler) turns that into status and readings, and `draw()` rebuilds the SVG and panels. Between redraws `simTick()` updates the numbers wrapped in `lv()`/`lvt()`. `alarmDefs()` lists the alarms. A trip stays latched until `resetBlock()` returns nothing and the learner resets it.
 
 ### How cabinets and plants connect
 
@@ -57,8 +58,9 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 
 - The "VARIABLE FREQUENCY DRIVES" section is identical in `chiller.html` and `boiler.html`. Motor current and overload formulas are repeated in `solve()` in `index.html`.
 - The theme code and the module tabs (`.sb-nav`) are repeated on every page. The light/dark switch itself is `sbThemeSwitch()` in `equipment.js`.
-- `concepts/` holds three chiller layout experiments (`chiller.html?layout=a|b|c`) that the main site doesn't link to. `concepts/cabinet.html` and `concepts/live.js` are lightly edited copies of `index.html` and `live.js`, while `equipment.js` is shared, so changes to it affect both. The concept chiller has its own time-based simulation (`step()`, `DYN`) and alarms (`ALARMS`). It uses the same `localStorage` state as the main site.
-- Layout B's movable windows come from `concepts/windows.js` (`sbWindows()`), written to be reused on the live plant pages. When `equipment.js` or a shared script in `concepts/` changes, bump the `?v=` number on its script tag, on every page that loads it, so browsers load the new one. It positions windows with CSS and never moves them in the DOM, because moving the cabinet's iframe reloads it. The windows always fit the screen, so the page never scrolls: the cabinet and plant (`fill`) take the spare height, and small windows fold or scroll inside when there's too little. Dragging the cabinet or plant to the other side swaps the two sides. Below 1200 px wide it switches off and the one-column layout applies. The arrangement is saved under `sb-windows-chiller`.
+- `concepts/` holds the three chiller layout experiments (`chiller.html?layout=a|b|c`) that the main site doesn't link to. The owner picked B, and the live plant pages are built from it. `concepts/cabinet.html` and `concepts/live.js` are lightly edited copies of `index.html` and `live.js`, while `equipment.js` and `windows.js` are shared.
+- The windows are placed with CSS and never moved in the DOM, because moving the cabinet's iframe reloads it. They always fit the screen, so the page never scrolls: the cabinet and plant (`fill`) take the spare height, and small windows fold or scroll inside when there's too little. Dragging the cabinet or plant to the other side swaps the two sides. Below 1200 px wide they switch off and the one-column layout applies. The arrangement is saved under `sb-windows-chiller` and `sb-windows-boiler`.
+- When a shared script changes, bump the `?v=` number on its script tag, on every page that loads it, so browsers load the new one.
 
 ## Content and design
 
@@ -83,10 +85,9 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 
 `README.md` and the merged pull requests cover what's finished. Next, in order:
 
-1. The owner picked layout B, with the cabinet on the left, the plant on the right, and windows the learner can move. It's built in `concepts/chiller.html?layout=b` for them to try.
-2. After they approve it, one pull request brings that layout, the gradual plant response and the alarms to `chiller.html`. It must also fix the live page's cabinet panel running off the right edge, the meter spilling past the side panel, the two theme buttons, and the "Its cabinet" heading.
-3. The boiler page, and all plant equipment after it, gets the same layout, gradual response and alarm pattern. A boiler trial is built in `concepts/boiler.html` for the owner to try.
-4. Test everything in a real browser on PC and phone.
+1. Test the chiller and boiler pages on a real phone.
+2. All plant equipment added from here gets the same windows, gradual response and alarm pattern.
+3. The chiller's pump heads are high for their motor sizes. Correct them with the owner's nameplate numbers.
 
 Not started:
 

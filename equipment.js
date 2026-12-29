@@ -222,7 +222,7 @@ function sbParamMenu(id, opts) {
     ? `<select data-p="${p.id}">${p.opts.map(o => `<option${P[p.id] === o ? ' selected' : ''}>${o}</option>`).join('')}</select>`
     : `<input type="number" data-p="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${P[p.id]}" inputmode="decimal">`;
   host.innerHTML = `<div class="pm" role="dialog" aria-modal="true" aria-label="Drive parameters">
-    <div class="pm-h"><button class="pm-t" aria-label="Dark mode for this window"></button><b>⚙️ ${opts.title} parameters</b><div>Numbered the way ABB numbers them on its ACH580 HVAC drives. Changes take effect right away. Try setting 99.06 below the nameplate, or 30.13 too low for the flow switch.</div></div>
+    <div class="pm-h"><button class="pm-t" aria-label="Dark mode for this window"></button><b>⚙️ ${opts.title} parameters</b><div>Numbered the way ABB numbers them on its ACH580 HVAC drives. Changes take effect right away. Try setting 99.06 below the nameplate, or 30.13 too low for the pump's flow switch or the blower's air switch.</div></div>
     <div class="pm-b">${SB_PARAM_GROUPS.map(([g, name, about]) => `<h4>${g} ${name}<small>${about}</small></h4>` +
       SB_PARAMS.filter(p => p.id.startsWith(g + '.')).map(p => `<div class="pr${P[p.id] !== D[p.id] ? ' chg' : ''}" data-row="${p.id}"><code>${p.id}</code><span>${p.name}${p.unit ? ` (${p.unit})` : ''}</span>${field(p)}<p>${p.help}</p></div>`).join('')).join('')}</div>
     <div class="pm-f"><button onclick="sbParamReset()">↺ Back to defaults</button><button class="go" onclick="sbParamClose()">Done</button></div></div>`;

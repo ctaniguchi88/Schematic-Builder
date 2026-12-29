@@ -24,7 +24,9 @@ function liveTick() {
     // Close a third of the gap each second, then wobble a little around the target
     let v = Math.abs(gap) < Math.pow(10, -r.d) / 2 ? r.t : r.ramp ? c + Math.sign(gap) * Math.min(Math.abs(gap), gap > 0 ? r.ramp.up : r.ramp.down) : c + gap / 3;
     LIVE.cur[k] = v;
-    const shown = v + (r.w && r.t !== 0 ? (Math.random() - 0.5) * 2 * r.w : 0);
+    // No wobble near zero, and a reading that can't go below zero never shows below zero
+    let shown = v + (r.w && Math.abs(r.t) > 5 * r.w ? (Math.random() - 0.5) * 2 * r.w : 0);
+    if (r.t >= 0 && shown < 0) shown = 0;
     document.querySelectorAll(`[data-live="${k}"]`).forEach(el => { el.textContent = (Math.abs(shown) < Math.pow(10, -r.d) / 2 ? 0 : shown).toFixed(r.d) + r.u; });
   });
 }
@@ -33,7 +35,7 @@ const liveNow = k => LIVE.cur[k];
 function liveToggle() {
   LIVE.on = !LIVE.on;
   const b = document.getElementById('live-btn');
-  if (b) { b.innerHTML = LIVE.on ? '<span>⏸ Hold the readings</span><small class="on">LIVE</small>' : '<span>▶ Make the readings live</span><small class="off">HELD</small>'; }
+  if (b) { b.innerHTML = LIVE.on ? '<span>⏸ Pause</span>' : '<span>▶ Resume</span>'; }
 }
 function liveStart() { if (!LIVE.timer) LIVE.timer = setInterval(liveTick, 1000); }
 // Settle every number on its target at once (for "Settle now" and the tests)
@@ -122,7 +124,10 @@ function cabTabs() {
   const el = document.getElementById('cab-tabs');
   if (!el) return;
   el.innerHTML = CAB.list().filter(d => d.equip && (!d.only || d.only())).map(d =>
-    `<button class="${CAB.id === d.equip ? 'on' : ''}" onclick="openCab('${d.equip}')">${d.tag} · ${d.name}</button>`).join('');
+    `<button class="${CAB.id === d.equip ? 'on' : ''}" onclick="openCab('${d.equip}')" title="${d.name}">${d.tag} · ${SB_EQUIPMENT[d.equip].short}</button>`).join('');
+  // Bring a newly opened cabinet's tab into view where the tabs scroll sideways
+  const on = el.querySelector('.on');
+  if (on && el.dataset.seen !== CAB.id) { el.dataset.seen = CAB.id; el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - 8; }
 }
 function openCab(id, scroll = true) {
   const panel = document.getElementById('cab-panel'), fr = document.getElementById('cab-frame');
@@ -130,7 +135,7 @@ function openCab(id, scroll = true) {
   if (CAB.id !== id) { CAB.id = id; fr.src = sbCabinetUrl(id) + '&embed=1'; }
   document.body.classList.add('cab-open');
   cabTabs();
-  if (scroll && !wideScreen() && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll && getComputedStyle(panel).position !== 'fixed' && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   return false;
 }
 function closeCab() { document.body.classList.remove('cab-open'); }
