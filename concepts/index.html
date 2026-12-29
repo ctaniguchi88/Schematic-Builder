@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Schematic-Builder - Layout concepts</title>
+<meta name="robots" content="noindex">
+<style>
+  body { margin: 0; font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f0f14; color: #fff; display: grid; place-items: center; min-height: 100vh; padding: 16px; box-sizing: border-box; }
+  main { max-width: 560px; width: 100%; }
+  h1 { font-size: 1.3rem; color: #ff9900; margin: 0 0 6px; }
+  p { color: #c8c8d4; font-size: 0.9rem; line-height: 1.45; margin: 0 0 14px; }
+  a { display: block; background: #2e2e38; border: 1px solid #3c3c48; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; color: #fff; text-decoration: none; }
+  a b { color: #ffcc66; } a span { display: block; color: #b0b0c0; font-size: 0.84rem; margin-top: 3px; }
+  a:hover { border-color: #ff9900; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chiller plant: three layout concepts</h1>
+  <p>Each one runs the same live plant, with failures that play out over time and alarms that say how to clear them. Switch between them with the buttons at the top of each page.</p>
+  <a href="chiller.html?layout=a"><b>A · Control room</b><span>A big drawing with an alarm and readings rail. The motor's cabinet slides in from the side when you need it.</span></a>
+  <a href="chiller.html?layout=b"><b>B · Side by side</b><span>The plant on the left and the motor's cabinet always open on the right, so cause and effect sit next to each other.</span></a>
+  <a href="chiller.html?layout=c"><b>C · Tabs</b><span>One view at a time (Plant, Drives, Cabinet, Readings) with alarms always on the right.</span></a>
+</main>
+</body>
+</html>

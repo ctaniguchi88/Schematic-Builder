@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Schematic-Builder - Chiller plant layout concepts</title>
+<meta name="claude:search" content="An interactive drawing of a generic water-cooled chiller plant: air handler, chilled water pump, chiller with evaporator, compressor, condenser and expansion valve, condenser water pump and cooling tower. Learners run the plant, watch water and refrigerant flow with temperatures, take a guided tour of the cycle, and switch off pumps or the tower fan to see how the chiller reacts.">
+<script>
+  // Same theme setting as the cabinet page, set before the page draws
+  try {
+    const t = localStorage.getItem('sb-theme') || 'auto';
+    const light = t === 'light' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  } catch (e) { /* keep the dark default */ }
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f0f14; --panel: #2e2e38; --panel-2: #22222b; --border: #1a1a24;
+    --text: #ffffff; --text-2: #d0d0dc; --text-3: #a0a0b0; --accent: #ff9900; --accent-text: #ff9900;
+    --btn: #3f3f4e; --btn-hover: #555566; --stage: #18181f; --ok: #66bb6a; --bad: #ff8a80;
+    --chw-s: #2979ff; --chw-r: #82b1ff; --cw-h: #ef6c00; --cw-c: #ffb74d; --ref-l: #ab47bc; --ref-g: #e1bee7;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #eef0f4; --panel: #ffffff; --panel-2: #f6f7fa; --border: #c9ccd6;
+    --text: #1b1d24; --text-2: #33363f; --text-3: #5d6170; --accent-text: #b45309;
+    --btn: #eef0f4; --btn-hover: #e2e5ec; --stage: #dfe3ea; --ok: #2e7d32; --bad: #c62828;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+  #side { width: 320px; flex-shrink: 0; background: var(--panel); border-right: 3px solid var(--border); padding: 16px; overflow-y: auto; max-height: 100vh; }
+  h1 { font-size: 1.2rem; color: var(--accent-text); margin: 0 0 4px; }
+  .sub { font-size: 0.76rem; color: var(--text-3); margin-bottom: 10px; line-height: 1.4; }
+  .label { font-weight: bold; margin: 14px 0 6px; font-size: 0.72rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.5px; }
+  button { width: 100%; padding: 8px 11px; margin-bottom: 6px; background: var(--btn); border: 1px solid var(--border); color: var(--text); border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.8rem; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  button:hover { background: var(--btn-hover); border-color: var(--accent); }
+  button small { font-weight: 800; }
+  button small.on { color: var(--ok); } button small.off { color: var(--bad); }
+  .box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.76rem; line-height: 1.45; color: var(--text-2); margin-top: 8px; }
+  .box b { color: var(--text); }
+  .reading { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--border); }
+  .reading-h { font-weight: 800; color: var(--text); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 8px 0 2px; }
+  .reading-h:first-child { margin-top: 0; }
+  .wx-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; }
+  .wx-row b { font-family: 'Courier New', monospace; color: var(--text); }
+  #weather input[type=range] { width: 100%; margin: 4px 0 6px; accent-color: var(--accent, #1e88e5); }
+  .wx-days { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .wx-days button { width: auto; flex: 1 1 45%; margin: 0; padding: 6px 6px; font-size: 0.72rem; justify-content: center; }
+  .wx-note { margin-top: 4px; }
+  .reading span:last-child { font-weight: 800; font-family: 'Courier New', monospace; color: var(--text); }
+  #status { font-weight: 800; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 0.8rem; line-height: 1.35; }
+  #status.ok { background: #1b5e20; color: #fff; } #status.warn { background: #e65100; color: #fff; } #status.trip { background: #b71c1c; color: #fff; } #status.off { background: #455a64; color: #fff; }
+  a.back { display: block; color: var(--accent-text); font-size: 0.78rem; margin-bottom: 4px; text-decoration: none; font-weight: bold; }
+
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 0.78rem; color: var(--text-3); }
+  #bar button { width: auto; margin: 0; }
+  #stage { flex: 1; background: var(--stage); padding: 12px; overflow: auto; min-width: 0; }
+  /* The motor's cabinet beside the drawing on a big screen, under it on a smaller one */
+  #work { flex: 1; display: flex; min-height: 0; }
+  #cab-panel { display: none; flex-direction: column; width: min(46%, 780px); flex-shrink: 0; border-left: 3px solid var(--border); background: var(--panel); }
+  body.cab-open #cab-panel { display: flex; }
+  #cab-head { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  #cab-head .cab-title { font-weight: 800; font-size: 0.78rem; white-space: nowrap; }
+  #cab-head > button { width: auto; margin: 0; padding: 5px 10px; }
+  #cab-tabs { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+  #cab-tabs button { width: auto; margin: 0; padding: 5px 9px; font-size: 0.72rem; }
+  #cab-tabs button.on { background: var(--accent); color: #1b1b1b; border-color: var(--accent); }
+  #cab-frame { flex: 1; width: 100%; border: 0; min-height: 0; background: var(--stage); }
+  @media (min-width: 1400px) { #main { height: 100vh; } }
+  @media (max-width: 1399px) {
+    #work { flex-direction: column; }
+    #cab-panel { width: 100%; border-left: none; border-top: 3px solid var(--border); height: 88vh; }
+  }
+  #plant { width: 100%; max-width: 1100px; display: block; margin: 0 auto; }
+  #plant text { font-family: 'Segoe UI', Arial, sans-serif; }
+  .comp { cursor: pointer; }
+  .comp:hover > .body, .comp.lit > .body { filter: drop-shadow(0 0 6px #ffab00); }
+  .comp.lit > .body { stroke: #ffab00; }
+  .pipe-o { fill: none; stroke: #15151d; stroke-linejoin: round; stroke-linecap: round; }
+  .pipe { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .flow { fill: none; stroke: rgba(255,255,255,0.75); stroke-width: 2; stroke-dasharray: 6 14; opacity: 0; }
+  .flowing .flow { opacity: 1; animation: flow 0.9s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -20; } }
+  @media (prefers-reduced-motion: reduce) { .flowing .flow { animation: none; } .spin { animation: none !important; } }
+  .spin { transform-box: fill-box; transform-origin: center; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .temp { font-size: 13px; font-weight: 800; }
+  .tag-bg { fill: #15151d; }
+
+  .vfd .vfd-keys button.vfd-prm { flex: 0 0 auto; padding: 0 10px; background: #1565c0; border-color: #0d47a1; }
+  #tip { display: none; position: fixed; z-index: 90; width: 200px; background: #15151d; color: #fff; border: 1px solid var(--accent); border-radius: 8px; padding: 7px 9px; font-size: 0.72rem; line-height: 1.35; box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
+  #tip.show { display: block; }
+  #tip b { color: #ffcc66; }
+  #tip button { margin: 8px 0 0; justify-content: center; background: #37474f; color: #fff; font-size: 0.74rem; min-height: 34px; }
+  #learn { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
+  #learn.show { display: flex; }
+  .card { background: #fff; color: #1b1b1b; border-radius: 14px; max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+  .card-head { background: #1565c0; color: #fff; padding: 12px 16px; font-weight: 900; }
+  .card-head small { display: block; font-weight: 600; margin-top: 2px; opacity: 0.9; }
+  .card-body { padding: 12px 16px; font-size: 0.86rem; line-height: 1.45; }
+  .card-body h4 { margin: 10px 0 2px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: #555; }
+  .card-body p { margin: 0; }
+  .card-body button { margin-top: 14px; justify-content: center; background: #263238; color: #fff; }
+  #tour-box { display: none; }
+  #tour-box.show { display: block; }
+  .tour-nav { display: flex; gap: 6px; margin-top: 8px; }
+  .tour-nav button { margin: 0; justify-content: center; }
+
+
+  /* Variable frequency drives, drawn like a drive's keypad */
+  #vfds { max-width: 1100px; margin: 14px auto 0; }
+  #vfds h3 { margin: 0 0 4px; font-size: 0.92rem; color: var(--accent-text); }
+  .vfd-intro { font-size: 0.74rem; color: var(--text-3); line-height: 1.4; margin: 0 0 10px; }
+  .vfd-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 10px; }
+  .vfd { background: #263238; color: #eceff1; border: 3px solid #15151d; border-radius: 12px; padding: 10px; font-size: 0.74rem; }
+  .vfd-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .vfd-head b { color: #ffcc66; }
+  .vfd-st { font-weight: 900; padding: 2px 8px; border-radius: 10px; font-size: 0.66rem; letter-spacing: 0.5px; }
+  .vfd-st.run { background: #2e7d32; } .vfd-st.idle { background: #546e7a; } .vfd-st.off { background: #8e2424; }
+  .vfd-lcd { background: #b9d9a6; color: #10230c; border: 2px solid #15151d; border-radius: 6px; padding: 8px; font-family: 'Courier New', monospace; }
+  .vfd-hz { font-size: 1.9rem; font-weight: 900; line-height: 1; margin-bottom: 4px; }
+  .vfd-hz small { font-size: 0.9rem; }
+  .vfd-grid div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px dashed rgba(16, 35, 12, 0.3); padding: 2px 0; }
+  .vfd .vfd-keys { display: flex; gap: 6px; margin-top: 8px; }
+  .vfd .vfd-keys button, .vfd .vfd-spd button { width: auto; flex: 1; margin: 0; justify-content: center; text-align: center; background: #37474f; color: #fff; border-color: #15151d; min-height: 36px; }
+  .vfd .vfd-keys button.on { background: #ff9900; color: #15151d; border-color: #ff9900; }
+  .vfd-spd { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .vfd-spd span { flex: 1.2; text-align: center; font-weight: 800; }
+  .vfd-note { margin-top: 8px; color: #cfd8dc; line-height: 1.4; }
+  .vfd-plate { margin-top: 6px; font-size: 0.64rem; color: #90a4ae; }
+  /* Module tabs, the same on every page */
+  .sb-nav { display: flex; gap: 4px; background: rgba(127,127,127,0.16); padding: 3px; border-radius: 10px; }
+  .sb-nav a { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: 8px; color: inherit; text-decoration: none; font-weight: 800; font-size: 0.8rem; white-space: nowrap; min-height: 34px; }
+  .sb-nav a:hover { background: rgba(127,127,127,0.22); }
+  .sb-nav a[aria-current="page"] { background: #ff9900; color: #15151d; }
+  @media (max-width: 860px) {
+    .sb-nav { width: 100%; }
+    .sb-nav a { flex: 1 1 0; padding: 8px 4px; min-height: 42px; font-size: 0.78rem; gap: 4px; }
+  }
+  #topnav { padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  @media (max-width: 860px) {
+    body { flex-direction: column; }
+    /* On a phone the drawing comes first, right under the tabs, and the controls follow it */
+    #main { order: 1; }
+    #side { order: 2; width: 100%; max-height: none; border-right: none; border-top: 3px solid var(--border); }
+    #topnav { padding: 8px 10px; position: sticky; top: 0; z-index: 30; }
+    #bar { padding: 6px 10px; }
+    #stage { padding: 6px; }
+  }
+  /* ===== Concept layouts ===== */
+  body { display: block; min-height: 100vh; }
+  #topnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 40; }
+  #concepts { display: flex; align-items: center; gap: 4px; font-size: 0.74rem; color: var(--text-3); flex-wrap: wrap; }
+  #concepts a { color: var(--text); text-decoration: none; font-weight: 800; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--btn); white-space: nowrap; }
+  #concepts a.on { background: #1565c0; border-color: #1565c0; color: #fff; }
+  #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 16px; background: var(--panel-2); border-bottom: 1px solid var(--border); font-size: 0.76rem; color: var(--text-2); position: sticky; top: var(--nav-h, 50px); z-index: 39; }
+  #toolbar button, #toolbar select { width: auto; margin: 0; padding: 5px 10px; font-size: 0.74rem; }
+  #toolbar select { background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font-weight: 700; }
+  .wx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .wx-bar label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .wx-bar input[type=range] { width: 120px; accent-color: var(--accent); }
+  .wx-bar b, #sim-clock { font-family: 'Courier New', monospace; color: var(--text); min-width: 3.2em; display: inline-block; }
+  .sim-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+  #app { display: grid; gap: 10px; padding: 10px 14px 18px; align-items: start; }
+  .col { display: contents; }
+  #app > .col > section, #cab-panel { min-width: 0; }
+  section.panel { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  section.panel > h3 { margin: 0 0 6px; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); }
+  #status-wrap { grid-area: status; } #alarms { grid-area: alarms; } #stage { grid-area: stage; } #tiles { grid-area: tiles; }
+  #readings-wrap { grid-area: readings; } #vfds-wrap { grid-area: vfds; } #learn-wrap { grid-area: learn; } #cab-panel { grid-area: cab; } #view-tabs { grid-area: vtabs; }
+  #status { margin: 0; }
+  #stage { background: var(--stage); border-radius: 10px; padding: 8px; overflow: hidden; }
+  #plant { width: 100%; max-width: none; height: auto; max-height: calc(100vh - 230px); }
+  #view-tabs { display: none; }
+
+  /* Drive and chiller tiles: everything you'd press, in one row */
+  #tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+  .tile { background: #263238; color: #eceff1; border: 2px solid #15151d; border-radius: 10px; padding: 8px 9px; font-size: 0.74rem; display: flex; flex-direction: column; gap: 6px; }
+  .tile.bad { border-color: #e53935; } .tile.warnb { border-color: #fb8c00; }
+  .t-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .t-top b { color: #ffcc66; }
+  .t-num { font-family: 'Courier New', monospace; background: #b9d9a6; color: #10230c; border-radius: 6px; padding: 4px 7px; display: flex; justify-content: space-between; gap: 6px; font-weight: 700; }
+  .t-num big { font-size: 1.15rem; font-weight: 900; }
+  .t-keys { display: flex; gap: 4px; }
+  .t-keys button { width: auto; flex: 1 1 0; margin: 0; padding: 6px 4px; min-height: 34px; justify-content: center; background: #37474f; color: #fff; border-color: #15151d; font-size: 0.72rem; }
+  .t-keys button.on { background: #ff9900; color: #15151d; border-color: #ff9900; }
+  .t-keys button.ic { flex: 0 0 auto; padding: 6px 8px; }
+  .t-keys button.go { background: #1565c0; border-color: #0d47a1; }
+  .t-msg { color: #ffab91; line-height: 1.3; }
+
+  /* Alarms */
+  #alarms { padding: 0; overflow: hidden; }
+  #alarms .al-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 800; font-size: 0.8rem; }
+  #alarms.clear .al-head { background: #1b5e20; color: #fff; }
+  #alarms.alarm .al-head { background: #b71c1c; color: #fff; }
+  #alarms.warn .al-head { background: #e65100; color: #fff; }
+  #alarms.rtn .al-head { background: #455a64; color: #fff; }
+  .al-head button { width: auto; margin: 0; padding: 4px 10px; font-size: 0.72rem; background: rgba(255,255,255,0.15); color: #fff; border-color: rgba(255,255,255,0.4); }
+  .al-list { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; }
+  .al { border-top: 1px solid var(--border); }
+  .al-row { display: flex; align-items: stretch; }
+  .al-t { flex: 1; width: auto; margin: 0; border: 0; border-radius: 0; background: transparent; text-align: left; display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; font-size: 0.76rem; }
+  .al-t i { font-style: normal; font-size: 0.62rem; font-weight: 900; padding: 2px 6px; border-radius: 4px; background: #b71c1c; color: #fff; }
+  .al.warn .al-t i { background: #e65100; } .al.rtn .al-t i { background: #546e7a; }
+  .al.rtn .al-t span { color: var(--text-3); }
+  .al-t small { color: var(--text-3); font-family: 'Courier New', monospace; }
+  .al:not(.acked) .al-t span { font-weight: 900; }
+  .al-ack { width: auto; margin: 0; border-radius: 0; border: 0; border-left: 1px solid var(--border); padding: 0 12px; font-size: 0.72rem; }
+  .al-more { padding: 4px 12px 10px 12px; font-size: 0.76rem; line-height: 1.45; color: var(--text-2); }
+  .al-more p { margin: 4px 0; } .al-more ol { margin: 4px 0 8px 18px; padding: 0; } .al-more li { margin: 2px 0; }
+  .al-go { width: auto; margin: 0; background: #1565c0; color: #fff; border-color: #0d47a1; padding: 7px 12px; }
+  #al-msg { color: #ffab91; margin-top: 6px; font-weight: 700; }
+  .al-mark { cursor: pointer; } .al-mark polygon { fill: #e53935; stroke: #fff; stroke-width: 2; } .al-mark.warn polygon { fill: #fb8c00; }
+  .al-mark text { fill: #fff; font-size: 14px; font-weight: 900; }
+  .al-mark.blink { animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { .al-mark.blink { animation: none; } }
+
+  /* Readings: two compact columns */
+  #readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; font-size: 0.76rem; }
+  #readings .rg { break-inside: avoid; }
+  .reading { gap: 8px; }
+  details#vfds-d > summary { cursor: pointer; font-weight: 800; font-size: 0.78rem; color: var(--text-2); }
+  #vfds { margin: 8px 0 0; max-width: none; }
+
+  /* The motor's cabinet */
+  #cab-panel { display: none; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  body.cab-open #cab-panel { display: flex; }
+  #cab-head { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); min-width: 0; }
+  #cab-head .cab-title { font-weight: 800; font-size: 0.78rem; white-space: nowrap; flex: 0 0 auto; }
+  #cab-tabs { display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+  #cab-tabs button { width: auto; margin: 0; padding: 5px 9px; font-size: 0.72rem; white-space: nowrap; flex: 0 0 auto; }
+  #cab-tabs button.on { background: var(--accent); color: #1b1b1b; border-color: var(--accent); }
+  #cab-head > button { width: auto; margin: 0; padding: 5px 10px; flex: 0 0 auto; }
+  #cab-frame { flex: 1; width: 100%; border: 0; min-height: 0; background: var(--stage); }
+
+  /* A: Control room. Big drawing, a rail for alarms and readings, the cabinet slides in */
+  body.lay-a #app { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "status alarms" "stage alarms" "tiles readings" "vfds readings" "learn readings"; }
+  body.lay-a #cab-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(900px, 60vw); z-index: 70; border-radius: 0; box-shadow: -12px 0 30px rgba(0,0,0,0.45); }
+  /* B: Side by side. Plant on the left, the motor's cabinet always open on the right */
+  body.lay-b #app { grid-template-columns: minmax(0, 1fr) minmax(560px, 44%); grid-template-areas: "status cab" "alarms cab" "stage cab" "tiles cab" "readings cab" "vfds cab" "learn cab"; }
+  body.lay-b #cab-panel { position: sticky; top: calc(var(--nav-h, 50px) + var(--tb-h, 40px) + 10px); height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 20px); }
+  body.lay-b #plant { max-height: calc(100vh - 300px); }
+  /* C: Tabs. One view at a time, alarms always on the right */
+  body.lay-c #app { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "vtabs alarms" "status alarms" "stage alarms" "tiles alarms" "vfds alarms" "readings alarms" "cab alarms" "learn alarms"; }
+  body.lay-c #view-tabs { display: flex; gap: 4px; }
+  #view-tabs button { width: auto; margin: 0; padding: 7px 14px; font-size: 0.78rem; }
+  #view-tabs button.on { background: var(--accent); color: #15151d; border-color: var(--accent); }
+  body.lay-c[data-view="plant"] #vfds-wrap, body.lay-c[data-view="plant"] #readings-wrap, body.lay-c[data-view="plant"] #cab-panel { display: none; }
+  body.lay-c[data-view="drives"] #stage, body.lay-c[data-view="drives"] #readings-wrap, body.lay-c[data-view="drives"] #cab-panel, body.lay-c[data-view="drives"] #learn-wrap { display: none; }
+  body.lay-c[data-view="cabinet"] #stage, body.lay-c[data-view="cabinet"] #readings-wrap, body.lay-c[data-view="cabinet"] #vfds-wrap, body.lay-c[data-view="cabinet"] #learn-wrap { display: none; }
+  body.lay-c[data-view="cabinet"] #cab-panel { display: flex; height: calc(100vh - 190px); }
+  body.lay-c[data-view="readings"] #stage, body.lay-c[data-view="readings"] #tiles, body.lay-c[data-view="readings"] #vfds-wrap, body.lay-c[data-view="readings"] #cab-panel, body.lay-c[data-view="readings"] #learn-wrap { display: none; }
+  body.lay-c #vfds-d > summary { display: none; }
+  body.lay-c:not([data-view="drives"]) #vfds-wrap { display: none; }
+
+  /* Medium screens: B puts the cabinet under the plant */
+  @media (max-width: 1199px) {
+    body.lay-b #app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "status" "alarms" "stage" "tiles" "cab" "readings" "vfds" "learn"; }
+    body.lay-b #cab-panel { position: static; height: 86vh; }
+  }
+  /* Phones: one column, and the cabinet opens full screen */
+  @media (max-width: 899px) {
+    #app, body.lay-a #app, body.lay-b #app, body.lay-c #app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "vtabs" "status" "alarms" "stage" "tiles" "readings" "vfds" "learn" "cab"; padding: 8px; }
+    body.lay-a #cab-panel, body.lay-b #cab-panel { position: fixed; inset: 0; width: auto; height: auto; z-index: 70; border-radius: 0; }
+    body.lay-c[data-view="cabinet"] #cab-panel { height: 82vh; }
+    #toolbar { position: static; }
+    #topnav { position: static; }
+    .wx-bar input[type=range] { width: 100px; }
+    .sim-ctl { margin-left: 0; }
+    #plant { max-height: none; }
+    .al-list { max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<header id="topnav">
+  <nav class="sb-nav" aria-label="Modules"><a href="../index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="../boiler.html"><span aria-hidden="true">🔥</span>Boilers</a></nav>
+  <div id="concepts">Layout concept:<a data-l="a" href="?layout=a">A · Control room</a><a data-l="b" href="?layout=b">B · Side by side</a><a data-l="c" href="?layout=c">C · Tabs</a></div>
+</header>
+<div id="toolbar">
+  <div class="wx-bar" id="weather"></div>
+  <div class="sim-ctl">Plant time <b id="sim-clock">00:00:00</b>
+    <select id="speed" aria-label="Simulation speed" onchange="setSpeed(this.value)"><option value="1">1× real time</option><option value="5" selected>5× faster</option><option value="20">20× faster</option><option value="60">60× faster</option></select>
+    <button onclick="settle(600)" title="Run the plant 10 minutes ahead">⏩ 10 min</button>
+    <button onclick="liveToggle()" id="live-btn"><span>⏸ Pause</span></button>
+    <button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button>
+  </div>
+</div>
+<main id="app">
+  <div class="col">
+    <nav id="view-tabs" aria-label="Views"><button data-v="plant" class="on" onclick="setView('plant')">Plant</button><button data-v="drives" onclick="setView('drives')">Drives</button><button data-v="cabinet" onclick="setView('cabinet')">Cabinet</button><button data-v="readings" onclick="setView('readings')">Readings</button></nav>
+    <section id="status-wrap"><div id="status"></div></section>
+    <section id="stage"><svg id="plant" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Water-cooled chiller plant drawing"></svg></section>
+    <section id="tiles" aria-label="Equipment controls"></section>
+    <section id="vfds-wrap" class="panel"><details id="vfds-d"><summary>Drive keypads: every reading on each VFD</summary><div id="vfds"></div></details></section>
+    <section id="learn-wrap" class="panel"><h3>Learn</h3><button onclick="startTour()"><span>▶ Take the tour of the cycle</span></button>
+      <div class="box" id="tour-box"><div id="tour-text"></div><div class="tour-nav"><button onclick="tourStep(-1)">← Back</button><button onclick="tourStep(1)" id="tour-next">Next →</button><button onclick="endTour()">✕</button></div></div>
+      <div class="box">Try it: open the chilled water pump's cabinet and switch off its disconnect, then watch the plant over the next few minutes.</div></section>
+  </div>
+  <div class="col">
+    <section id="alarms" class="panel" aria-live="polite"></section>
+    <section id="readings-wrap" class="panel"><h3>Readings</h3><div id="readings"></div></section>
+  </div>
+  <aside id="cab-panel" aria-label="Motor cabinet">
+    <div id="cab-head"><span class="cab-title">🧰 Motor cabinet</span><div id="cab-tabs"></div><button onclick="closeCab()" aria-label="Close the cabinet">✕</button></div>
+    <iframe id="cab-frame" title="Motor cabinet"></iframe>
+  </aside>
+</main>
+
+<script src="../equipment.js"></script>
+<script src="live.js"></script>
+<div id="tip" role="tooltip"></div>
+<div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
+  <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
+</div>
+
+<script>
+{
+/* =====================================================================
+   DRAWING HELPERS (same flat style as the cabinet page)
+   ===================================================================== */
+const OUT = '#15151d';
+const rect = (x, y, w, h, fill, r = 8, sw = 3, cls = '') => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${OUT}" stroke-width="${sw}"/>`;
+const txt = (x, y, s, size = 12, fill = 'currentColor', weight = 800, anchor = 'middle') =>
+  `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${s}</text>`;
+const tagT = (x, y, s, w) => `<rect class="tag-bg" x="${x - w / 2}" y="${y - 12}" width="${w}" height="17" rx="5"/>${txt(x, y + 1, s, 11, '#fff')}`;
+
+/* =====================================================================
+   STATE AND PHYSICS (simple, teaching-level numbers)
+   ===================================================================== */
+const S = { chiller: true, chwPump: true, cwPump: true, fan: true };
+// Both pumps and the tower fan run on VFDs. A pump below 25 Hz can't move enough water to close its flow switch.
+const DRIVE = {
+  chwPump: { id: 'chwPump', equip: 'chwp', tag: 'VFD-1', name: 'Chilled water pump', hp: 15, fla: 21, rpm: 1770, minHz: 20, mode: 'AUTO', handHz: 45,
+    autoHz: () => Math.round(Math.min(60, Math.max(30, CH.chwHz * bldgLoad()))),
+    note: v => (!v.run ? 'Stopped. With no chilled water flow, the chiller can\'t run.'
+      : v.hz < 25 ? 'Too slow to prove flow: FS-1 stays open, so the chiller trips on low flow.'
+      : DRIVE.chwPump.mode === 'AUTO' ? `The BMS sets the speed to hold the loop's pressure difference. On a ${W.oat}°F day the building needs about ${Math.round(bldgLoad() * 100)}% of its design cooling, so the pump runs at ${v.hz} Hz.`
+      : 'Running at the speed you set on the keypad.') + affinity(v) },
+  cwPump: { id: 'cwPump', equip: 'cwp', tag: 'VFD-2', name: 'Condenser water pump', hp: 20, fla: 27, rpm: 1770, minHz: 20, mode: 'AUTO', handHz: 45,
+    autoHz: () => 55,
+    note: v => (!v.run ? 'Stopped. Without condenser water the chiller trips on high pressure.'
+      : v.hz < 25 ? 'Too slow to prove flow: FS-2 stays open, so the chiller trips.'
+      : DRIVE.cwPump.mode === 'AUTO' ? 'Runs at a fixed speed set when the system was balanced, to give the condenser its design flow.'
+      : 'Running at the speed you set on the keypad.') + affinity(v) },
+  fan: { id: 'fan', equip: 'ctfan', tag: 'VFD-3', name: 'Cooling tower fan', hp: 10, fla: 14, rpm: 1760, minHz: 15, mode: 'AUTO', handHz: 45,
+    autoHz: () => towerFanAuto(),
+    note: v => (!v.run ? (fanCycledOff() ? `Cycled off: with a ${W.wb}°F wet bulb the tower makes cold enough water without the fan, and the bypass valve holds 65°F back to the chiller.` : DRIVE.fan.mode === 'AUTO' ? 'Waiting: there\'s no condenser water flow, so there\'s nothing to cool.' : 'Stopped. The tower cools much less, so the water back to the chiller gets warmer.')
+      : DRIVE.fan.mode === 'AUTO' ? `Speeds up and slows down to hold 85°F water back to the chiller. With a ${W.wb}°F wet bulb it needs ${v.hz} Hz${v.hz >= 60 ? ', its top speed, and still can\'t get there' : v.hz <= 15 ? ', its lowest speed' : ''}.`
+      : `Water back to the chiller is about ${cwInAt(v.hz)}°F at this speed.`) + affinity(v) }
+};
+const drives = () => [DRIVE.chwPump, DRIVE.cwPump, DRIVE.fan];
+CAB.list = drives;
+const vfdExtraNote = () => 'The compressor has its own starter or drive inside the chiller, and the chiller controls it.';
+function syncDrives() { ['chwPump', 'cwPump', 'fan'].forEach(k => { S[k] = DRIVE[k].mode !== 'OFF'; }); }
+/* =====================================================================
+   THE PLANT'S NUMBERS
+   A generic 300-ton water-cooled chiller on a design summer day (95°F
+   outdoors, 78°F wet bulb): 720 gpm of chilled water at 44°F out and 54°F
+   back, 900 gpm of condenser water at 85°F in and 95°F out. The outdoor
+   air sets the building's load, the wet bulb sets how cold the tower can
+   make the water, and pump speed sets the flow (flow follows speed in a
+   closed loop). Typical teaching values, not one maker's chiller.
+   ===================================================================== */
+const CH = { tons: 300, chwGpm: 720, chwHz: 48, chwFt: 62, cwGpm: 900, cwHz: 55, cwFt: 66, chwSet: 44, towerSet: 85 };
+const W = sbWeather('chiller', { oat: 95, wb: 78 });
+const DAYS = [{ name: '☀️ Design day 95°F', oat: 95, wb: 78 }, { name: '🌤️ Warm day 85°F', oat: 85, wb: 70 }, { name: '🌥️ Mild day 65°F', oat: 65, wb: 55 }, { name: '🔥 Heat wave 105°F', oat: 105, wb: 82 }];
+// The building's cooling load as a share of the chiller's 300 tons: lights, people and computers
+// keep about a quarter of it all year, and the rest climbs with the outdoor temperature
+const bldgLoad = () => Math.min(1.2, Math.max(0.25, 0.25 + 0.75 * (W.oat - 55) / 40));
+// How many degrees above the wet bulb the tower can bring the water. A tower can never cool
+// water below the wet bulb. More heat or less air means a bigger gap.
+function towerApproach(heatFrac, fanHz) { const air = fanHz > 0 ? fanHz / 45 : 0.15; return 7 * Math.max(heatFrac, 0.03) / Math.sqrt(air); }
+// Tower fan in AUTO: the speed that holds 85°F water back to the chiller
+function towerFanAuto() {
+  if (!(S.cwPump && vfdHz(DRIVE.cwPump) >= 25)) return 0;
+  const heat = S.chiller ? Math.min(bldgLoad(), 1.05) : 0.03, room = CH.towerSet - W.wb;
+  if (room <= 1) return 60;
+  const hz = 45 * Math.pow(7 * heat / room, 2);
+  // On a cool day even the lowest speed makes the water too cold, so the fan cycles off
+  if (hz < 15 && W.wb + towerApproach(heat, 15) < 70) return 0;
+  return Math.round(Math.min(60, Math.max(15, hz)));
+}
+const fanCycledOff = () => DRIVE.fan.mode === 'AUTO' && S.cwPump && vfdHz(DRIVE.cwPump) >= 25 && !cabReason(DRIVE.fan) && towerFanAuto() === 0;
+// Water back from the tower at a fan speed, for the drive's note
+const cwInAt = hz => Math.round(W.wb + towerApproach(S.chiller ? Math.min(bldgLoad(), 1.05) : 0.03, hz));
+// R-134a saturation pressure (psig) from its temperature (°F), from the refrigerant's P-T chart
+const R134 = [[20, 18.4], [30, 26.1], [40, 35.0], [50, 45.4], [60, 57.4], [70, 71.1], [80, 86.7], [90, 104.3], [100, 124.1], [110, 146.3], [120, 171.2], [130, 198.7]];
+function psig(t) {
+  if (t <= R134[0][0]) return R134[0][1];
+  for (let i = 1; i < R134.length; i++) if (t <= R134[i][0]) { const [t0, p0] = R134[i - 1], [t1, p1] = R134[i]; return p0 + (p1 - p0) * (t - t0) / (t1 - t0); }
+  return R134[R134.length - 1][1];
+}
+/* =====================================================================
+   THE PLANT OVER TIME
+   The plant doesn't jump to new numbers. Water has momentum and mass:
+   a pump coasts down over a few seconds, the flow switch waits a few
+   seconds before the chiller acts, and loop temperatures drift over
+   minutes. The simulation clock runs faster than real time (speed
+   control in the toolbar) so a few minutes of plant time take seconds.
+   ===================================================================== */
+const SIM = { speed: 5, t: 0, timer: null, last: 0 };
+const CHW_SW = CH.chwGpm * 0.5, CW_SW = CH.cwGpm * 0.5;   // flow switches close at half of design flow
+const START_DELAY = 30;                                  // seconds from flows proven to compressor running
+const DYN = { flowChw: CH.chwGpm, flowCw: CH.cwGpm, fs1Open: 0, fs2Open: 0, run: true, start: 0, trip: null, tripAt: 0,
+  chwS: 44, chwR: 54, cwIn: 85, cwOut: 95, cond: 100, evap: 38, air: 55, zone: 74, tons: 300, hiCond: 0, loEvap: 0, hiChws: 0 };
+const k = (dt, tau) => 1 - Math.exp(-dt / tau);
+const TRIPS = {
+  lchwf: 'low chilled water flow', lcwf: 'loss of condenser water flow',
+  hp: 'high head pressure', lrt: 'low evaporator refrigerant temperature'
+};
+function commanded() {
+  const chwHz = S.chwPump ? vfdHz(DRIVE.chwPump) : 0, cwHz = S.cwPump ? vfdHz(DRIVE.cwPump) : 0;
+  const fanHz = DYN.flowCw >= CW_SW && S.fan ? vfdHz(DRIVE.fan) : 0;
+  return { chwHz, cwHz, fanHz, chwT: chwHz > 0 ? CH.chwGpm * chwHz / CH.chwHz : 0, cwT: cwHz > 0 ? CH.cwGpm * cwHz / CH.cwHz : 0 };
+}
+function trip(why) { DYN.trip = why; DYN.tripAt = SIM.t; DYN.run = false; DYN.start = 0; }
+// The chiller panel's reset: it only takes once the cause is gone
+function resetChiller() {
+  if (!DYN.trip) return '';
+  const left = DYN.trip === 'lchwf' && DYN.flowChw < CHW_SW ? 'there is still no chilled water flow'
+    : DYN.trip === 'lcwf' && DYN.flowCw < CW_SW ? 'there is still no condenser water flow'
+    : DYN.trip === 'hp' && DYN.cond > 115 ? `the condenser is still at ${Math.round(DYN.cond)}°F; let it cool below 115°F first`
+    : DYN.trip === 'lrt' && DYN.flowChw < CHW_SW ? 'chilled water flow is still too low' : '';
+  if (left) return `The chiller won't reset yet: ${left}.`;
+  DYN.trip = null; DYN.start = 0; draw(); return '';
+}
+function step(dt) {
+  SIM.t += dt;
+  const c = commanded(), L = bldgLoad(), loadTons = CH.tons * L;
+  // Pumps: flow follows the drive, a few seconds behind (a pump coasting down, the water's momentum)
+  DYN.flowChw += (c.chwT - DYN.flowChw) * k(dt, 4);
+  DYN.flowCw += (c.cwT - DYN.flowCw) * k(dt, 4);
+  if (DYN.flowChw < 1) DYN.flowChw = 0; if (DYN.flowCw < 1) DYN.flowCw = 0;
+  const fs1 = DYN.flowChw >= CHW_SW, fs2 = DYN.flowCw >= CW_SW;
+  DYN.fs1Open = fs1 ? 0 : DYN.fs1Open + dt; DYN.fs2Open = fs2 ? 0 : DYN.fs2Open + dt;
+  // The chiller's controls: start sequence, then its safeties
+  if (!S.chiller) { DYN.run = false; DYN.start = 0; }
+  else if (DYN.trip) DYN.run = false;
+  else if (!DYN.run) { if (fs1 && fs2) { DYN.start += dt; if (DYN.start >= START_DELAY) { DYN.run = true; DYN.start = 0; } } else DYN.start = 0; }
+  else {
+    DYN.hiCond = DYN.cond >= 125 ? DYN.hiCond + dt : 0;
+    DYN.loEvap = DYN.evap <= 30 ? DYN.loEvap + dt : 0;
+    if (DYN.fs1Open >= 3) trip('lchwf');
+    else if (DYN.fs2Open >= 3) trip('lcwf');
+    else if (DYN.loEvap >= 2) trip('lrt');
+    else if (DYN.hiCond >= 3) trip('hp');
+  }
+  // The tower: as cold as the wet bulb and the fan allow, never below 65°F with the bypass in AUTO
+  const bypass = DRIVE.fan.mode === 'AUTO' && S.fan;
+  const fromTower = h => { const t = W.wb + towerApproach(h, c.fanHz); return bypass ? Math.max(t, 65) : t; };
+  const cap = CH.tons * Math.min(1.1, Math.max(0.5, 1 - 0.012 * (DYN.cwIn - 85)));
+  DYN.tons += ((DYN.run ? Math.min(loadTons, cap) : 0) - DYN.tons) * k(dt, DYN.run ? 20 : 3);
+  const tons = DYN.tons, rej = tons * 1.25;
+  // Chilled water: the chiller holds 44°F while it keeps up; without it the loop warms toward the building
+  const fl = Math.max(DYN.flowChw, 40);
+  const chwST = DYN.flowChw > 40 ? (DYN.run ? CH.chwSet + Math.max(0, loadTons - tons) * 24 / fl : DYN.chwR) : 75;
+  const chwRT = DYN.flowChw > 40 ? Math.min(75, DYN.chwS + loadTons * 24 / fl) : 75;
+  DYN.chwS += (chwST - DYN.chwS) * k(dt, DYN.flowChw > 40 ? 45 : 600);
+  DYN.chwR += (chwRT - DYN.chwR) * k(dt, DYN.flowChw > 40 ? 120 : 600);
+  // The air handler and the rooms it serves
+  DYN.air += ((DYN.flowChw > 40 ? Math.min(78, DYN.chwS + 11) : 76) - DYN.air) * k(dt, 60);
+  DYN.zone += (Math.min(86, 74 + Math.max(0, DYN.air - 55) * 0.6) - DYN.zone) * k(dt, 600);
+  // Condenser water and refrigerant
+  DYN.cwIn += (fromTower(rej / (CH.tons * 1.25)) - DYN.cwIn) * k(dt, 90);
+  DYN.cwOut += ((DYN.cwIn + Math.min(40, rej * 24 / Math.max(DYN.flowCw, 1))) - DYN.cwOut) * k(dt, 10);
+  const condT = DYN.run || tons > 5 ? (DYN.flowCw > 40 ? DYN.cwOut + 5 : 150) : 85;
+  DYN.cond += (condT - DYN.cond) * k(dt, DYN.flowCw > 40 ? 10 : 8);
+  const dT = tons * 24 / fl;
+  const evapT = DYN.run || tons > 5 ? DYN.chwS - 6 - Math.max(0, dT - 12) * 0.8 : Math.min(75, DYN.chwS);
+  DYN.evap += (evapT - DYN.evap) * k(dt, 6);
+  // How long the supply has been warm, for its alarm
+  DYN.hiChws = DYN.chwS > 48 ? DYN.hiChws + dt : 0;
+}
+// Run the plant forward quickly (the tests use this, and "Skip ahead")
+function settle(sec = 900) { for (let i = 0; i < sec * 2; i++) step(0.5); draw(); }
+function plant() {
+  const c = commanded(), L = bldgLoad(), loadTons = CH.tons * L;
+  const chwFlow = DYN.flowChw > 40, cwFlow = DYN.flowCw > 40, running = DYN.run;
+  const { chwHz, cwHz, fanHz } = c;
+  let status, cls;
+  if (DYN.trip) {
+    const why = DYN.trip === 'lchwf' ? (chwHz === 0 ? `the chilled water pump stopped (${cabReason(DRIVE.chwPump) || (S.chwPump ? 'its drive has no run command' : 'it was switched off')}), so FS-1 opened` : `VFD-1 is only at ${chwHz} Hz, too slow to keep FS-1 closed`)
+      : DYN.trip === 'lcwf' ? (cwHz === 0 ? `the condenser water pump stopped (${cabReason(DRIVE.cwPump) || (S.cwPump ? 'its drive has no run command' : 'it was switched off')}), so FS-2 opened` : `VFD-2 is only at ${cwHz} Hz, too slow to keep FS-2 closed`)
+      : DYN.trip === 'hp' ? `the tower couldn't get the water cold enough on a ${W.oat}°F day with a ${W.wb}°F wet bulb${fanHz === 0 ? ' and no tower fan' : ''}`
+      : 'chilled water flow fell, so the refrigerant got cold enough to freeze the tubes';
+    status = `TRIPPED on ${TRIPS[DYN.trip]}: ${why}. It stays off until the cause is fixed and someone resets it.`; cls = 'trip';
+  }
+  else if (!S.chiller) { status = 'Chiller off. The building gets no cooling, so the chilled water warms up.'; cls = 'off'; }
+  else if (!running) {
+    const fs1 = DYN.flowChw >= CHW_SW, fs2 = DYN.flowCw >= CW_SW;
+    status = !fs1 ? 'Chiller waiting: it needs chilled water flow (FS-1) before it starts.' : !fs2 ? 'Chiller waiting: it needs condenser water flow (FS-2) before it starts.'
+      : `Chiller starting: flows proven, compressor starts in ${Math.ceil(START_DELAY - DYN.start)} s.`;
+    cls = 'warn';
+  }
+  else if (DYN.cond >= 105) { status = `Running, but with high head pressure: condensing at ${Math.round(DYN.cond)}°F (${Math.round(psig(DYN.cond))} psig).`; cls = 'warn'; }
+  else if (DYN.cwIn < 60) { status = `Running, but the condenser water is only ${Math.round(DYN.cwIn)}°F, too cold for good head pressure.`; cls = 'warn'; }
+  else if (DYN.tons < loadTons - 3) { status = DYN.tons < loadTons * 0.6 ? 'Running and loading up.' : 'Running flat out, but it can\'t keep up with the building.'; cls = 'warn'; }
+  else if (DRIVE.chwPump.mode === 'HAND' && DYN.flowChw > CH.chwGpm * L * 1.3) { status = `Running, but with low delta T: the water only warms ${(DYN.tons * 24 / DYN.flowChw).toFixed(1)}°F.`; cls = 'warn'; }
+  else { status = 'Running normally.'; cls = 'ok'; }
+  const T = { chwS: DYN.chwS, chwR: DYN.chwR, cwIn: cwFlow ? DYN.cwIn : null, cwOut: cwFlow ? DYN.cwOut : null, evap: running || DYN.tons > 5 ? DYN.evap : null, cond: running || DYN.tons > 5 ? DYN.cond : null };
+  if (!chwFlow) { T.chwS = DYN.chwS; T.chwR = DYN.chwR; }
+  const plr = DYN.tons / CH.tons;
+  const kwt = running ? 0.55 * Math.max(0.72, 1 + 0.015 * (DYN.cwIn - 85)) * (1 + 0.35 * Math.pow(1 - plr, 2)) : 0;
+  const N = {
+    oat: W.oat, wb: W.wb, loadTons, tons: DYN.tons, kw: running ? DYN.tons * kwt : 0, kwt, zone: DYN.zone,
+    chwGpm: DYN.flowChw, cwGpm: DYN.flowCw, chwPsi: CH.chwFt * Math.pow(DYN.flowChw / CH.chwGpm, 2) / 2.31, cwPsi: CH.cwFt * Math.pow(DYN.flowCw / CH.cwGpm, 2) / 2.31,
+    evapPsi: T.evap === null ? null : psig(T.evap), condPsi: T.cond === null ? null : psig(T.cond),
+    approach: cwFlow ? DYN.cwIn - W.wb : null, range: cwFlow ? DYN.cwOut - DYN.cwIn : null
+  };
+  return { status, cls, running, chwFlow, cwFlow, chwHz, cwHz, fanHz, T, N, supplyAir: DYN.air, fs1: DYN.flowChw >= CHW_SW, fs2: DYN.flowCw >= CW_SW };
+}
+
+/* =====================================================================
+   ALARMS
+   Each alarm says what happened, how to clear it, and where to look.
+   Like a BMS: an alarm stays on the list until it's acknowledged, and
+   one that's cleared but not acknowledged shows as "back to normal".
+   ===================================================================== */
+const ALARMS = [];
+function alarmDefs(P) {
+  const d1 = DRIVE.chwPump, d2 = DRIVE.cwPump, d3 = DRIVE.fan;
+  const pumpTips = (d, sw) => [
+    cabReason(d) ? `Its cabinet: ${cabReason(d).replace(/ in its cabinet$/, '')}. Open the cabinet to fix it.` : 'Check its cabinet: disconnect, main breaker and branch fuses on, drive powered.',
+    driveReason(d) ? `The drive is faulted: ${driveReason(d).replace(/^its drive tripped on /, '')}. Fix it in ⚙️ Params, then press OFF and AUTO to reset.` : 'Look at the drive keypad for a fault. Write the fault down before you reset it.',
+    d.mode === 'AUTO' ? 'In AUTO the drive needs the BMS run command on DI1. Check the BMS output and its relay.' : `The drive is in ${d.mode}.`,
+    `Once it runs, confirm flow at the pump (discharge pressure up, ${sw} closed).`
+  ];
+  const list = [];
+  const add = (on, a) => list.push(Object.assign({ on }, a));
+  const pumpOn = (d, s) => s && d.mode !== 'OFF';
+  add(pumpOn(d1, S.chwPump) && P.chwHz === 0, { id: 'chwp', sev: 'alarm', where: 'chwPump', title: 'CHW pump failed: commanded on, not running',
+    why: 'The chilled water pump is called to run, but its drive has no output.', clear: 'Find why the drive isn\'t running, fix it, and the alarm clears once the pump runs.', tips: pumpTips(d1, 'FS-1'), act: 'cab:chwp' });
+  add(pumpOn(d2, S.cwPump) && P.cwHz === 0, { id: 'cwp', sev: 'alarm', where: 'cwPump', title: 'CW pump failed: commanded on, not running',
+    why: 'The condenser water pump is called to run, but its drive has no output.', clear: 'Find why the drive isn\'t running, fix it, and the alarm clears once the pump runs.', tips: pumpTips(d2, 'FS-2'), act: 'cab:cwp' });
+  add(S.chiller && !P.fs1, { id: 'fs1', sev: 'alarm', where: 'fs1', title: 'Low chilled water flow (FS-1 open)',
+    why: `Flow is ${Math.round(DYN.flowChw)} gpm. FS-1 needs about ${CHW_SW} gpm to stay closed.`, clear: 'Clears by itself when flow comes back above the switch setting.',
+    tips: ['Is the chilled water pump running, and fast enough? Below about 25 Hz it can\'t prove flow.', 'Check for a closed isolation valve or a clogged strainer.', 'A flow switch paddle can stick. Compare with the pump\'s discharge pressure.'] });
+  add(S.chiller && !P.fs2, { id: 'fs2', sev: 'alarm', where: 'fs2', title: 'Low condenser water flow (FS-2 open)',
+    why: `Flow is ${Math.round(DYN.flowCw)} gpm. FS-2 needs about ${CW_SW} gpm.`, clear: 'Clears by itself when flow comes back.',
+    tips: ['Is the condenser water pump running?', 'Check the tower basin level and the pump suction strainer.', 'Check that the tower isolation valves are open.'] });
+  add(!!DYN.trip, { id: 'trip', sev: 'alarm', where: 'comp', latch: true, title: `Chiller tripped: ${DYN.trip ? TRIPS[DYN.trip] : ''}`,
+    why: P.status.replace(/^TRIPPED on [^:]+: /, ''), clear: 'Fix the cause first, then press Reset chiller. The chiller restarts through its start sequence.',
+    tips: DYN.trip === 'lchwf' || DYN.trip === 'lrt' ? ['Get the chilled water pump running and proving flow (FS-1 closed).', 'Never jumper a flow switch: no flow with the compressor running can freeze and split the evaporator tubes.', 'Look up the trip in the chiller\'s alarm history before you reset.']
+      : DYN.trip === 'lcwf' ? ['Get the condenser water pump running and proving flow (FS-2 closed).', 'Check the tower basin level and make-up water.', 'Look up the trip in the chiller\'s alarm history before you reset.']
+      : ['Get the tower fan running and in AUTO.', 'Check the condenser tubes for fouling and the tower fill for scale if it happens on mild days.', 'Let the head pressure come down before you reset.'], act: 'reset' });
+  add(DYN.run && DYN.cond >= 105, { id: 'hihead', sev: 'warn', where: 'cond', title: `High head pressure: condensing at ${Math.round(DYN.cond)}°F`,
+    why: `${Math.round(psig(DYN.cond))} psig. The chiller trips at about 125°F (171 psig).`, clear: 'Clears when condensing temperature drops below 105°F.',
+    tips: ['Check the tower fan is running and in AUTO.', `The tower can\'t cool below the ${W.wb}°F wet bulb. On a hot, humid day expect higher head pressure.`, 'Check condenser water flow and the condenser tubes for fouling.'], act: 'cab:ctfan' });
+  add(DYN.hiChws > 60, { id: 'hichws', sev: 'warn', where: 'evap', title: `High chilled water supply: ${Math.round(DYN.chwS)}°F`,
+    why: 'The supply has been above 48°F for over a minute. The building is losing cooling.', clear: 'Clears when the supply is back under 48°F.',
+    tips: ['Is the chiller running? Check its alarms.', 'If it\'s running flat out, the load may be more than one chiller can carry. Consider starting another chiller.'] });
+  add(DYN.zone > 78, { id: 'zone', sev: 'warn', where: 'ahu', title: `High zone temperature: ${Math.round(DYN.zone)}°F`,
+    why: 'Rooms served by this air handler are warming up.', clear: 'Clears when the rooms are back under 78°F.', tips: ['This follows the chilled water supply. Fix the chiller or pump problem first.', 'Expect complaints. Tell the building occupants or the help desk what\'s happening.'] });
+  add(DYN.run && DYN.cwIn < 60, { id: 'locw', sev: 'warn', where: 'tower', title: `Low condenser water: ${Math.round(DYN.cwIn)}°F`,
+    why: 'Water that cold drops the head pressure too low for the expansion valve to feed the evaporator.', clear: 'Clears when condenser water is back above 60°F.',
+    tips: ['Put the tower fan back in AUTO so it slows down or cycles off.', 'Check that the tower bypass valve works.'], act: 'cab:ctfan' });
+  add(S.fan && d3.mode !== 'OFF' && P.cwFlow && P.fanHz === 0 && !!cabReason(d3), { id: 'fan', sev: 'warn', where: 'tower', title: 'Tower fan failed: commanded on, not running',
+    why: 'The fan is called to run, but its drive has no output.', clear: 'Clears when the fan runs.', tips: pumpTips(d3, 'the tower basin temperature'), act: 'cab:ctfan' });
+  return list;
+}
+function updateAlarms(P) {
+  alarmDefs(P).forEach(d => {
+    const a = ALARMS.find(x => x.id === d.id);
+    if (d.on) {
+      if (!a) ALARMS.unshift(Object.assign({ at: SIM.t, acked: false, active: true }, d));
+      else Object.assign(a, d, { active: true, at: a.active ? a.at : SIM.t, acked: a.active ? a.acked : false });
+    } else if (a) { if (a.acked) ALARMS.splice(ALARMS.indexOf(a), 1); else a.active = false; }
+  });
+}
+function ackAlarm(id) {
+  const i = ALARMS.findIndex(a => a.id === id); if (i < 0) return;
+  if (ALARMS[i].active) ALARMS[i].acked = true; else ALARMS.splice(i, 1);
+  renderAlarms(true);
+}
+function ackAll() { [...ALARMS].forEach(a => ackAlarm(a.id)); }
+const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+let openAlarm = null, alarmSig = '';
+function alarmAction(a) {
+  if (!a.act) return '';
+  if (a.act === 'reset') return `<button class="al-go" onclick="tryReset()">↺ Reset chiller</button>`;
+  const id = a.act.split(':')[1];
+  return `<button class="al-go" onclick="openCab('${id}')">🧰 Open the ${SB_EQUIPMENT[id].short} cabinet</button>`;
+}
+let resetMsg = '';
+function tryReset() { resetMsg = resetChiller(); if (resetMsg) openAlarm = 'trip'; renderAlarms(true); }
+function renderAlarms(force) {
+  const el = document.getElementById('alarms');
+  if (!el) return;
+  const sig = JSON.stringify(ALARMS.map(a => [a.id, a.active, a.acked, a.title, openAlarm === a.id]));
+  if (!force && sig === alarmSig) return;
+  alarmSig = sig;
+  const unacked = ALARMS.filter(a => !a.acked).length, act = ALARMS.filter(a => a.active).length;
+  const worst = ALARMS.find(a => a.active && a.sev === 'alarm') || ALARMS.find(a => a.active) || ALARMS[0];
+  el.className = !ALARMS.length ? 'clear' : ALARMS.some(a => a.active && a.sev === 'alarm') ? 'alarm' : ALARMS.some(a => a.active) ? 'warn' : 'rtn';
+  el.innerHTML = `<div class="al-head"><span class="al-sum">${!ALARMS.length ? '✅ No alarms' : `🔔 ${act} active${unacked ? ` · ${unacked} to acknowledge` : ''}`}</span>${unacked ? '<button class="al-ackall" onclick="ackAll()">Acknowledge all</button>' : ''}</div>` +
+    (ALARMS.length ? `<ul class="al-list">${ALARMS.map(a => `<li class="al ${a.sev}${a.active ? '' : ' rtn'}${a.acked ? ' acked' : ''}" data-al="${a.id}">
+      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
+      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p><p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol>${alarmAction(a)}<div id="al-msg">${a.id === 'trip' ? resetMsg : ''}</div></div>` : ''}
+    </li>`).join('')}</ul>` : '');
+}
+function toggleAlarm(id) { openAlarm = openAlarm === id ? null : id; resetMsg = ''; renderAlarms(true); }
+// Warning markers on the drawing, at the part each alarm is about
+const MARK = { chwPump: [300, 470], cwPump: [740, 470], fs1: [329, 360], fs2: [680, 290], comp: [600, 300], cond: [628, 236], evap: [628, 388], ahu: [190, 300], tower: [930, 180] };
+function alarmMarks() {
+  return ALARMS.filter(a => a.active && MARK[a.where]).map(a => { const [x, y] = MARK[a.where];
+    return `<g class="al-mark ${a.sev}${a.acked ? '' : ' blink'}" onclick="toggleAlarm('${a.id}'); document.getElementById('alarms').scrollIntoView({ block: 'nearest' })"><polygon points="${x},${y - 13} ${x + 12},${y + 8} ${x - 12},${y + 8}"/><text x="${x}" y="${y + 5}" text-anchor="middle">!</text></g>`; }).join('');
+}
+
+/* The clock: step the plant, then update the numbers without redrawing the drawing */
+let drawSig = '';
+function sigOf(P) { return JSON.stringify([P.status.replace(/\d+ s\./, ''), P.cls, P.running, P.chwFlow, P.cwFlow, P.chwHz, P.cwHz, P.fanHz, P.fs1, P.fs2, P.T.cwIn === null, P.T.evap === null, ALARMS.map(a => [a.id, a.active, a.acked])]); }
+function simTick() {
+  const now = performance.now(), dtReal = SIM.last ? Math.min(2, (now - SIM.last) / 1000) : 0.5;
+  SIM.last = now;
+  if (!LIVE.on) return;
+  const dt = dtReal * SIM.speed, n = Math.ceil(dt / 0.5);
+  for (let i = 0; i < n; i++) step(dt / n);
+  const P = plant();
+  updateAlarms(P);
+  if (sigOf(P) !== drawSig) draw(); else { retarget(P); liveTick(); renderAlarms(); }
+  const ck = document.getElementById('sim-clock'); if (ck) ck.textContent = clock(SIM.t);
+  const st = document.getElementById('status'); if (st && st.textContent !== P.status) st.textContent = P.status;
+}
+function simStart() { if (!SIM.timer) { SIM.last = performance.now(); SIM.timer = setInterval(simTick, 500); } }
+function setSpeed(v) { SIM.speed = +v; }
+
+/* =====================================================================
+   VARIABLE FREQUENCY DRIVES
+   Each drive shows what its keypad would: output Hz, speed, current,
+   voltage, power, DC bus, speed reference and heatsink temperature.
+   Pumps and fans follow the affinity laws, so power goes with the cube
+   of speed. Numbers are teaching-level, not from one maker's drive.
+   ===================================================================== */
+const VFD_BUS = 650;   // a 480V drive rectifies the line to about 650 VDC
+// A drive with its own cabinet (see equipment.js) only runs when that cabinet can run it
+const cabOf = d => (d.equip && typeof sbGet === 'function' ? (sbGet(d.equip).cab || null) : null);
+const lc = t => t.charAt(0).toLowerCase() + t.slice(1);
+// The drive's settings (see equipment.js): what was saved for it, over its motor's defaults
+const PRM = d => (typeof sbParams === 'function' ? sbParams(d.equip, SB_EQUIPMENT[d.equip] || { fla: d.fla, hp: d.hp, rpm: d.rpm, minHz: d.minHz })
+  : { '99.06': d.fla, '99.07': 460, '99.08': 60, '99.09': d.rpm, '30.13': d.minHz, '30.14': 60, '23.12': 30, '23.13': 30, '21.03': 'Coast', '28.11': 'AI1 scaled', '12.15': 'V', '12.17': 0, '12.18': 10, '28.51': 'Disabled', '31.12': 'None', '31.14': 0, '31.16': 0 });
+const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
+function vfdHz(d) {
+  const c = cabOf(d);
+  if (c && !c.ok) return 0;
+  if (d.mode === 'OFF') { d.fault = null; return 0; }   // OFF on the keypad also resets a fault
+  if (d.mode === 'AUTO' && c && c.runCmd === false) return 0;
+  const P = PRM(d);
+  const hz = sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz());
+  if (d.fault && !d.fault.cleared) { autoreset(d, P); return 0; }
+  // The drive's motor protection works from 99.06: past it, the drive trips on motor overload
+  if (hz > 0 && ampsAt(d, hz) > P['99.06'] * 1.1) {
+    d.fault = { why: 'motor overload', tries: d.fault ? d.fault.tries : 0, cleared: false };
+    autoreset(d, P); return 0;
+  }
+  if (d.fault && d.fault.cleared) d.fault = null;
+  return hz;
+}
+const sbLimitHzSafe = (P, hz) => (typeof sbLimitHz === 'function' ? sbLimitHz(P, hz) : hz);
+// With 31.12 on, the drive resets itself after 31.16 seconds, up to 31.14 times
+function autoreset(d, P) {
+  if (P['31.12'] !== 'All faults' || d.fault.tries >= P['31.14'] || d.fault.timer) return;
+  d.fault.timer = setTimeout(() => { if (!d.fault) return; d.fault.timer = null; d.fault.tries++; d.fault.cleared = true; draw(); }, P['31.16'] * 1000);
+}
+function driveReason(d) {
+  if (!d.fault || d.fault.cleared) return '';
+  const P = PRM(d);
+  return `its drive tripped on ${d.fault.why}: 99.06 is set to ${P['99.06']} A, but the motor draws ${ampsAt(d, sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz())).toFixed(1)} A at this speed`;
+}
+// Why a drive that should run isn't, in words for a status line: its cabinet first, then the drive itself
+const cabReason = d => cabOnlyReason(d) || driveReason(d);
+function cabOnlyReason(d) {
+  const c = cabOf(d);
+  if (c && !c.ok) return lc(c.why) + ' in its cabinet';
+  if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command is off in its cabinet';
+  return '';
+}
+function cabLine(d) {
+  if (!d.equip || typeof SB_EQUIPMENT === 'undefined') return '';
+  const c = cabOf(d), why = cabOnlyReason(d);
+  const st = !c ? 'Ready' : why ? why.replace(/ in its cabinet$/, '') : 'Ready';
+  return `<div class="vfd-cab${why ? ' bad' : ''}"><span>Its cabinet: <b>${why ? '⛔ ' + st.charAt(0).toUpperCase() + st.slice(1) : '✓ ' + st}</b></span><a href="cabinet.html?equip=${d.equip}" onclick="return openCab('${d.equip}')">🧰 Open its cabinet</a></div>`;
+}
+function vfdRead(d) {
+  const P = PRM(d), hz = vfdHz(d), f = hz / 60, run = hz > 0;
+  const amps = run ? d.fla * (0.3 + 0.62 * f * f) : 0;
+  return {
+    hz, f, run, amps,
+    rpm: Math.round(P['99.09'] * hz / P['99.08']), pct: Math.round(f * 100), P,
+    volts: run ? Math.round(Math.min(P['99.07'], P['99.07'] * hz / P['99.08'])) : 0,
+    kw: run ? d.hp * 0.746 / 0.91 * 0.85 * f * f * f : 0,
+    powerPct: Math.round(f * f * f * 100),
+    sink: Math.round(30 + 14 * amps / d.fla),
+    ref: d.mode === 'AUTO' ? (typeof sbRefText === 'function' ? sbRefText(P, hz) : `AI1 ${(hz / 6).toFixed(1)} V`) : d.mode === 'HAND' ? 'Keypad' : 'None'
+  };
+}
+function vfdCard(d) {
+  const v = vfdRead(d);
+  const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : ['STOP', 'idle'];
+  const row = (l, val) => `<div><span>${l}</span><b>${val}</b></div>`;
+  return `<div class="vfd" data-drive="${d.id}">
+    <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+    <div class="vfd-lcd"><div class="vfd-hz">${hzLive(d, v.hz, 'span')}<small> Hz</small></div>
+      <div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
+    <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
+    ${d.mode === 'HAND' ? `<div class="vfd-spd"><button onclick="vfdNudge('${d.id}', -5)" aria-label="Slower">▼ Slower</button><span>Set to ${d.handHz} Hz</span><button onclick="vfdNudge('${d.id}', 5)" aria-label="Faster">▲ Faster</button></div>` : ''}
+    ${cabLine(d)}
+    <div class="vfd-note">${cabOnlyReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabOnlyReason(d)}. Open the cabinet to see what's stopping it.` : driveReason(d) ? `FAULT: ${driveReason(d).replace(/^its drive tripped on /, '')}. Set 99.06 to the nameplate ${d.fla} A in Parameters, then press OFF to reset it.${PRM(d)['31.12'] === 'All faults' && d.fault.tries < PRM(d)['31.14'] ? ' Autoreset will try again on its own.' : ''}` : d.note(v)}</div>
+    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div>
+  </div>`;
+}
+function renderVFDs() {
+  const el = document.getElementById('vfds');
+  if (!el) return;
+  el.innerHTML = `<h3>Variable frequency drives (VFDs)</h3><div class="vfd-intro">Each drive turns 60 Hz power into whatever frequency the motor needs, so it can run slower and save energy. Press HAND to set the speed yourself, AUTO to let the BMS run it, or OFF to stop it.</div><div class="vfd-row">` +
+    drives().map(vfdCard).join('') + '</div>' + (vfdExtraNote() ? `<div class="vfd-intro">${vfdExtraNote()}</div>` : '');
+}
+// The keypad's Hz, ramping on 23.12 and 23.13 the way the real drive does
+function hzLive(d, hz, tag) {
+  const P = PRM(d), up = P['30.14'] / P['23.12'], down = P['21.03'] === 'Coast' && hz === 0 ? Infinity : P['30.14'] / P['23.13'];
+  return lv('hz-' + d.id + tag, hz, tag === 'span' ? 1 : 0, d.mode === 'AUTO' && hz > 0 ? 0.08 : 0, '', tag, { up, down });
+}
+function openParams(id) { const d = DRIVE[id]; sbParamMenu(d.equip, { title: `${d.tag} ${d.name}`, equip: SB_EQUIPMENT[d.equip], onChange: () => { if (d.fault) d.fault.tries = 0; draw(); } }); }
+function vfdMode(id, m) {
+  const d = DRIVE[id];
+  if (m === 'HAND' && d.mode !== 'HAND') d.handHz = Math.max(PRM(d)['30.13'], Math.min(PRM(d)['30.14'], Math.round((vfdHz(d) || 45) / 5) * 5));
+  d.mode = m;
+  if (d.equip && typeof sbSave === 'function') sbSave(d.equip, { mode: d.mode, handHz: d.handHz });
+  syncDrives();
+  draw();
+}
+function vfdNudge(id, step) {
+  const d = DRIVE[id];
+  d.handHz = Math.max(PRM(d)['30.13'], Math.min(PRM(d)['30.14'], d.handHz + step));
+  if (d.equip && typeof sbSave === 'function') sbSave(d.equip, { handHz: d.handHz });
+  draw();
+}
+// Pick up changes made in a drive's cabinet, in this tab or another one
+function loadDrivesFromCabinets() {
+  if (typeof sbGet !== 'function') return;
+  Object.values(DRIVE).forEach(d => {
+    if (!d.equip) return;
+    const r = sbGet(d.equip);
+    if (r.mode) d.mode = r.mode;
+    if (r.handHz) d.handHz = r.handHz;
+  });
+  syncDrives();
+}
+// Tell each cabinet the speed the plant wants in AUTO, and how the plant is doing
+function shareWithCabinets(status, cls) {
+  if (typeof sbSave !== 'function') return;
+  Object.values(DRIVE).forEach(d => {
+    if (!d.equip || (d.only && !d.only())) return;
+    sbSave(d.equip, { autoHz: d.autoHz(), mode: d.mode, handHz: d.handHz, plant: { status, cls } });
+  });
+}
+addEventListener('storage', e => { if (e.key === 'sb-equipment') { loadDrivesFromCabinets(); draw(); } });
+addEventListener('pageshow', () => { loadDrivesFromCabinets(); draw(); });
+const affinity = v => v.run ? ` At ${v.pct}% speed it uses about ${v.powerPct}% of its full-speed power, because pump and fan power goes with the cube of speed.` : '';
+
+/* =====================================================================
+   THE DRAWING
+   ===================================================================== */
+const PIPES = [
+  { id: 'chwS', loop: 'chw', color: 'var(--chw-s)', d: 'M380 392 H300 V345 H192', w: 10 },
+  { id: 'chwR', loop: 'chw', color: 'var(--chw-r)', d: 'M192 440 H250 V520 H282 M318 520 H340 V420 H380', w: 10 },
+  { id: 'cwOut', loop: 'cw', color: 'var(--cw-h)', d: 'M620 242 H700 V125 H790', w: 10 },
+  { id: 'cwIn', loop: 'cw', color: 'var(--cw-c)', d: 'M840 300 V520 H758 M722 520 H680 V270 H620', w: 10 },
+  { id: 'refG', loop: 'ref', color: 'var(--ref-g)', d: 'M560 382 V362 M560 298 V282', w: 7 },
+  { id: 'refL', loop: 'ref', color: 'var(--ref-l)', d: 'M440 282 V314 M440 346 V382', w: 7 }
+];
+const COMPS = {
+  ahu: { name: 'Air handler (AHU)', short: 'AHU',
+    summary: 'Blows warm building air across a coil full of chilled water. The air leaves cool, and the water carries the heat back to the chiller.',
+    learn: [['What it does', 'A fan pulls return air from the building and pushes it through the chilled water coil. The air comes off the coil at about 55°F and goes back out to the rooms.'],
+      ['Water side', 'Chilled water comes in at about 44°F and leaves at about 54°F. That 10°F rise is the building heat it picked up.'],
+      ['Control', 'A control valve on the coil opens or closes to hold the supply air temperature. The BMS controller runs the valve and the fan.'],
+      ['Troubleshooting', 'Warm supply air with a cold coil points to an air problem (fan, belt, filter). Warm supply air with warm chilled water points back to the chiller or the pump.']] },
+  chwPump: { name: 'Chilled water pump', short: 'CHWP',
+    summary: 'Moves chilled water around the loop between the chiller and the air handlers. It\'s the motor the starter panel in the cabinet trainer runs.',
+    learn: [['What it does', 'A centrifugal pump driven by a 3-phase motor. It pushes the warm return water back to the chiller\'s evaporator.'],
+      ['Where its power comes from', 'A motor starter panel like the one in the cabinet trainer: disconnect, breaker, fuses, contactor and overload, feeding the motor terminals.'],
+      ['How it protects the chiller', 'A flow switch proves water is moving. If the pump stops, the switch opens and the chiller shuts down so the evaporator can\'t freeze.'],
+      ['Troubleshooting', 'Pump not running: check the starter panel (overload tripped, blown fuse, no control power). Running but low flow: check valves, strainers and air in the system.']],
+    link: ['Open the pump starter panel', 'index.html'] },
+  evap: { name: 'Evaporator', short: 'EVAP',
+    summary: 'Where the chilled water gets cold. Refrigerant boils inside at low pressure and pulls the heat out of the water.',
+    learn: [['What it does', 'A shell full of tubes. Water flows through the tubes, and liquid refrigerant around them boils at about 38°F, soaking up the water\'s heat.'],
+      ['Temperatures', 'Water enters at about 54°F and leaves at about 44°F.'],
+      ['Safety', 'With no water flow, the water left in the tubes can freeze and split them. That\'s why the chiller won\'t run without proven chilled water flow.']] },
+  comp: { name: 'Compressor', short: 'COMP',
+    summary: 'The heart of the chiller. It squeezes the refrigerant vapor from the evaporator up to high pressure and temperature.',
+    learn: [['What it does', 'Takes low-pressure refrigerant vapor and compresses it. High pressure raises its boiling point, so it can give up heat to 85-95°F condenser water.'],
+      ['Types', 'Large chillers use centrifugal or screw compressors. Smaller ones use scroll compressors.'],
+      ['Power', 'This is the big electrical load, often a 480V motor with its own starter or variable frequency drive.'],
+      ['Troubleshooting', 'High head pressure (a dirty condenser, low condenser water flow, a tower fan out) makes it work harder and can trip it on high pressure.']] },
+  cond: { name: 'Condenser', short: 'COND',
+    summary: 'Where the heat leaves the refrigerant. Hot refrigerant gas gives its heat to the condenser water and turns back into liquid.',
+    learn: [['What it does', 'Another tube shell. Condenser water flows through the tubes, and the hot refrigerant gas condenses on them at about 100°F.'],
+      ['Temperatures', 'Condenser water enters at about 85°F from the tower and leaves at about 95°F.'],
+      ['Troubleshooting', 'Scale or dirt in the tubes, low flow or warm tower water all raise condenser pressure, so efficiency drops and the chiller may trip.']] },
+  valve: { name: 'Expansion valve', short: 'EXV',
+    summary: 'Drops the liquid refrigerant from high pressure to low pressure, so it can boil again in the evaporator.',
+    learn: [['What it does', 'A metering device between the condenser and the evaporator. As the liquid passes through, its pressure and temperature fall.'],
+      ['Why it matters', 'It sets how much refrigerant feeds the evaporator. Too little starves the chiller of capacity, too much can send liquid back to the compressor.']] },
+  tower: { name: 'Cooling tower', short: 'TOWER',
+    summary: 'Throws the building\'s heat outside. Warm condenser water sprays over fill while a fan pulls air through, and some water evaporates.',
+    learn: [['What it does', 'Water from the condenser (about 95°F) sprays over plastic fill. The fan pulls outdoor air up through it. Evaporating a small part of the water cools the rest to about 85°F.'],
+      ['Makeup and blowdown', 'Evaporation uses water, so a makeup valve refills the basin. Some water is drained off (blowdown) to keep minerals from building up, and water treatment controls scale and bacteria.'],
+      ['Fan control', 'The fan cycles or runs on a VFD to hold the water temperature going back to the chiller.'],
+      ['Troubleshooting', 'Fan off or failed: the water stays warm and the chiller\'s head pressure climbs.']] },
+  cwPump: { name: 'Condenser water pump', short: 'CWP',
+    summary: 'Moves condenser water between the chiller\'s condenser and the cooling tower.',
+    learn: [['What it does', 'Pulls cooled water from the tower basin and pushes it through the condenser, then up to the tower.'],
+      ['How it protects the chiller', 'A flow switch proves condenser water flow. Without it, the chiller won\'t start, or it trips on high pressure.'],
+      ['Power', 'Another 3-phase motor with its own starter panel, wired like the cabinet trainer.']],
+    link: ['Open a starter panel like this pump\'s', 'index.html'] },
+  vfd: { name: 'Variable frequency drive (VFD)', short: 'VFD',
+    summary: 'Runs a motor at any speed by changing the frequency of its power. The number beside each motor is its drive\'s output in Hz.',
+    learn: [['What it does', 'The drive turns 480V 60 Hz power into DC (about 650 VDC on its bus), then switches it back into AC at whatever frequency the motor needs. Motor speed follows the frequency: 60 Hz is full speed, 30 Hz is half.'],
+      ['Why plants use them', 'Pump and fan power goes with the cube of speed, so a pump at 80% speed uses only about half the power. Drives also start motors gently, with no inrush.'],
+      ['HAND, OFF, AUTO', 'In AUTO the BMS starts the drive and sends its speed, usually as a 0-10V or 4-20mA signal. HAND runs it from the keypad. OFF stops it.'],
+      ['What the keypad shows', 'Output frequency, motor speed, output current and voltage, motor power, DC bus voltage, the speed reference and the heatsink temperature. Faults like overcurrent, overvoltage or a lost speed signal show there too.'],
+      ['Safety', 'The DC bus stays charged for several minutes after the power is off. Wait for the time on the drive\'s label and measure the bus before touching anything inside.']] },
+  fs1: { name: 'Chilled water flow switch', short: 'FS-1',
+    summary: 'Proves chilled water is moving. If flow stops, it opens and the chiller shuts down.',
+    learn: [['What it does', 'A paddle or thermal switch in the pipe. Its contact is wired into the chiller\'s safety circuit.'],
+      ['Troubleshooting', 'Chiller tripped on low flow: check the pump first, then valves and strainers, then the switch itself.']] },
+  fs2: { name: 'Condenser water flow switch', short: 'FS-2',
+    summary: 'Proves condenser water is moving before the chiller is allowed to run.',
+    learn: [['What it does', 'Same kind of switch as on the chilled water side, wired into the chiller\'s safety circuit.'],
+      ['Troubleshooting', 'Chiller won\'t start and shows no condenser flow: check the condenser water pump and its starter.']] }
+};
+
+function pipeSVG(p, flowing) {
+  return `<g class="${flowing ? 'flowing' : ''}" data-pipe="${p.id}"><path class="pipe-o" d="${p.d}" stroke-width="${p.w + 4}"/><path class="pipe" d="${p.d}" stroke="${p.color}" stroke-width="${p.w}"/><path class="flow" d="${p.d}"/></g>`;
+}
+function draw() {
+  const P = plant(), T = P.T;
+  const refFlow = P.running;
+  let g = '';
+  // ground line and labels
+  g += `<rect x="0" y="560" width="1000" height="40" fill="rgba(0,0,0,0.12)"/>`;
+  g += txt(130, 585, 'BUILDING', 12, 'var(--text-3)') + txt(500, 585, 'MECHANICAL ROOM', 12, 'var(--text-3)') + txt(995, 592, `OUTSIDE ${P.N.oat}°F · WET BULB ${P.N.wb}°F`, 11, 'var(--text-2)', 800, 'end');
+  // pipes
+  PIPES.forEach(p => {
+    const flowing = p.loop === 'chw' ? P.chwFlow : p.loop === 'cw' ? P.cwFlow : refFlow;
+    g += pipeSVG(p, flowing);
+  });
+
+  // Air handler
+  g += `<g class="comp" data-c="ahu"><rect class="body" x="30" y="300" width="170" height="170" rx="10" fill="#90a4ae" stroke="${OUT}" stroke-width="3"/>`;
+  g += rect(150, 318, 34, 134, '#4fc3f7', 4, 2.5);
+  for (let y = 326; y < 450; y += 9) g += `<line x1="152" y1="${y}" x2="182" y2="${y}" stroke="#0277bd" stroke-width="2"/>`;
+  g += `<circle cx="85" cy="385" r="34" fill="#cfd8dc" stroke="${OUT}" stroke-width="3"/>`;
+  g += `<g class="spin"><path d="M85 355 L85 415 M55 385 L115 385 M64 364 L106 406 M106 364 L64 406" stroke="${OUT}" stroke-width="4"/></g>`;
+  g += tagT(115, 292, 'AHU · AIR HANDLER', 130) + '</g>';
+  g += `<path d="M10 330 H40" fill="none" stroke="#e57373" stroke-width="5" marker-end="url(#arr)"/>` + txt(2, 318, '75°F', 11, '#e57373', 800, 'start');
+  g += `<path d="M200 470 V510 H140" fill="none" stroke="${P.supplyAir < 60 ? '#4fc3f7' : '#e57373'}" stroke-width="5" marker-end="url(#arr)"/>` + `<text x="110" y="515" font-size="11" font-weight="800" fill="${P.supplyAir < 60 ? '#4fc3f7' : '#e57373'}" text-anchor="middle">${lvt('d-air', P.supplyAir, 0, 0.3, '°F')} air</text>`;
+
+  // Chilled water pump
+  g += `<g class="comp" data-c="chwPump"><circle class="body" cx="300" cy="520" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/>`;
+  g += `<g class="${P.chwHz > 0 ? 'spin' : ''}"><path d="M300 506 L300 534 M286 520 L314 520" stroke="#fff" stroke-width="3"/></g>`;
+  g += rect(285, 540, 30, 14, '#546e7a', 3, 2) + tagT(300, 494, 'CHWP', 50) + '</g>';
+  // Flow switch on chilled water supply
+  g += `<g class="comp" data-c="fs1"><rect class="body" x="320" y="378" width="18" height="28" rx="3" fill="${P.chwFlow ? '#43a047' : '#e53935'}" stroke="${OUT}" stroke-width="2.5"/>${txt(329, 372, 'FS-1', 10)}</g>`;
+
+  // Chiller frame
+  g += rect(360, 200, 280, 250, 'rgba(120,144,156,0.25)', 14, 2) + txt(500, 196, 'CHILLER', 13);
+  // Condenser
+  g += `<g class="comp" data-c="cond"><rect class="body" x="380" y="228" width="240" height="56" rx="28" fill="#ef9a9a" stroke="${OUT}" stroke-width="3"/>${txt(500, 258, 'CONDENSER', 12, OUT)}${P.running ? txt(500, 277, `refrigerant condenses at ~${T.cond}°F`, 9, OUT, 700) : ''}</g>`;
+  // Evaporator
+  g += `<g class="comp" data-c="evap"><rect class="body" x="380" y="380" width="240" height="56" rx="28" fill="#90caf9" stroke="${OUT}" stroke-width="3"/>${txt(500, 410, 'EVAPORATOR', 12, OUT)}${P.running ? txt(500, 429, `refrigerant boils at ~${T.evap}°F`, 9, OUT, 700) : ''}</g>`;
+  // Compressor
+  g += `<g class="comp" data-c="comp"><circle class="body" cx="560" cy="330" r="32" fill="#78909c" stroke="${OUT}" stroke-width="3"/>`;
+  g += `<g class="${P.running ? 'spin' : ''}"><path d="M560 305 L560 355 M535 330 L585 330" stroke="${OUT}" stroke-width="4"/></g>${txt(522, 334, 'COMPRESSOR', 10, 'currentColor', 800, 'end')}</g>`;
+  // Expansion valve
+  g += `<g class="comp" data-c="valve"><polygon class="body" points="424,314 456,346 424,346 456,314" fill="#ffca28" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>${txt(418, 334, 'EXP. VALVE', 10, 'currentColor', 800, 'end')}</g>`;
+
+  // Cooling tower
+  g += `<g class="comp" data-c="tower"><path class="body" d="M780 300 L800 90 H900 L920 300 Z" fill="#b0bec5" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>`;
+  for (let y = 150; y < 250; y += 12) g += `<line x1="${800 - (y - 90) * 0.02}" y1="${y}" x2="${900 + (y - 90) * 0.02}" y2="${y}" stroke="#78909c" stroke-width="3"/>`;
+  g += rect(775, 280, 150, 26, '#4fc3f7', 6, 2.5);
+  g += rect(830, 62, 40, 30, '#546e7a', 5, 2.5);
+  g += `<g class="${P.fanHz > 0 ? 'spin' : ''}"><ellipse cx="850" cy="58" rx="42" ry="7" fill="#cfd8dc" stroke="${OUT}" stroke-width="2.5"/></g>`;
+  if (P.cwFlow) for (let x = 806; x < 900; x += 14) g += `<path d="M${x} 132 l-4 12 M${x + 6} 132 l4 12" stroke="#4fc3f7" stroke-width="2"/>`;
+  if (P.fanHz > 0) g += `<path d="M830 40 C 820 20, 840 10, 830 -5 M870 40 C 880 20, 860 10, 870 -5" stroke="#cfd8dc" stroke-width="3" fill="none" opacity="0.8"/>`;
+  g += tagT(735, 80, 'COOLING TOWER', 120) + '</g>';
+
+  // Condenser water pump
+  g += `<g class="comp" data-c="cwPump"><circle class="body" cx="740" cy="520" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/>`;
+  g += `<g class="${P.cwHz > 0 ? 'spin' : ''}"><path d="M740 506 L740 534 M726 520 L754 520" stroke="#fff" stroke-width="3"/></g>`;
+  g += rect(725, 540, 30, 14, '#546e7a', 3, 2) + tagT(740, 494, 'CWP', 46) + '</g>';
+  g += `<g class="comp" data-c="fs2"><rect class="body" x="671" y="300" width="18" height="28" rx="3" fill="${P.cwFlow ? '#43a047' : '#e53935'}" stroke="${OUT}" stroke-width="2.5"/>${txt(694, 318, 'FS-2', 10, 'currentColor', 800, 'start')}</g>`;
+
+  // Drive readouts beside each motor
+  const hzTag = (x, y, d, hz, anchor = 'middle') => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="${anchor}">${d.tag} ${hzLive(d, hz, 'tspan')} Hz</text></g>`;
+  g += hzTag(300, 574, DRIVE.chwPump, P.chwHz) + hzTag(740, 574, DRIVE.cwPump, P.cwHz) + hzTag(898, 62, DRIVE.fan, P.fanHz, 'start');
+
+  // Temperatures on the pipes
+  const tl = (x, y, v, color, label, anchor = 'middle') => v === null ? txt(x, y, label + ': no flow', 12, 'var(--text-3)', 800, anchor) : `<text class="temp" x="${x}" y="${y}" fill="${color}" text-anchor="${anchor}">${label} ${lvt('d-' + label, v, 0, 0.3, '°F')}</text>`;
+  g += tl(205, 333, T.chwS, 'var(--chw-s)', 'CHW supply', 'start');
+  g += tl(350, 474, T.chwR, 'var(--chw-r)', 'CHW return', 'start');
+  g += tl(700, 110, T.cwOut, 'var(--cw-h)', 'CW to tower');
+  g += tl(920, 420, T.cwIn, 'var(--cw-c)', 'CW from tower');
+
+  g += alarmMarks();
+  const svg = document.getElementById('plant');
+  svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>` + g;
+  svg.querySelectorAll('.comp').forEach(el => wireComp(el));
+  renderVFDs();
+  if (typeof cabTabs === 'function') { cabTabs(); if (CAB.id && !drives().some(d => d.equip === CAB.id && (!d.only || d.only()))) { const d = drives().find(x => x.equip); if (d) openCab(d.equip, false); } }
+  if (tourIdx >= 0) highlight(TOUR[tourIdx].c);
+
+  updateAlarms(P);
+  renderPanels(P);
+  shareWithCabinets(P.status, P.cls);
+  drawSig = sigOf(P);
+}
+function toggle(k) {
+  if (DRIVE[k]) { DRIVE[k].mode = DRIVE[k].mode === 'OFF' ? 'AUTO' : 'OFF'; syncDrives(); }
+  else S[k] = !S[k];
+  draw();
+}
+
+/* =====================================================================
+   SUMMARIES (hover or tap) AND LEARN MORE
+   ===================================================================== */
+let tipKey = null, tipTimer = null, tipIntent = null;
+const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
+function wireComp(el) {
+  const k = el.dataset.c;
+  el.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(tipIntent);
+    if (tipKey === k) { clearTimeout(tipTimer); return; }
+    // a short pause before opening, so passing over a part on the way to a bubble doesn't swap it
+    const tryShow = (n = 0) => { if (tipKey && n < 6 && headingToTip(tipKey)) { tipIntent = setTimeout(() => tryShow(n + 1), 200); return; } showTip(k, el); };
+    tipIntent = setTimeout(() => tryShow(), tipKey ? 300 : 120);
+  });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(tipIntent); if (tipKey === k) hideTip(headingToTip(tipKey) ? 1200 : 500); } });
+  el.addEventListener('click', e => {
+    if (e.pointerType === 'mouse' || (e.pointerType === undefined && canHover())) { openLearn(k); return; }
+    if (tipKey === k) openLearn(k); else showTip(k, el);
+  });
+}
+function showTip(k, el) {
+  clearTimeout(tipTimer);
+  const c = COMPS[k], tip = document.getElementById('tip');
+  tipKey = k;
+  tip.innerHTML = `<b>${c.short} · ${c.name}</b><div>${c.summary}</div><button onclick="openLearn('${k}')">📖 Learn more</button>`;
+  tip.classList.add('show');
+  placePlantTip(tip, el.getBoundingClientRect());
+}
+function hideTip(delay = 0) {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { document.getElementById('tip').classList.remove('show'); tipKey = null; }, delay);
+}
+document.getElementById('tip').addEventListener('pointerenter', () => { clearTimeout(tipTimer); clearTimeout(tipIntent); });
+document.getElementById('tip').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(350); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#tip') && !e.target.closest('.comp')) hideTip(); });
+function openLearn(k) {
+  hideTip();
+  const c = COMPS[k];
+  document.getElementById('learn-title').innerHTML = `📖 ${c.name}<small>${c.summary}</small>`;
+  document.getElementById('learn-body').innerHTML = c.learn.map(([h, t]) => `<h4>${h}</h4><p>${t}</p>`).join('') +
+    (c.link ? `<h4>See it</h4><p><a href="${c.link[1]}">${c.link[0]} →</a></p>` : '');
+  document.getElementById('learn').classList.add('show');
+}
+function closeLearn() { document.getElementById('learn').classList.remove('show'); }
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeLearn(); hideTip(); } });
+
+/* =====================================================================
+   TOUR OF THE CYCLE
+   ===================================================================== */
+const TOUR = [
+  { c: 'ahu', t: '<b>1. The building\'s heat.</b> The air handler\'s fan blows warm building air (about 75°F) across a coil full of chilled water. The air leaves at about 55°F, and the water warms from 44°F to 54°F.' },
+  { c: 'chwPump', t: '<b>2. Back to the chiller.</b> The chilled water pump pushes that 54°F return water to the chiller. Its motor runs from a starter panel like the one in the cabinet trainer.' },
+  { c: 'evap', t: '<b>3. The evaporator.</b> Liquid refrigerant boils at about 38°F around the water tubes and pulls the heat out. The water leaves at 44°F and heads back to the building. The flow switch FS-1 proves it\'s moving.' },
+  { c: 'comp', t: '<b>4. The compressor.</b> It squeezes the refrigerant vapor up to high pressure. At high pressure the refrigerant is hot enough to give its heat to 85°F water.' },
+  { c: 'cond', t: '<b>5. The condenser.</b> The hot refrigerant gives its heat to the condenser water and turns back to liquid. The condenser water warms from 85°F to 95°F.' },
+  { c: 'tower', t: '<b>6. The cooling tower.</b> The 95°F water sprays over the fill while the fan pulls outdoor air up through it. A little water evaporates, which cools the rest back to 85°F.' },
+  { c: 'cwPump', t: '<b>7. Round again.</b> The condenser water pump sends the cooled water back to the condenser. FS-2 proves that flow.' },
+  { c: 'valve', t: '<b>8. The expansion valve.</b> The liquid refrigerant drops back to low pressure through the valve, so it can boil in the evaporator again, and the cycle repeats.' }
+];
+let tourIdx = -1;
+function highlight(k) { document.querySelectorAll('.comp').forEach(el => el.classList.toggle('lit', el.dataset.c === k)); }
+function startTour() { tourIdx = 0; document.getElementById('tour-box').classList.add('show'); showTour(); }
+function tourStep(d) { tourIdx = Math.max(0, Math.min(TOUR.length - 1, tourIdx + d)); showTour(); }
+function endTour() { tourIdx = -1; highlight(null); document.getElementById('tour-box').classList.remove('show'); }
+function showTour() {
+  document.getElementById('tour-text').innerHTML = TOUR[tourIdx].t;
+  document.getElementById('tour-next').disabled = tourIdx === TOUR.length - 1;
+  highlight(TOUR[tourIdx].c);
+}
+
+/* =====================================================================
+   THEME (shared setting with the cabinet page)
+   ===================================================================== */
+const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+let pref = (() => { try { return localStorage.getItem('sb-theme') || 'auto'; } catch (e) { return 'auto'; } })();
+function applyTheme() {
+  const light = pref === 'light' || (pref === 'auto' && !!(mq && mq.matches));
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  document.getElementById('theme-btn').textContent = { auto: '🌗 Theme: Device', light: '☀️ Theme: Light', dark: '🌙 Theme: Dark' }[pref];
+}
+function cycleTheme() {
+  pref = { auto: 'light', light: 'dark', dark: 'auto' }[pref] || 'auto';
+  try { localStorage.setItem('sb-theme', pref); } catch (e) { /* private browsing */ }
+  applyTheme();
+}
+if (mq && mq.addEventListener) mq.addEventListener('change', applyTheme);
+
+/* =====================================================================
+   CONCEPT PAGE GLUE: tiles, readings, toolbar, layout switch
+   ===================================================================== */
+const LAYOUT = (new URLSearchParams(location.search).get('layout') || 'b').toLowerCase().replace(/[^abc]/g, '') || 'b';
+document.body.classList.add('lay-' + LAYOUT);
+document.body.dataset.view = 'plant';
+document.querySelectorAll('#concepts a').forEach(a => a.classList.toggle('on', a.dataset.l === LAYOUT));
+function setView(v) {
+  document.body.dataset.view = v;
+  document.querySelectorAll('#view-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'cabinet' && !CAB.id) { const d = drives().find(x => x.equip); if (d) openCab(d.equip, false); }
+}
+// Keep the sticky bars from covering things: measure them
+function measureBars() {
+  const n = document.getElementById('topnav'), t = document.getElementById('toolbar');
+  document.documentElement.style.setProperty('--nav-h', (n ? n.offsetHeight : 50) + 'px');
+  document.documentElement.style.setProperty('--tb-h', (t ? t.offsetHeight : 40) + 'px');
+}
+addEventListener('resize', measureBars);
+function tileFor(d) {
+  const v = vfdRead(d), why = cabOnlyReason(d), fault = driveReason(d);
+  const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : fault ? ['FAULT', 'off'] : ['STOP', 'idle'];
+  return `<div class="tile${fault || (why && d.mode !== 'OFF') ? ' bad' : ''}" data-tile="${d.id}">
+    <div class="t-top"><span><b>${d.tag}</b> ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+    <div class="t-num"><span><big>${hzLive(d, v.hz, 'span')}</big> Hz</span><span>${v.amps.toFixed(1)} A</span><span>${v.kw.toFixed(1)} kW</span></div>
+    <div class="t-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="ic" onclick="openParams('${d.id}')" title="Drive parameters">⚙️</button><button class="ic go" onclick="openCab('${d.equip}')" title="Open its cabinet">🧰</button></div>
+    ${d.mode === 'HAND' ? `<div class="t-keys"><button onclick="vfdNudge('${d.id}', -5)">▼ Slower</button><button onclick="vfdNudge('${d.id}', 5)">▲ Faster</button></div>` : ''}
+    ${why && d.mode !== 'OFF' ? `<div class="t-msg">⛔ ${why.charAt(0).toUpperCase() + why.slice(1)}.</div>` : fault ? `<div class="t-msg">⛔ ${fault.replace(/^its drive tripped on /, 'Tripped on ')}.</div>` : ''}
+  </div>`;
+}
+function chillerTile(P) {
+  const st = DYN.trip ? ['TRIP', 'off'] : !S.chiller ? ['OFF', 'off'] : DYN.run ? ['RUN', 'run'] : ['START', 'idle'];
+  return `<div class="tile${DYN.trip ? ' bad' : ''}" data-tile="chiller">
+    <div class="t-top"><span><b>CH-1</b> Chiller</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+    <div class="t-num"><span><big>${lv('t-tons', P.N.tons, 0, 1, '')}</big> tons</span><span>${lv('t-kw', P.N.kw, 0, 1, ' kW')}</span></div>
+    <div class="t-keys"><button class="${S.chiller ? 'on' : ''}" onclick="S.chiller = true; draw()">ON</button><button class="${S.chiller ? '' : 'on'}" onclick="S.chiller = false; draw()">OFF</button>${DYN.trip ? '<button class="go" onclick="tryReset()">↺ Reset</button>' : ''}</div>
+    ${DYN.trip ? `<div class="t-msg">⛔ Tripped on ${TRIPS[DYN.trip]}.</div>` : ''}
+  </div>`;
+}
+function readingsHTML(P) {
+  const T = P.T, N = P.N, r = (l, v) => `<div class="reading"><span>${l}</span><span>${v}</span></div>`;
+  const f = (key, v, u = '°F', d = 0, w = 0.2) => (v === null || v === undefined ? 'no flow' : lv(key, v, d, w, u));
+  const grp = (h, rows) => `<div class="rg"><div class="reading-h">${h}</div>${rows}</div>`;
+  return grp('Building', r('Cooling load', lv('r-load', N.loadTons, 0, 1, ' tons')) + r('Chiller making', lv('r-tons', N.tons, 0, 1, ' tons')) + r('Supply air', f('r-air', P.supplyAir)) + r('Zone temperature', f('r-zone', N.zone, '°F', 1, 0.05))) +
+    grp('Chilled water', r('Supply', f('r-chws', T.chwS, '°F', 1, 0.05)) + r('Return', f('r-chwr', T.chwR, '°F', 1, 0.05)) + r('Flow', lv('r-chwg', N.chwGpm, 0, 3, ' gpm')) + r('Pump differential', lv('r-chwp', N.chwPsi, 1, 0.1, ' psi'))) +
+    grp('Condenser water', r('From tower', f('r-cwi', T.cwIn, '°F', 1, 0.05)) + r('To tower', f('r-cwo', T.cwOut, '°F', 1, 0.05)) + r('Flow', lv('r-cwg', N.cwGpm, 0, 3, ' gpm')) + r('Tower approach', N.approach === null ? 'no flow' : lv('r-app', N.approach, 1, 0.05, '°F'))) +
+    grp('Refrigerant (R-134a)', r('Evaporator', T.evap === null ? 'off' : lv('r-evt', T.evap, 0, 0.1, '°F') + ' · ' + lv('r-evp', N.evapPsi, 1, 0.2, ' psig')) + r('Condenser', T.cond === null ? 'off' : lv('r-cot', T.cond, 0, 0.1, '°F') + ' · ' + lv('r-cop', N.condPsi, 1, 0.3, ' psig')) + r('Compressor', P.running ? lv('r-kw', N.kw, 0, 1, ' kW') + ' · ' + lv('r-kwt', N.kwt, 2, 0.004, ' kW/t') : 'off'));
+}
+// Each tick: point the live numbers at the plant's new values. The drawing is only redrawn when something changes state.
+function retarget(P) {
+  const set = (k, v) => { if (LIVE.reg[k] && typeof v === 'number') { LIVE.reg[k].t = v; if (!k.startsWith('hz-')) LIVE.cur[k] = v; } };
+  const T = P.T, N = P.N;
+  set('d-CHW supply', T.chwS); set('d-CHW return', T.chwR); set('d-CW to tower', T.cwOut); set('d-CW from tower', T.cwIn); set('d-air', P.supplyAir);
+  set('r-load', N.loadTons); set('r-tons', N.tons); set('t-tons', N.tons); set('r-air', P.supplyAir); set('r-zone', N.zone);
+  set('r-chws', T.chwS); set('r-chwr', T.chwR); set('r-chwg', N.chwGpm); set('r-chwp', N.chwPsi);
+  set('r-cwi', T.cwIn); set('r-cwo', T.cwOut); set('r-cwg', N.cwGpm); set('r-app', N.approach);
+  set('r-evt', T.evap); set('r-evp', N.evapPsi); set('r-cot', T.cond); set('r-cop', N.condPsi); set('r-kw', N.kw); set('t-kw', N.kw); set('r-kwt', N.kwt);
+}
+function renderPanels(P) {
+  const tl = document.getElementById('tiles');
+  if (tl) tl.innerHTML = chillerTile(P) + drives().map(tileFor).join('');
+  const rd = document.getElementById('readings');
+  if (rd) rd.innerHTML = readingsHTML(P);
+  const st = document.getElementById('status'); if (st) { st.className = P.cls; st.textContent = P.status; }
+  renderAlarms(true);
+}
+// The toolbar's outdoor controls, in one line
+function weatherBar() {
+  const el = document.getElementById('weather');
+  el.innerHTML = `<label>Outdoor <input type="range" id="wx-oat" min="40" max="110" value="${W.oat}" aria-label="Outdoor air temperature"><b id="wx-oat-v">${W.oat}°F</b></label>
+    <label>Wet bulb <input type="range" id="wx-wb" min="35" max="95" value="${W.wb}" aria-label="Outdoor wet bulb temperature"><b id="wx-wb-v">${W.wb}°F</b></label>
+    <select id="wx-day" aria-label="Pick a typical day"><option value="">Typical day…</option>${DAYS.map((d, i) => `<option value="${i}">${d.name}</option>`).join('')}</select>`;
+  const oat = document.getElementById('wx-oat'), wb = document.getElementById('wx-wb');
+  const upd = () => { if (W.wb > W.oat) W.wb = W.oat; oat.value = W.oat; wb.value = W.wb; document.getElementById('wx-oat-v').textContent = W.oat + '°F'; document.getElementById('wx-wb-v').textContent = W.wb + '°F'; sbWeatherSave(W); draw(); };
+  oat.addEventListener('input', () => { W.oat = +oat.value; upd(); });
+  wb.addEventListener('input', () => { W.wb = Math.min(+wb.value, W.oat); upd(); });
+  document.getElementById('wx-day').addEventListener('change', e => { const d = DAYS[+e.target.value]; if (d) { W.oat = d.oat; W.wb = d.wb; upd(); } e.target.value = ''; });
+}
+
+Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, startTour, tourStep, endTour, openLearn, closeLearn, cycleTheme, _plant: plant, _S: S, _COMPS: COMPS, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, setView, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, resetChiller, _DYN: DYN, _ALARMS: ALARMS, _SIM: SIM, step });
+if (!canHover()) document.getElementById('hint').textContent = 'Tap any part for a quick summary. Tap it again to learn more.';
+applyTheme();
+loadDrivesFromCabinets();
+weatherBar();
+measureBars();
+draw();
+measureBars();
+simStart();
+if (LAYOUT === 'b') cabStart(); else cabTabs();
+}
+</script>
+</body>
+</html>
