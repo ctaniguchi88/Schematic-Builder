@@ -181,7 +181,14 @@
   #status-wrap { grid-area: status; } #alarms { grid-area: alarms; } #stage { grid-area: stage; } #tiles { grid-area: tiles; }
   #readings-wrap { grid-area: readings; } #vfds-wrap { grid-area: vfds; } #learn-wrap { grid-area: learn; } #cab-panel { grid-area: cab; } #view-tabs { grid-area: vtabs; }
   #status-wrap { display: flex; gap: 8px; align-items: stretch; } #status { margin: 0; flex: 1 1 auto; min-width: 0; }
-  #st-reset { width: auto; flex: 0 0 auto; margin: 0; background: #1565c0; border-color: #1565c0; color: #fff; } #st-reset[hidden] { display: none; }
+  #stage { position: relative; }
+  #st-reset { position: absolute; z-index: 2; width: auto; margin: 0; padding: 7px 14px; transform: translate(-50%, -100%); white-space: nowrap; background: #1565c0; border: 2px solid #fff; color: #fff; font-weight: 800; }
+  #st-reset[hidden] { display: none; }
+  #st-reset.wait { background: #b71c1c; border-color: #ef9a9a; }
+  #st-reset:not(.wait) { animation: rst 1.2s ease-in-out infinite; }
+  @keyframes rst { 50% { box-shadow: 0 0 0 7px rgba(66, 165, 245, 0.45); } }
+  @media (prefers-reduced-motion: reduce) { #st-reset { animation: none !important; } }
+
   #stage { background: var(--stage); border-radius: 10px; padding: 8px; overflow: hidden; }
   #plant { width: 100%; max-width: none; height: auto; max-height: calc(100vh - 230px); }
   #view-tabs { display: none; }
@@ -223,6 +230,8 @@
   .al-more p { margin: 4px 0; } .al-more ol { margin: 4px 0 8px 18px; padding: 0; } .al-more li { margin: 2px 0; }
   .al-go { width: auto; margin: 0; background: #1565c0; color: #fff; border-color: #0d47a1; padding: 7px 12px; }
   #al-msg { color: #ffab91; margin-top: 6px; font-weight: 700; }
+  .al-latch { font-style: normal; font-size: 0.62rem; font-weight: 900; letter-spacing: 0.03em; padding: 2px 6px; border-radius: 4px; background: #ffca28; color: #15151d; white-space: nowrap; }
+  .latch-help { margin: 8px 0; padding: 8px 10px; border-left: 4px solid #ffca28; background: rgba(255, 202, 40, 0.1); border-radius: 4px; } .latch-help p { margin: 4px 0 0; }
   .al-mark { cursor: pointer; } .al-mark polygon { fill: #e53935; stroke: #fff; stroke-width: 2; } .al-mark.warn polygon { fill: #fb8c00; }
   .al-mark text { fill: #fff; font-size: 14px; font-weight: 900; }
   .al-mark.blink { animation: blink 1s steps(2, start) infinite; }
@@ -406,11 +415,11 @@
 </div>
 <main id="app">
   <div class="col">
-    <section id="status-wrap"><div id="status"></div><div id="ch-panel" role="group" aria-label="Chiller CH-1"></div><button id="st-reset" onclick="tryReset()" hidden>↺ Reset chiller</button></section>
-    <section id="stage"><svg id="plant" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Water-cooled chiller plant drawing"></svg></section>
+    <section id="status-wrap"><div id="status"></div><div id="ch-panel" role="group" aria-label="Chiller CH-1"></div></section>
+    <section id="stage"><svg id="plant" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Water-cooled chiller plant drawing"></svg><button id="st-reset" onclick="tryReset()" hidden></button></section>
     <section id="tiles" aria-label="Equipment controls"></section>
     <section id="vfds-wrap" class="panel"><details id="vfds-d"><summary>Drive keypads: every reading on each VFD</summary><div id="vfds"></div></details></section>
-    <section id="learn-wrap" class="panel"><h3>Learn</h3><button onclick="startTour()"><span>▶ Take the tour of the cycle</span></button>
+    <section id="learn-wrap" class="panel"><h3>Learn</h3><button onclick="startTour()"><span>▶ Take the tour of the cycle</span></button><div class="latch-help" id="learn-latch"></div>
       <div class="box" id="tour-box"><div id="tour-text"></div><div class="tour-nav"><button onclick="tourStep(-1)" id="tour-back">← Back</button><button onclick="tourStep(1)" id="tour-next">Next →</button><button onclick="endTour()">✕</button></div></div>
       <div class="box">Try it: open the chilled water pump's cabinet and switch off its disconnect, then watch the plant over the next few minutes.</div></section>
   </div>
@@ -450,24 +459,30 @@ const S = { chiller: true, chwPump: true, cwPump: true, fan: true };
 // Both pumps and the tower fan run on VFDs. A pump below 25 Hz can't move enough water to close its flow switch.
 const DRIVE = {
   chwPump: { id: 'chwPump', equip: 'chwp', tag: 'VFD-1', name: 'Chilled water pump', hp: 15, fla: 21, rpm: 1770, minHz: 20, mode: 'AUTO', handHz: 45,
-    autoHz: () => Math.round(Math.min(60, Math.max(30, CH.chwHz * bldgLoad()))),
-    note: v => (!v.run ? 'Stopped. With no chilled water flow, the chiller can\'t run.'
+    want: () => Math.round(Math.min(60, Math.max(30, CH.chwHz * bldgLoad()))), autoHz: () => (calls('chwPump') ? DRIVE.chwPump.want() : 0),
+    note: v => (standingBy('chwPump') ? STANDBY : !v.run ? 'Stopped. With no chilled water flow, the chiller can\'t run.'
       : v.hz < 25 ? 'Too slow to prove flow: FS-1 stays open, so the chiller trips on low flow.'
       : DRIVE.chwPump.mode === 'AUTO' ? `The BMS sets the speed to hold the loop's pressure difference. On a ${W.oat}°F day the building needs about ${Math.round(bldgLoad() * 100)}% of its design cooling, so the pump runs at ${v.hz} Hz.`
       : 'Running at the speed you set on the keypad.') + affinity(v) },
   cwPump: { id: 'cwPump', equip: 'cwp', tag: 'VFD-2', name: 'Condenser water pump', hp: 20, fla: 27, rpm: 1770, minHz: 20, mode: 'AUTO', handHz: 45,
-    autoHz: () => 55,
-    note: v => (!v.run ? 'Stopped. Without condenser water the chiller trips on high pressure.'
+    want: () => 55, autoHz: () => (calls('cwPump') ? 55 : 0),
+    note: v => (standingBy('cwPump') ? STANDBY : !v.run ? 'Stopped. Without condenser water the chiller trips on high pressure.'
       : v.hz < 25 ? 'Too slow to prove flow: FS-2 stays open, so the chiller trips.'
       : DRIVE.cwPump.mode === 'AUTO' ? 'Runs at a fixed speed set when the system was balanced, to give the condenser its design flow.'
       : 'Running at the speed you set on the keypad.') + affinity(v) },
   fan: { id: 'fan', equip: 'ctfan', tag: 'VFD-3', name: 'Cooling tower fan', hp: 10, fla: 14, rpm: 1760, minHz: 15, mode: 'AUTO', handHz: 45,
-    autoHz: () => towerFanAuto(),
-    note: v => (!v.run ? (fanCycledOff() ? `Cycled off: with a ${W.wb}°F wet bulb the tower makes cold enough water without the fan, and the bypass valve holds 65°F back to the chiller.` : DRIVE.fan.mode === 'AUTO' ? 'Waiting: there\'s no condenser water flow, so there\'s nothing to cool.' : 'Stopped. The tower cools much less, so the water back to the chiller gets warmer.')
+    autoHz: () => (calls('fan') ? towerFanAuto() : 0),
+    note: v => (standingBy('fan') ? STANDBY : !v.run ? (fanCycledOff() ? `Cycled off: with a ${W.wb}°F wet bulb the tower makes cold enough water without the fan, and the bypass valve holds 65°F back to the chiller.` : DRIVE.fan.mode === 'AUTO' ? 'Waiting: there\'s no condenser water flow, so there\'s nothing to cool.' : 'Stopped. The tower cools much less, so the water back to the chiller gets warmer.')
       : DRIVE.fan.mode === 'AUTO' ? `Speeds up and slows down to hold 85°F water back to the chiller. With a ${W.wb}°F wet bulb it needs ${v.hz} Hz${v.hz >= 60 ? ', its top speed, and still can\'t get there' : v.hz <= 15 ? ', its lowest speed' : ''}.`
       : `Water back to the chiller is about ${cwInAt(v.hz)}°F at this speed.`) + affinity(v) }
 };
 const drives = () => [DRIVE.chwPump, DRIVE.cwPump, DRIVE.fan];
+// In AUTO the pumps and the tower fan run only while the chiller calls for them. A pump whose lost flow
+// tripped the chiller loses its call at once, so fixing it doesn't start it again before someone resets the chiller.
+// After a freeze trip (low refrigerant temperature) the chilled water pump stays on, so the tubes don't freeze.
+const calls = id => (DYN.trip === 'lrt' && id === 'chwPump') || DYN.call && !(DYN.trip === 'lchwf' && id === 'chwPump') && !(DYN.trip === 'lcwf' && id !== 'chwPump');
+const standingBy = id => DRIVE[id].mode === 'AUTO' && !calls(id) && !cabReason(DRIVE[id]);
+const STANDBY = 'Standing by. In AUTO it runs when the chiller calls for it, and the chiller isn\'t calling.';
 CAB.list = drives;
 const vfdExtraNote = () => 'The compressor has its own starter or drive inside the chiller, and the chiller controls it.';
 function syncDrives() { ['chwPump', 'cwPump', 'fan'].forEach(k => { S[k] = DRIVE[k].mode !== 'OFF'; }); }
@@ -520,8 +535,9 @@ function psig(t) {
 const SIM = { speed: 5, t: 0, timer: null, last: 0 };
 const CHW_SW = CH.chwGpm * 0.5, CW_SW = CH.cwGpm * 0.5;   // flow switches close at half of design flow
 const START_DELAY = 30;                                  // seconds from flows proven to compressor running
+const POST_RUN = 60, PROVE = 30;                         // seconds the pumps and fan run on after the chiller stops, and seconds they get to prove flow (real chillers allow minutes)
 const DYN = { flowChw: CH.chwGpm, flowCw: CH.cwGpm, fs1Open: 0, fs2Open: 0, run: true, start: 0, trip: null, tripAt: 0,
-  chwS: 44, chwR: 54, cwIn: 85, cwOut: 95, cond: 100, evap: 38, air: 55, zone: 74, tons: 300, hiCond: 0, loEvap: 0, hiChws: 0 };
+  chwS: 44, chwR: 54, cwIn: 85, cwOut: 95, cond: 100, evap: 38, air: 55, zone: 74, tons: 300, hiCond: 0, loEvap: 0, hiChws: 0, call: true, idle: 0, noFlow: 0 };
 const k = (dt, tau) => 1 - Math.exp(-dt / tau);
 const TRIPS = {
   lchwf: 'low chilled water flow', lcwf: 'loss of condenser water flow',
@@ -532,22 +548,32 @@ function commanded() {
   const fanHz = DYN.flowCw >= CW_SW && S.fan ? vfdHz(DRIVE.fan) : 0;
   return { chwHz, cwHz, fanHz, chwT: chwHz > 0 ? CH.chwGpm * chwHz / CH.chwHz : 0, cwT: cwHz > 0 ? CH.cwGpm * cwHz / CH.cwHz : 0 };
 }
-function trip(why) { resetMsg = ''; DYN.trip = why; DYN.tripAt = SIM.t; DYN.run = false; DYN.start = 0; }
+function trip(why) { resetMsg = ''; DYN.trip = why; DYN.tripAt = SIM.t; DYN.run = false; DYN.start = 0; DYN.noFlow = 0; }
 // The chiller panel's reset: it only takes once the cause is gone
 function resetBlock() {
-  return DYN.trip === 'lchwf' && DYN.flowChw < CHW_SW ? 'there is still no chilled water flow'
-    : DYN.trip === 'lcwf' && DYN.flowCw < CW_SW ? 'there is still no condenser water flow'
-    : DYN.trip === 'hp' && DYN.cond > 115 ? `the condenser is still at ${Math.round(DYN.cond)}°F; let it cool below 115°F first`
-    : DYN.trip === 'lrt' && DYN.flowChw < CHW_SW ? 'chilled water flow is still too low' : '';
+  return DYN.trip === 'lchwf' || DYN.trip === 'lrt' ? pumpBlock(DRIVE.chwPump, CH.chwGpm / CH.chwHz, CHW_SW, 'FS-1')
+    : DYN.trip === 'lcwf' ? pumpBlock(DRIVE.cwPump, CH.cwGpm / CH.cwHz, CW_SW, 'FS-2')
+    : DYN.trip === 'hp' && DYN.cond > 115 ? `the condenser is still at ${Math.round(DYN.cond)}°F and has to cool below 115°F` : '';
+}
+// Why a pump couldn't prove flow if the chiller called for it now, or '' when it could.
+// It's stopped while the chiller is tripped, so what counts is whether it's able to run.
+function pumpBlock(d, gpmPerHz, sw, fs) {
+  const why = cabReason(d), name = d.name.toLowerCase();
+  if (d.mode === 'OFF') return `the ${name} is in OFF`;
+  if (why) return `the ${name} can't run (${why})`;
+  const hz = d.mode === 'HAND' ? vfdHz(d) : sbLimitHzSafe(PRM(d), d.want());
+  return hz * gpmPerHz < sw ? `${d.tag} is set to only ${hz} Hz, too slow to close ${fs}` : '';
 }
 function resetChiller() {
   if (!DYN.trip) return '';
   const left = resetBlock();
   if (left) return `The chiller won't reset yet: ${left}.`;
-  DYN.trip = null; DYN.start = 0; draw(); return '';
+  DYN.trip = null; DYN.start = 0; DYN.noFlow = 0; if (S.chiller) { DYN.call = true; DYN.idle = 0; } draw(); return '';
 }
 function step(dt) {
   SIM.t += dt;
+  // The call for the pumps and fan. It drops a minute after the chiller stops, so the last cold and heat get carried away.
+  if (S.chiller && !DYN.trip) { DYN.call = true; DYN.idle = 0; } else { DYN.idle += dt; if (DYN.idle >= POST_RUN) DYN.call = false; }
   const c = commanded(), L = bldgLoad(), loadTons = CH.tons * L;
   // Pumps: flow follows the drive, a few seconds behind (a pump coasting down, the water's momentum)
   DYN.flowChw += (c.chwT - DYN.flowChw) * k(dt, 4);
@@ -556,9 +582,9 @@ function step(dt) {
   const fs1 = DYN.flowChw >= CHW_SW, fs2 = DYN.flowCw >= CW_SW;
   DYN.fs1Open = fs1 ? 0 : DYN.fs1Open + dt; DYN.fs2Open = fs2 ? 0 : DYN.fs2Open + dt;
   // The chiller's controls: start sequence, then its safeties
-  if (!S.chiller) { DYN.run = false; DYN.start = 0; }
+  if (!S.chiller) { DYN.run = false; DYN.start = 0; DYN.noFlow = 0; }
   else if (DYN.trip) DYN.run = false;
-  else if (!DYN.run) { if (fs1 && fs2) { DYN.start += dt; if (DYN.start >= START_DELAY) { DYN.run = true; DYN.start = 0; } } else DYN.start = 0; }
+  else if (!DYN.run) { if (fs1 && fs2) { DYN.start += dt; if (DYN.start >= START_DELAY) { DYN.run = true; DYN.start = 0; } } else { DYN.start = 0; DYN.noFlow += dt; if (DYN.noFlow >= PROVE) trip(fs1 ? 'lcwf' : 'lchwf'); } if (fs1 && fs2) DYN.noFlow = 0; }
   else {
     DYN.hiCond = DYN.cond >= 125 ? DYN.hiCond + dt : 0;
     DYN.loEvap = DYN.evap <= 30 ? DYN.loEvap + dt : 0;
@@ -601,18 +627,18 @@ function plant() {
   const { chwHz, cwHz, fanHz } = c;
   let status, cls;
   if (DYN.trip) {
-    const why = DYN.trip === 'lchwf' ? (chwHz === 0 ? `the chilled water pump stopped (${cabReason(DRIVE.chwPump) || (S.chwPump ? 'its drive has no run command' : 'it was switched off')}), so FS-1 opened` : `VFD-1 is only at ${chwHz} Hz, too slow to keep FS-1 closed`)
-      : DYN.trip === 'lcwf' ? (cwHz === 0 ? `the condenser water pump stopped (${cabReason(DRIVE.cwPump) || (S.cwPump ? 'its drive has no run command' : 'it was switched off')}), so FS-2 opened` : `VFD-2 is only at ${cwHz} Hz, too slow to keep FS-2 closed`)
-      : DYN.trip === 'hp' ? `the tower couldn't get the water cold enough on a ${W.oat}°F day with a ${W.wb}°F wet bulb${fanHz === 0 ? ' and no tower fan' : ''}`
-      : 'chilled water flow fell, so the refrigerant got cold enough to freeze the tubes';
-    const back = (DYN.trip === 'lchwf' && c.chwT >= CHW_SW) || (DYN.trip === 'lcwf' && c.cwT >= CW_SW);   // the pump is running again
-    status = `TRIPPED on ${TRIPS[DYN.trip]}` + (!resetBlock() ? (DYN.trip === 'hp' ? `. The condenser has cooled enough to reset${fanHz === 0 ? ', but the tower fan is still off, so it can trip again. Get the fan running first' : '. Find out why it got hot, then press Reset chiller to start it again'}.` : '. The cause is fixed, but a chiller stays off until someone resets it. Press Reset chiller to start it again.')
-      : back ? '. The pump is running again and flow is coming back.' : `: ${why}. It stays off until the cause is fixed and someone resets it.`); cls = 'trip';
+    const left = resetBlock(), fanOut = DRIVE.fan.mode === 'OFF' || !!cabReason(DRIVE.fan);
+    const why = DYN.trip === 'hp' ? `the tower couldn't get the water cold enough on a ${W.oat}°F day with a ${W.wb}°F wet bulb${fanOut ? ' and no tower fan' : ''}. Now ${left}`
+      : DYN.trip === 'lrt' ? `chilled water flow fell, so the refrigerant got cold enough to freeze the tubes. Now ${left}` : left;
+    status = `TRIPPED on ${TRIPS[DYN.trip]}` + (left ? `: ${why}. It stays off until that's fixed and someone resets it.`
+      : DYN.trip === 'hp' ? `. The condenser has cooled enough to reset${fanOut ? ', but the tower fan still can\'t run, so it can trip again. Get the fan ready first' : '. Find out why it got hot, then press Reset chiller'}.`
+      : DYN.trip === 'lrt' ? '. The chilled water pump stays on so the tubes don\'t freeze. Find out why flow fell, then press Reset chiller.'
+      : '. The pump is ready to run again. Press Reset chiller and the pumps start, prove flow, then the chiller starts.'); cls = 'trip';
   }
-  else if (!S.chiller) { status = 'Chiller off. The building gets no cooling, so the chilled water warms up.'; cls = 'off'; }
+  else if (!S.chiller) { status = DYN.call ? 'Chiller off. The pumps and tower fan run on for a minute, then stop.' : 'Chiller off, with the pumps and tower fan standing by. The building gets no cooling, so the chilled water warms up.'; cls = 'off'; }
   else if (!running) {
     const fs1 = DYN.flowChw >= CHW_SW, fs2 = DYN.flowCw >= CW_SW;
-    status = !fs1 ? 'Chiller waiting: it needs chilled water flow (FS-1) before it starts.' : !fs2 ? 'Chiller waiting: it needs condenser water flow (FS-2) before it starts.'
+    status = !fs1 ? 'Chiller starting: waiting for the chilled water pump to prove flow (FS-1).' : !fs2 ? 'Chiller starting: waiting for the condenser water pump to prove flow (FS-2).'
       : `Chiller starting: flows proven, compressor starts in ${Math.ceil(START_DELAY - DYN.start)} s.`;
     cls = 'warn';
   }
@@ -653,26 +679,26 @@ function alarmDefs(P) {
   ];
   const list = [];
   const add = (on, a) => list.push(Object.assign({ on }, a));
-  const pumpOn = (d, s) => s && d.mode !== 'OFF';
-  add(pumpOn(d1, S.chwPump) && P.chwHz === 0, { id: 'chwp', sev: 'alarm', where: 'chwPump', title: 'CHW pump failed: commanded on, not running',
-    why: 'The chilled water pump is called to run, but its drive has no output.', clear: 'Find why the drive isn\'t running, fix it, and the alarm clears once the pump runs.', tips: pumpTips(d1, 'FS-1'), act: 'cab:chwp' });
-  add(pumpOn(d2, S.cwPump) && P.cwHz === 0, { id: 'cwp', sev: 'alarm', where: 'cwPump', title: 'CW pump failed: commanded on, not running',
-    why: 'The condenser water pump is called to run, but its drive has no output.', clear: 'Find why the drive isn\'t running, fix it, and the alarm clears once the pump runs.', tips: pumpTips(d2, 'FS-2'), act: 'cab:cwp' });
-  add(S.chiller && !P.fs1, { id: 'fs1', sev: 'alarm', where: 'fs1', title: 'Low chilled water flow (FS-1 open)',
+  const failed = (d, hz) => d.mode !== 'OFF' && (!!cabReason(d) || (hz === 0 && calls(d.id)));   // can't run, or called and not running
+  add(failed(d1, P.chwHz), { id: 'chwp', sev: 'alarm', where: 'chwPump', title: 'CHW pump failed: it can\'t run',
+    why: 'The chilled water pump\'s drive has no output, so there\'s no flow to the building.', clear: 'Find what\'s stopping the drive and fix it. The alarm clears when the pump is able to run.', tips: pumpTips(d1, 'FS-1'), act: 'cab:chwp' });
+  add(failed(d2, P.cwHz), { id: 'cwp', sev: 'alarm', where: 'cwPump', title: 'CW pump failed: it can\'t run',
+    why: 'The condenser water pump\'s drive has no output, so there\'s no flow to the tower.', clear: 'Find what\'s stopping the drive and fix it. The alarm clears when the pump is able to run.', tips: pumpTips(d2, 'FS-2'), act: 'cab:cwp' });
+  add(S.chiller && calls('chwPump') && !P.fs1, { id: 'fs1', sev: 'alarm', where: 'fs1', title: 'Low chilled water flow (FS-1 open)',
     why: `Flow is ${Math.round(DYN.flowChw)} gpm. FS-1 needs about ${CHW_SW} gpm to stay closed.`, clear: 'Clears by itself when flow comes back above the switch setting.',
     tips: ['Is the chilled water pump running, and fast enough? Below about 25 Hz it can\'t prove flow.', 'Check for a closed isolation valve or a clogged strainer.', 'A flow switch paddle can stick. Compare with the pump\'s discharge pressure.'] });
-  add(S.chiller && !P.fs2, { id: 'fs2', sev: 'alarm', where: 'fs2', title: 'Low condenser water flow (FS-2 open)',
+  add(S.chiller && calls('cwPump') && !P.fs2, { id: 'fs2', sev: 'alarm', where: 'fs2', title: 'Low condenser water flow (FS-2 open)',
     why: `Flow is ${Math.round(DYN.flowCw)} gpm. FS-2 needs about ${CW_SW} gpm.`, clear: 'Clears by itself when flow comes back.',
     tips: ['Is the condenser water pump running?', 'Check the tower basin level and the pump suction strainer.', 'Check that the tower isolation valves are open.'] });
   add(!!DYN.trip, { id: 'trip', sev: 'alarm', where: 'comp', latch: true, title: `Chiller tripped: ${DYN.trip ? TRIPS[DYN.trip] : ''}`,
-    why: P.status.replace(/^TRIPPED on [^:]+: /, ''), clear: 'Fix the cause first, then press Reset chiller. The chiller restarts through its start sequence.',
-    tips: DYN.trip === 'lchwf' || DYN.trip === 'lrt' ? ['Get the chilled water pump running and proving flow (FS-1 closed).', 'Never jumper a flow switch: no flow with the compressor running can freeze and split the evaporator tubes.', 'Look up the trip in the chiller\'s alarm history before you reset.']
-      : DYN.trip === 'lcwf' ? ['Get the condenser water pump running and proving flow (FS-2 closed).', 'Check the tower basin level and make-up water.', 'Look up the trip in the chiller\'s alarm history before you reset.']
-      : ['Get the tower fan running and in AUTO.', 'Check the condenser tubes for fouling and the tower fill for scale if it happens on mild days.', 'Let the head pressure come down before you reset.'], act: 'reset' });
+    why: P.status.replace(/^TRIPPED on [^:]+: /, ''), clear: 'Fix the cause first, then press Reset chiller on the plant drawing. The pumps start and prove flow, then the chiller starts.',
+    tips: DYN.trip === 'lchwf' || DYN.trip === 'lrt' ? ['Many chillers restart on their own when lost flow comes back. This one holds the trip so you find the cause first. Check how yours is set up.', 'Get the chilled water pump able to run. After the reset it starts, and FS-1 has to close before the compressor does.', 'Never jumper a flow switch: no flow with the compressor running can freeze and split the evaporator tubes.', 'Look up the trip in the chiller\'s alarm history before you reset.']
+      : DYN.trip === 'lcwf' ? ['Get the condenser water pump able to run. After the reset it starts, and FS-2 has to close before the compressor does.', 'Check the tower basin level and make-up water.', 'Look up the trip in the chiller\'s alarm history before you reset.']
+      : ['Get the tower fan running and in AUTO.', 'Check the condenser tubes for fouling and the tower fill for scale if it happens on mild days.', 'Let the head pressure come down before you reset.'] });
   add(DYN.run && DYN.cond >= 105, { id: 'hihead', sev: 'warn', where: 'cond', title: `High head pressure: condensing at ${Math.round(DYN.cond)}°F`,
     why: `${Math.round(psig(DYN.cond))} psig. The chiller trips at about 125°F (${Math.round(psig(125))} psig).`, clear: 'Clears when condensing temperature drops below 105°F.',
     tips: ['Check the tower fan is running and in AUTO.', `The tower can\'t cool below the ${W.wb}°F wet bulb. On a hot, humid day expect higher head pressure.`, 'Check condenser water flow and the condenser tubes for fouling.'], act: 'cab:ctfan' });
-  add(DYN.hiChws > 60, { id: 'hichws', sev: 'warn', where: 'evap', title: `High chilled water supply: ${Math.round(DYN.chwS)}°F`,
+  add(S.chiller && DYN.hiChws > 60, { id: 'hichws', sev: 'warn', where: 'evap', title: `High chilled water supply: ${Math.round(DYN.chwS)}°F`,
     why: 'The supply has been above 48°F for over a minute. The building is losing cooling.', clear: 'Clears when the supply is back under 48°F.',
     tips: ['Is the chiller running? Check its alarms.', 'If it\'s running flat out, the load may be more than one chiller can carry. Consider starting another chiller.'] });
   add(DYN.zone > 78, { id: 'zone', sev: 'warn', where: 'ahu', title: `High zone temperature: ${Math.round(DYN.zone)}°F`,
@@ -680,8 +706,8 @@ function alarmDefs(P) {
   add(DYN.run && DYN.cwIn < 60, { id: 'locw', sev: 'warn', where: 'tower', title: `Low condenser water: ${Math.round(DYN.cwIn)}°F`,
     why: 'Water that cold drops the head pressure too low for the expansion valve to feed the evaporator.', clear: 'Clears when condenser water is back above 60°F.',
     tips: ['Put the tower fan back in AUTO so it slows down or cycles off.', 'Check that the tower bypass valve works.'], act: 'cab:ctfan' });
-  add(S.fan && d3.mode !== 'OFF' && P.cwFlow && P.fanHz === 0 && !!cabReason(d3), { id: 'fan', sev: 'warn', where: 'tower', title: 'Tower fan failed: commanded on, not running',
-    why: 'The fan is called to run, but its drive has no output.', clear: 'Clears when the fan runs.', tips: pumpTips(d3, 'the tower basin temperature'), act: 'cab:ctfan' });
+  add(d3.mode !== 'OFF' && !!cabReason(d3), { id: 'fan', sev: 'warn', where: 'tower', title: 'Tower fan failed: it can\'t run',
+    why: 'The fan\'s drive has no output, so the tower cools much less.', clear: 'Clears when the fan is able to run.', tips: pumpTips(d3, 'the tower basin temperature'), act: 'cab:ctfan' });
   return list;
 }
 function updateAlarms(P) {
@@ -700,16 +726,35 @@ function ackAlarm(id) {
 }
 function ackAll() { [...ALARMS].forEach(a => ackAlarm(a.id)); }
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+// Shown with every latched alarm, and in the Learn window
+const LATCH_HELP = '<b>🔒 What is a latched alarm?</b><p>It holds itself on after the problem is gone, and the machine stays off. Someone has to find the cause, fix it and press Reset. That keeps equipment from restarting over and over into the same fault.</p><p>An alarm that isn\'t latched clears by itself when things go back to normal. Here, a chiller trip is latched. High zone temperature isn\'t.</p><p><b>Ack</b> only says you\'ve seen the alarm. It doesn\'t reset anything. And a latched trip is not a lockout: always lock out and tag out before you work on equipment.</p>';
 let openAlarm = null, alarmSig = '', alarmsAll = false;
 function toggleAllAlarms() { alarmsAll = !alarmsAll; renderAlarms(true); }
 function alarmAction(a) {
   if (!a.act) return '';
-  if (a.act === 'reset') return `<button class="al-go" onclick="tryReset()">↺ Reset chiller</button>`;
   const id = a.act.split(':')[1];
   return `<button class="al-go" onclick="openCab('${id}')">🧰 Open the ${SB_EQUIPMENT[id].short} cabinet</button>`;
 }
 let resetMsg = '';
-function tryReset() { resetMsg = resetChiller(); if (resetMsg) openAlarm = 'trip'; draw(); renderAlarms(true); }
+// A motor's status for the drawing: running, standing by, off, or failed (it should be able to run and can't)
+function motorState(d, hz) {
+  const [s, color] = d.mode === 'OFF' ? ['OFF', 'var(--text-3)'] : cabReason(d) ? ['FAILED', '#ef5350'] : hz > 0 ? [d.mode === 'HAND' ? 'RUNNING IN HAND' : 'RUNNING', 'var(--ok)'] : ['STANDBY', '#ffb74d'];
+  return { s, color };
+}
+// The Reset button sits on the drawing, beside the machine that tripped
+function showReset() {
+  const b = document.getElementById('st-reset'), svg = document.getElementById('plant'), st = document.getElementById('stage'), left = DYN.trip && resetBlock();
+  b.hidden = !DYN.trip; b.classList.toggle('wait', !!left);
+  b.textContent = left ? '⛔ Tripped: fix the cause' : '↺ Reset chiller'; b.title = left ? `It won't reset yet: ${left}.` : 'Clear the trip and restart';
+  const m = svg.getScreenCTM(); if (b.hidden || !m) return;
+  const p = new DOMPoint(500, 180).matrixTransform(m), r = st.getBoundingClientRect();
+  b.style.left = Math.max(b.offsetWidth / 2 + 4, p.x - r.left + st.scrollLeft) + 'px'; b.style.top = Math.max(b.offsetHeight + 4, p.y - r.top + st.scrollTop) + 'px';
+}
+new ResizeObserver(() => showReset()).observe(document.getElementById('stage'));
+// A trip is held until someone resets it, so refreshing the page doesn't clear it
+function keepTrip() { try { sessionStorage.setItem('sb-trip-chiller', DYN.trip || ''); } catch (e) { /* private browsing */ } }
+function heldTrip() { try { return sessionStorage.getItem('sb-trip-chiller') || ''; } catch (e) { return ''; } }
+function tryReset() { resetMsg = resetChiller(); draw(); }
 function renderAlarms(force) {
   const el = document.getElementById('alarms');
   if (!el) return;
@@ -721,8 +766,8 @@ function renderAlarms(force) {
   el.className = (alarmsAll || openAlarm ? 'all ' : '') + (!ALARMS.length ? 'clear' : ALARMS.some(a => a.active && a.sev === 'alarm') ? 'alarm' : ALARMS.some(a => a.active) ? 'warn' : 'rtn');
   el.innerHTML = `<div class="al-head"><span class="al-sum">${!ALARMS.length ? '✅ No alarms' : `🔔 ${act} active${unacked ? ` · ${unacked} to acknowledge` : ''}`}</span><span class="al-btns">${ALARMS.length > 1 ? `<button class="al-all" onclick="toggleAllAlarms()" aria-expanded="${alarmsAll}">${alarmsAll ? 'Newest only ▴' : `All ${ALARMS.length} ▾`}</button>` : ''}${unacked ? '<button class="al-ackall" onclick="ackAll()" title="Acknowledge all">Ack all</button>' : ''}</span></div>` +
     (ALARMS.length ? `<ul class="al-list">${ALARMS.map(a => `<li class="al ${a.sev}${a.active ? '' : ' rtn'}${a.acked ? ' acked' : ''}" data-al="${a.id}">
-      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
-      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p>${a.active ? `<p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}${alarmAction(a)}<div id="al-msg">${a.id === 'trip' ? resetMsg : ''}</div></div>` : ''}
+      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}${a.latch ? ' <em class="al-latch" title="Stays on until someone fixes the cause and presses Reset">🔒 LATCHED</em>' : ''}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
+      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p>${a.active ? `<p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}${a.latch ? `<div class="latch-help">${LATCH_HELP}</div>` : ''}${alarmAction(a)}</div>` : ''}
     </li>`).join('')}</ul>` : '');
 }
 function toggleAlarm(id) { openAlarm = openAlarm === id ? null : id; resetMsg = ''; renderAlarms(true); }
@@ -841,9 +886,10 @@ function renderVFDs() {
   el.innerHTML = `<h3>Variable frequency drives (VFDs)</h3><div class="vfd-intro">Each drive turns 60 Hz power into whatever frequency the motor needs, so it can run slower and save energy. Press HAND to set the speed yourself, AUTO to let the BMS run it, or OFF to stop it.</div><div class="vfd-row">` +
     drives().map(vfdCard).join('') + '</div>' + (vfdExtraNote() ? `<div class="vfd-intro">${vfdExtraNote()}</div>` : '');
 }
-// The keypad's Hz, ramping on 23.12 and 23.13 the way the real drive does
+// The keypad's Hz, ramping on 23.12 and 23.13 the way the real drive does, in plant time
 function hzLive(d, hz, tag) {
-  const P = PRM(d), up = P['30.14'] / P['23.12'], down = P['21.03'] === 'Coast' && hz === 0 ? Infinity : P['30.14'] / P['23.13'];
+  const P = PRM(d), up = SIM.speed * P['30.14'] / P['23.12'], down = P['21.03'] === 'Coast' && hz === 0 ? Infinity : SIM.speed * P['30.14'] / P['23.13'];
+  if (down === Infinity) LIVE.cur['hz-' + d.id + tag] = 0;   // a coasting drive's output is off at once
   return lv('hz-' + d.id + tag, hz, tag === 'span' ? 1 : 0, d.mode === 'AUTO' && hz > 0 ? 0.08 : 0, '', tag, { up, down });
 }
 function openParams(id) { const d = DRIVE[id]; sbParamMenu(d.equip, { title: `${d.tag} ${d.name}`, equip: SB_EQUIPMENT[d.equip], onChange: () => { if (d.fault) d.fault.tries = 0; draw(); } }); }
@@ -1006,7 +1052,7 @@ function draw() {
   g += `<g class="comp" data-c="fs1"><rect class="body" x="320" y="378" width="18" height="28" rx="3" fill="${P.chwFlow ? '#43a047' : '#e53935'}" stroke="${OUT}" stroke-width="2.5"/>${txt(329, 372, 'FS-1', 10)}</g>`;
 
   // Chiller frame
-  g += rect(360, 200, 280, 250, 'rgba(120,144,156,0.25)', 14, 2) + txt(500, 196, 'CHILLER', 13);
+  g += rect(360, 200, 280, 250, DYN.trip ? 'rgba(229,57,53,0.28)' : 'rgba(120,144,156,0.25)', 14, 2) + txt(500, 196, DYN.trip ? 'CHILLER · TRIPPED' : 'CHILLER', 13, DYN.trip ? '#ef5350' : undefined);
   // Condenser
   g += `<g class="comp" data-c="cond"><rect class="body" x="380" y="228" width="240" height="56" rx="28" fill="#ef9a9a" stroke="${OUT}" stroke-width="3"/>${txt(500, 258, 'CONDENSER', 12, OUT)}${P.running ? txt(500, 277, `refrigerant condenses at ~${Math.round(T.cond)}°F`, 9, OUT, 700) : ''}</g>`;
   // Evaporator
@@ -1034,7 +1080,7 @@ function draw() {
   g += `<g class="comp" data-c="fs2"><rect class="body" x="671" y="300" width="18" height="28" rx="3" fill="${P.cwFlow ? '#43a047' : '#e53935'}" stroke="${OUT}" stroke-width="2.5"/>${txt(694, 318, 'FS-2', 10, 'currentColor', 800, 'start')}</g>`;
 
   // Drive readouts beside each motor
-  const hzTag = (x, y, d, hz, anchor = 'middle') => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="${anchor}">${d.tag} ${hzLive(d, hz, 'tspan')} Hz</text></g>`;
+  const hzTag = (x, y, d, hz, anchor = 'middle') => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="${anchor}">${d.tag} ${hzLive(d, hz, 'tspan')} Hz</text>${txt(x, y + 12, motorState(d, hz).s, 10, motorState(d, hz).color, 800, anchor)}</g>`;
   g += hzTag(300, 574, DRIVE.chwPump, P.chwHz) + hzTag(740, 574, DRIVE.cwPump, P.cwHz) + hzTag(898, 62, DRIVE.fan, P.fanHz, 'start');
 
   // Temperatures on the pipes
@@ -1227,7 +1273,8 @@ function renderPanels(P) {
   if (tl) { let row = tl.querySelector('.tile-row'); if (!row) { row = document.createElement('div'); row.className = 'tile-row'; tl.append(row); } row.innerHTML = chillerTile(P) + drives().map(tileFor).join(''); }
   const rd = document.getElementById('readings');
   if (rd) rd.innerHTML = readingsHTML(P);
-  const st = document.getElementById('status'); if (st) { st.className = P.cls; st.textContent = P.status; document.getElementById('st-reset').hidden = !DYN.trip || !!resetBlock(); }
+  const st = document.getElementById('status'); if (st) { st.className = P.cls; st.textContent = P.status; }
+  showReset(); keepTrip();
   renderAlarms(true);
 }
 // The toolbar's outdoor controls, in one line
@@ -1246,6 +1293,8 @@ function weatherBar() {
 Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, startTour, tourStep, endTour, openLearn, closeLearn, _plant: plant, _S: S, _COMPS: COMPS, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, resetChiller, chillerOn, _DYN: DYN, _ALARMS: ALARMS, _SIM: SIM, step });
 applyTheme();
 loadDrivesFromCabinets();
+document.getElementById('learn-latch').innerHTML = LATCH_HELP;
+if (TRIPS[heldTrip()]) Object.assign(DYN, { trip: heldTrip(), run: false, call: false, tons: 0, flowChw: 0, flowCw: 0, chwS: 60, chwR: 62, cwIn: 78, cwOut: 78, cond: 85, evap: 60, air: 70 });
 weatherBar();
 measureBars();
 setUpWindows();   // before the cabinet's iframe loads, so nothing reloads it later

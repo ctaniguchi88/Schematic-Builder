@@ -106,8 +106,9 @@ On a screen 1200 px wide or more, the chiller and boiler pages are made of windo
 The chiller and boiler pages work the same way.
 - **Windows:** drag a window by its title bar to move it, or drag the cabinet or the plant to the other side to swap the two. Drag the bar between the columns to share out the width, and fold a window with its arrow. Everything always fits the screen, and the arrangement is saved in your browser. **↺ Reset windows** puts it back.
 - **Plant time:** temperatures, pressures and levels change over time, as they do in a real plant. Run it at 1× to 60×, skip ahead 10 minutes, or pause it.
-- **Alarms:** each one says what happened, how to clear it and what to check. It stays on the list until you acknowledge it.
-- **Trips:** the chiller, the boiler's high limit and its flame safeguard stay off after a trip until the cause is fixed and you press **Reset**.
+- **Alarms:** each one says what happened, how to clear it and what to check. It stays on the list until you acknowledge it. Trips carry a 🔒 LATCHED tag. Open one, or the Learn window, to read what a latched alarm is.
+- **Trips:** the chiller, the boiler's high limit and its flame safeguard stay off after a trip until the cause is fixed and you press **Reset** on the drawing, even if you refresh the page. Many real chillers restart on their own when lost flow comes back; this one holds the trip so you find the cause first.
+- **Pumps follow the chiller:** in AUTO, the pumps and tower fan stop about a minute after the chiller trips or is turned off, and stand by. After a reset they start, prove flow, and then the chiller starts. The times are shortened for training. A pump in HAND keeps running. The drawing shows each motor as running, standby, off or failed.
 
 ## Boiler module
 `boiler.html` (linked from the cabinet page's toolbar and the chiller page) shows a generic building boiler in the same drawn style.

@@ -180,7 +180,14 @@
   #status-wrap { grid-area: status; } #alarms { grid-area: alarms; } #stage { grid-area: stage; } #tiles { grid-area: tiles; }
   #readings-wrap { grid-area: readings; } #vfds-wrap { grid-area: vfds; } #learn-wrap { grid-area: learn; } #cab-panel { grid-area: cab; } #view-tabs { grid-area: vtabs; }
   #status-wrap { display: flex; gap: 8px; align-items: stretch; } #status { margin: 0; flex: 1 1 auto; min-width: 0; }
-  #st-reset { width: auto; flex: 0 0 auto; margin: 0; background: #1565c0; border-color: #1565c0; color: #fff; } #st-reset[hidden] { display: none; }
+  #stage { position: relative; }
+  #st-reset { position: absolute; z-index: 2; width: auto; margin: 0; padding: 7px 14px; transform: translate(-100%, -100%); white-space: nowrap; background: #1565c0; border: 2px solid #fff; color: #fff; font-weight: 800; }
+  #st-reset[hidden] { display: none; }
+  #st-reset.wait { background: #b71c1c; border-color: #ef9a9a; }
+  #st-reset:not(.wait) { animation: rst 1.2s ease-in-out infinite; }
+  @keyframes rst { 50% { box-shadow: 0 0 0 7px rgba(66, 165, 245, 0.45); } }
+  @media (prefers-reduced-motion: reduce) { #st-reset { animation: none !important; } }
+
   #stage { background: var(--stage); border-radius: 10px; padding: 8px; overflow: hidden; }
   #plant { width: 100%; max-width: none; height: auto; max-height: calc(100vh - 230px); }
   #view-tabs { display: none; }
@@ -222,6 +229,8 @@
   .al-more p { margin: 4px 0; } .al-more ol { margin: 4px 0 8px 18px; padding: 0; } .al-more li { margin: 2px 0; }
   .al-go { width: auto; margin: 0; background: #1565c0; color: #fff; border-color: #0d47a1; padding: 7px 12px; }
   #al-msg { color: #ffab91; margin-top: 6px; font-weight: 700; }
+  .al-latch { font-style: normal; font-size: 0.62rem; font-weight: 900; letter-spacing: 0.03em; padding: 2px 6px; border-radius: 4px; background: #ffca28; color: #15151d; white-space: nowrap; }
+  .latch-help { margin: 8px 0; padding: 8px 10px; border-left: 4px solid #ffca28; background: rgba(255, 202, 40, 0.1); border-radius: 4px; } .latch-help p { margin: 4px 0 0; }
   .al-mark { cursor: pointer; } .al-mark polygon { fill: #e53935; stroke: #fff; stroke-width: 2; } .al-mark.warn polygon { fill: #fb8c00; }
   .al-mark text { fill: #fff; font-size: 14px; font-weight: 900; }
   .al-mark.blink { animation: blink 1s steps(2, start) infinite; }
@@ -419,10 +428,10 @@
 </div>
 <main id="app">
   <div class="col">
-    <section id="status-wrap"><div id="status"></div><div id="ch-panel" role="group" aria-label="Boiler controls"></div><button id="st-reset" onclick="tryReset()" hidden>↺ Reset boiler</button></section>
-    <section id="stage"><svg id="plant" viewBox="24 84 920 514" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boiler system drawing"></svg></section>
+    <section id="status-wrap"><div id="status"></div><div id="ch-panel" role="group" aria-label="Boiler controls"></div></section>
+    <section id="stage"><svg id="plant" viewBox="24 84 920 514" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boiler system drawing"></svg><button id="st-reset" onclick="tryReset()" hidden></button></section>
     <section id="vfds-wrap" class="panel"><div id="vfds"></div></section>
-    <section id="learn-wrap" class="panel"><h3>Learn</h3><button onclick="startTour()"><span>▶ Take the tour</span></button>
+    <section id="learn-wrap" class="panel"><h3>Learn</h3><button onclick="startTour()"><span>▶ Take the tour</span></button><div class="latch-help" id="learn-latch"></div>
       <div class="box" id="tour-box"><div id="tour-text"></div><div class="tour-nav"><button onclick="tourStep(-1)" id="tour-back">← Back</button><button onclick="tourStep(1)" id="tour-next">Next →</button><button onclick="endTour()">✕</button></div></div>
       <div class="box">Try it: in hot water mode, open the pump's cabinet and blow a fuse, then watch the boiler water climb to its high limit.</div></section>
   </div>
@@ -576,10 +585,10 @@ function sim() {
   if (D.trip) {
     const ready = !resetBlock(), wait = 'It stays off until the cause is fixed and someone resets it.';
     cls = 'trip';
-    if (D.trip === 'hl') status = 'TRIPPED on high limit' + (ready ? '. Water is moving and the boiler has cooled, but the high limit is a manual reset. Press Reset boiler to start it again.'
+    if (D.trip === 'hl') status = 'TRIPPED on high limit' + (ready ? '. Water is moving and the boiler has cooled, but the high limit is a manual reset. Someone has to go to the boiler and press Reset.'
       : flow ? `. Water is moving again. The boiler has to cool below ${HIRESET}°F before the high limit will reset.`
       : `: ${pumpHz > 0 ? `VFD-2 is running the pump at only ${pumpHz} Hz, too slow to carry the heat away` : `the hot water pump stopped (${cabReason(DRIVE.pump) || (S.pump ? 'its drive has no run command' : 'it was switched off')})`}, so the heat stayed in the boiler. ${wait}`);
-    else status = 'LOCKOUT, no combustion air' + (ready ? '. The blower can run again, but the flame safeguard stays locked out until someone resets it. Press Reset boiler to start it again.'
+    else status = 'LOCKOUT, no combustion air' + (ready ? '. The blower can run again, but the flame safeguard stays locked out until someone resets it. Someone has to go to the boiler and press Reset.'
       : `: ${resetBlock().replace(/^the blower still can't run because /, 'the blower isn\'t running because ')}, so the air proving switch opened and the flame safeguard shut the gas. ${wait}`);
   } else if (lowWater) {
     status = S.lwcoTest ? 'Low water cutoff test: ' + (hw ? 'its test button is pressed' : 'the float chamber is drained') + ', so the cutoff shut the burner off. That\'s a pass. It resets when the water comes back.'
@@ -623,10 +632,10 @@ function alarmDefs(P) {
     clear: 'Fix what\'s stopping the drive. The alarm clears once the pump runs.', tips: tips(p, 'Once it runs, confirm flow: pump differential up and the return water warming.'), act: 'cab:hwp' });
   add(P.hw && !P.flow, { id: 'flow', sev: 'alarm', where: 'pump', title: 'Low hot water flow', why: `Flow is ${Math.round(DYN.flow)} gpm. This boiler needs about ${FLOW_MIN} gpm to carry its heat away.`,
     clear: 'Clears by itself when flow comes back.', tips: ['Is the pump running, and fast enough? Below about 25 Hz it can\'t move enough water.', 'Check for a closed isolation valve or a clogged strainer.', 'Check for air in the system at the air separator.'] });
-  add(DYN.trip, { id: 'trip', sev: 'alarm', where: DYN.trip === 'air' ? 'burner' : 'boiler', title: `Boiler tripped: ${TRIPS[DYN.trip] || ''}`, why: P.status.replace(/^[^:.]+[:.] /, ''),
-    clear: 'Fix the cause first, then press Reset boiler. The burner purges and lights again.',
+  add(DYN.trip, { id: 'trip', sev: 'alarm', latch: true, where: DYN.trip === 'air' ? 'burner' : 'boiler', title: `Boiler tripped: ${TRIPS[DYN.trip] || ''}`, why: P.status.replace(/^[^:.]+[:.] /, ''),
+    clear: 'Fix the cause first, then reset it at the boiler (the Reset button on the drawing). The BMS shows this trip but doesn\'t reset it. The burner purges and lights again.',
     tips: DYN.trip === 'air' ? ['Get the blower running, then check the air proving switch and its tubing.', 'Never jumper the air switch. Lighting without a purge can explode the firebox.', 'Read the flame safeguard\'s lockout code before you reset it.']
-      : ['Get the pump running and prove flow first.', `Let the boiler water cool below ${HIRESET}°F. The high limit won't reset while it's hot.`, 'If it trips again with good flow, stop and check the operating control. Don\'t keep resetting it.'], act: 'reset' });
+      : ['Get the pump running and prove flow first.', `Let the boiler water cool below ${HIRESET}°F. The high limit won't reset while it's hot.`, 'If it trips again with good flow, stop and check the operating control. Don\'t keep resetting it.'] });
   add(!P.hw && DYN.low, { id: 'low', sev: 'alarm', where: 'lwco', title: 'Low water: the cutoff shut the burner off', why: `The water level is at ${Math.round(DYN.level)}% of the glass. The cutoff opens at ${LWCO}%.`,
     clear: 'Clears by itself when the feed pump brings the level back.', tips: ['Look at the gauge glass first. If it\'s empty, shut off the burner and the feed pump and let the boiler cool. Never add cold water to a hot, dry boiler.', 'If water shows in the glass, find out why the feed pump stopped, then get it running.', 'Check that the condensate receiver has water in it.'] });
   add(S.lwcoTest, { id: 'test', sev: 'warn', where: 'lwco', title: 'Low water cutoff test in progress', why: P.hw ? 'The cutoff\'s test button is pressed on purpose. The burner should be off.' : 'The float chamber is drained on purpose. The burner should be off.', clear: 'Clears when the test ends.', tips: ['Write the test in the boiler log.'] });
@@ -653,15 +662,34 @@ function ackAlarm(id) {
 }
 function ackAll() { [...ALARMS].forEach(a => ackAlarm(a.id)); }
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+// Shown with every latched alarm, and in the Learn window
+const LATCH_HELP = '<b>🔒 What is a latched alarm?</b><p>It holds itself on after the problem is gone, and the machine stays off. Someone has to find the cause, fix it and press Reset. That keeps equipment from restarting over and over into the same fault.</p><p>An alarm that isn\'t latched clears by itself when things go back to normal. Here, the high limit and the no-air lockout are latched. Low zone temperature isn\'t.</p><p><b>Ack</b> only says you\'ve seen the alarm. It doesn\'t reset anything. And a latched trip is not a lockout: always lock out and tag out before you work on equipment.</p>';
 let openAlarm = null, alarmSig = '', alarmsAll = false;
 function toggleAllAlarms() { alarmsAll = !alarmsAll; renderAlarms(true); }
 function alarmAction(a) {
   if (!a.act) return '';
-  if (a.act === 'reset') return `<button class="al-go" onclick="tryReset()">↺ Reset boiler</button>`;
   const id = a.act.split(':')[1];
   return `<button class="al-go" onclick="openCab('${id}')">🧰 Open the ${SB_EQUIPMENT[id].short} cabinet</button>`;
 }
 let resetMsg = '';
+// A motor's status for the drawing: running, standing by, off, or failed (it should be able to run and can't)
+function motorState(d, hz) {
+  const [s, color] = d.mode === 'OFF' ? ['OFF', 'var(--text-3)'] : cabReason(d) ? ['FAILED', '#ef5350'] : hz > 0 ? [d.mode === 'HAND' ? 'RUNNING IN HAND' : 'RUNNING', 'var(--ok)'] : ['STANDBY', '#ffb74d'];
+  return { s, color };
+}
+// The Reset button sits on the drawing, beside the machine that tripped
+function showReset() {
+  const b = document.getElementById('st-reset'), svg = document.getElementById('plant'), st = document.getElementById('stage'), left = DYN.trip && resetBlock();
+  b.hidden = !DYN.trip; b.classList.toggle('wait', !!left);
+  b.textContent = left ? '⛔ Tripped: fix the cause' : '↺ Reset at boiler'; b.title = left ? `It won't reset yet: ${left}.` : 'Clear the trip and restart';
+  const m = svg.getScreenCTM(); if (b.hidden || !m) return;
+  const p = new DOMPoint(334, 366).matrixTransform(m), r = st.getBoundingClientRect();
+  b.style.left = Math.max(b.offsetWidth + 4, p.x - r.left + st.scrollLeft) + 'px'; b.style.top = Math.max(b.offsetHeight + 4, p.y - r.top + st.scrollTop) + 'px';
+}
+new ResizeObserver(() => showReset()).observe(document.getElementById('stage'));
+// A trip is held until someone resets it, so refreshing the page doesn't clear it
+function keepTrip() { try { sessionStorage.setItem('sb-trip-boiler', DYN.trip || ''); } catch (e) { /* private browsing */ } }
+function heldTrip() { try { return sessionStorage.getItem('sb-trip-boiler') || ''; } catch (e) { return ''; } }
 function renderAlarms(force) {
   const el = document.getElementById('alarms');
   if (!el) return;
@@ -673,8 +701,8 @@ function renderAlarms(force) {
   el.className = (alarmsAll || openAlarm ? 'all ' : '') + (!ALARMS.length ? 'clear' : ALARMS.some(a => a.active && a.sev === 'alarm') ? 'alarm' : ALARMS.some(a => a.active) ? 'warn' : 'rtn');
   el.innerHTML = `<div class="al-head"><span class="al-sum">${!ALARMS.length ? '✅ No alarms' : `🔔 ${act} active${unacked ? ` · ${unacked} to acknowledge` : ''}`}</span><span class="al-btns">${ALARMS.length > 1 ? `<button class="al-all" onclick="toggleAllAlarms()" aria-expanded="${alarmsAll}">${alarmsAll ? 'Newest only ▴' : `All ${ALARMS.length} ▾`}</button>` : ''}${unacked ? '<button class="al-ackall" onclick="ackAll()" title="Acknowledge all">Ack all</button>' : ''}</span></div>` +
     (ALARMS.length ? `<ul class="al-list">${ALARMS.map(a => `<li class="al ${a.sev}${a.active ? '' : ' rtn'}${a.acked ? ' acked' : ''}" data-al="${a.id}">
-      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
-      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p>${a.active ? `<p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}${alarmAction(a)}<div id="al-msg">${a.id === 'trip' ? resetMsg : ''}</div></div>` : ''}
+      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}${a.latch ? ' <em class="al-latch" title="Stays on until someone fixes the cause and presses Reset">🔒 LATCHED</em>' : ''}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
+      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p>${a.active ? `<p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}${a.latch ? `<div class="latch-help">${LATCH_HELP}</div>` : ''}${alarmAction(a)}</div>` : ''}
     </li>`).join('')}</ul>` : '');
 }
 function toggleAlarm(id) { openAlarm = openAlarm === id ? null : id; resetMsg = ''; renderAlarms(true); }
@@ -793,9 +821,10 @@ function renderVFDs() {
   el.innerHTML = `<h3>Variable frequency drives (VFDs)</h3><div class="vfd-intro">Each drive turns 60 Hz power into whatever frequency the motor needs, so it can run slower and save energy. Press HAND to set the speed yourself, AUTO to let the BMS run it, or OFF to stop it.</div><div class="vfd-row">` +
     drives().map(vfdCard).join('') + '</div>' + (vfdExtraNote() ? `<div class="vfd-intro">${vfdExtraNote()}</div>` : '');
 }
-// The keypad's Hz, ramping on 23.12 and 23.13 the way the real drive does
+// The keypad's Hz, ramping on 23.12 and 23.13 the way the real drive does, in plant time
 function hzLive(d, hz, tag) {
-  const P = PRM(d), up = P['30.14'] / P['23.12'], down = P['21.03'] === 'Coast' && hz === 0 ? Infinity : P['30.14'] / P['23.13'];
+  const P = PRM(d), up = SIM.speed * P['30.14'] / P['23.12'], down = P['21.03'] === 'Coast' && hz === 0 ? Infinity : SIM.speed * P['30.14'] / P['23.13'];
+  if (down === Infinity) LIVE.cur['hz-' + d.id + tag] = 0;   // a coasting drive's output is off at once
   return lv('hz-' + d.id + tag, hz, tag === 'span' ? 1 : 0, d.mode === 'AUTO' && hz > 0 ? 0.08 : 0, '', tag, { up, down });
 }
 function openParams(id) { const d = DRIVE[id]; sbParamMenu(d.equip, { title: `${d.tag} ${d.name}`, equip: SB_EQUIPMENT[d.equip], onChange: () => { if (d.fault) d.fault.tries = 0; draw(); } }); }
@@ -1029,7 +1058,7 @@ function draw() {
   }
 
   // Drive readouts beside each motor on a VFD
-  const hzTag = (x, y, d, hz) => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="middle">${d.tag} ${hzLive(d, hz, 'tspan')} Hz</text></g>`;
+  const hzTag = (x, y, d, hz) => `<g class="comp" data-c="vfd"><text class="body" x="${x}" y="${y}" font-size="10" font-weight="800" fill="${hz > 0 ? 'var(--ok)' : 'var(--text-3)'}" text-anchor="middle">${d.tag} ${hzLive(d, hz, 'tspan')} Hz</text>${txt(x, y + 12, motorState(d, hz).s, 10, motorState(d, hz).color)}</g>`;
   g += hzTag(265, 478, DRIVE.blower, P.blowerHz);
   if (P.hw) g += hzTag(658, 540, DRIVE.pump, P.pumpHz);
 
@@ -1051,7 +1080,7 @@ function renderPanels(P) {
   $('m-hw').classList.toggle('active', P.hw); $('m-steam').classList.toggle('active', !P.hw);
   $('t-fire').classList.toggle('active', S.type === 'fire'); $('t-water').classList.toggle('active', S.type === 'water');
   const st = $('status'); st.className = P.cls; st.textContent = P.status;
-  $('st-reset').hidden = !DYN.trip || !!resetBlock();
+  showReset(); keepTrip();
   // The boiler's own display and buttons, beside its status
   const key = (on, k, t) => `<button class="${on === S[k] ? 'on' : ''}" onclick="setRun('${k}', ${on})">${t}</button>`;
   $('ch-panel').innerHTML = `<span>Boiler</span><span class="ch-lcd">${P.hw ? lv('s-main', R.boiler, 0, 0.3, '°F') : lv('s-main', R.steam, 1, 0.05, ' psi')}</span>${key(true, 'burner', 'ON')}${key(false, 'burner', 'OFF')}` +
@@ -1071,7 +1100,7 @@ function retarget(P) {
   set(P.hw ? { 'd-Supply': R.supply, 'd-Return': R.ret, 'd-blr': R.boiler, 'r-sup': R.supply, 'r-ret': R.ret, 'r-blr': R.boiler, 'r-gpm': N.gpm, 'r-psi': N.pumpPsi } : { 'd-steam': R.steam, 'd-psi': R.steam, 'r-steam': R.steam, 'r-lb': N.steamLb, 'r-level': R.level });
 }
 function setRun(k, on) { if (S[k] !== on) toggle(k); }
-function tryReset() { resetMsg = resetBoiler(); if (resetMsg) openAlarm = 'trip'; draw(); renderAlarms(true); }
+function tryReset() { resetMsg = resetBoiler(); draw(); }
 function toggle(k) {
   if (k === 'pump' && S.mode === 'hw') { vfdMode('pump', DRIVE.pump.mode === 'OFF' ? 'AUTO' : 'OFF'); return; }
   else S[k] = !S[k];
@@ -1220,6 +1249,8 @@ function weatherBar() {
 Object.assign(window, { toggle, setRun, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, openParams, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, toggleAllAlarms, _dyn: () => DYN, _ALARMS: ALARMS, _SIM: SIM, step });
 applyTheme();
 loadDrivesFromCabinets();
+document.getElementById('learn-latch').innerHTML = LATCH_HELP;
+if (TRIPS[heldTrip()]) Object.assign(DYN, { trip: heldTrip(), phase: 'off', rate: 0, air: 0 });
 weatherBar();
 measureBars();
 setUpWindows();   // before the cabinet's iframe loads, so nothing reloads it later

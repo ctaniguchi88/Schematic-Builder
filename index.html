@@ -2143,7 +2143,7 @@ function updateLugHighlights() {
 function renderLeadsSVG() {
   const b = document.getElementById('bench').getBoundingClientRect();
   ['black', 'red'].forEach(color => {
-    if (probes[color].lug && draggingLead !== color) snapProbeToLug(color);
+    if (draggingLead !== color) snapProbeToLug(color);   // on its terminal, or parked at the meter wherever that is now
     const j = document.getElementById(color === 'red' ? 'jack-vohm' : 'jack-com').getBoundingClientRect();
     const sx = j.left - b.left + j.width / 2, sy = j.top - b.top + 12;
     const tx = probes[color].x, ty = probes[color].y, top = ty - 30;
@@ -3935,6 +3935,10 @@ function fit() {
 }
 
 window.addEventListener('resize', fit);
+// The leads follow the meter and the cabinet whenever either one moves or changes size
+const leadWatch = new ResizeObserver(() => renderLeadsSVG());
+['bench', 'frame-wrap', 'canvas'].forEach(id => leadWatch.observe(document.getElementById(id)));
+leadWatch.observe(document.getElementById('jack-com').closest('.meter-jacks').parentElement);
 window.addEventListener('load', () => {
   applyTheme();
   if (!canHover()) document.getElementById('view-hint').innerText = 'Tap any part for a quick summary, and again for a close-up. Use ＋ or pinch to zoom.';
