@@ -32,6 +32,7 @@ Press **🔧 Wire it yourself** in the toolbar and pick a panel: the chiller pum
 - **Theme** follows your device's light or dark setting. Press it to pick light or dark yourself.
 
 ## On a phone
+- The tabs at the top (🧰 Cabinet, ❄️ Chiller plant, 🔥 Boilers) switch between the three pages. On the chiller and boiler pages the drawing comes first, with its controls under it.
 - The parts, lessons and wiring tools sit in a panel along the bottom of the screen. Tap its bar to open or close it.
 - Use **＋** and **－** in the corner of the cabinet, or pinch, to zoom in on the full cabinet, then drag to move around. **⤢ Full cabinet** goes back to normal size.
 - In Wire it yourself, tapping close to a terminal picks it, and picking a wire color closes the panel so you can reach the terminals.

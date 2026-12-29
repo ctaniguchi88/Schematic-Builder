@@ -87,17 +87,31 @@
   #tour-box.show { display: block; }
   .tour-nav { display: flex; gap: 6px; margin-top: 8px; }
   .tour-nav button { margin: 0; justify-content: center; }
+
+  /* Module tabs, the same on every page */
+  .sb-nav { display: flex; gap: 4px; background: rgba(127,127,127,0.16); padding: 3px; border-radius: 10px; }
+  .sb-nav a { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: 8px; color: inherit; text-decoration: none; font-weight: 800; font-size: 0.8rem; white-space: nowrap; min-height: 34px; }
+  .sb-nav a:hover { background: rgba(127,127,127,0.22); }
+  .sb-nav a[aria-current="page"] { background: #ff9900; color: #15151d; }
+  @media (max-width: 860px) {
+    .sb-nav { width: 100%; }
+    .sb-nav a { flex: 1 1 0; padding: 8px 4px; min-height: 42px; font-size: 0.78rem; gap: 4px; }
+  }
+  #topnav { padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--border); }
   @media (max-width: 860px) {
     body { flex-direction: column; }
-    #side { width: 100%; max-height: none; border-right: none; border-bottom: 3px solid var(--border); }
+    /* On a phone the drawing comes first, right under the tabs, and the controls follow it */
+    #main { order: 1; }
+    #side { order: 2; width: 100%; max-height: none; border-right: none; border-top: 3px solid var(--border); }
+    #topnav { padding: 8px 10px; position: sticky; top: 0; z-index: 30; }
+    #bar { padding: 6px 10px; }
+    #stage { padding: 6px; }
   }
 </style>
 </head>
 <body>
 
 <div id="side">
-  <a class="back" href="index.html">← Back to the cabinet trainer</a>
-  <a class="back" href="chiller.html">❄️ How a chiller plant works</a>
   <h1>Steam and hot water boilers</h1>
   <div class="sub">A generic building boiler. Switch between a hot water heating system and a low-pressure steam system, and between the two ways boilers are built.</div>
 
@@ -125,6 +139,7 @@
 </div>
 
 <div id="main">
+  <div id="topnav"><nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html" aria-current="page"><span aria-hidden="true">🔥</span>Boilers</a></nav></div>
   <div id="bar">
     <span id="hint">Point at any part for a quick summary. Click it to learn more.</span>
     <button id="theme-btn" onclick="cycleTheme()">🌗 Theme: Device</button>
