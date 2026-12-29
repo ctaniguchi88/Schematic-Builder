@@ -160,7 +160,7 @@
   #toolbar select { background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font-weight: 700; }
   .wx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
   .wx-bar label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .wx-bar input[type=range] { width: 120px; accent-color: var(--accent); }
+  #weather.wx-bar input[type=range] { width: 120px; margin: 0; accent-color: var(--accent); }
   .wx-bar b, #sim-clock { font-family: 'Courier New', monospace; color: var(--text); min-width: 3.2em; display: inline-block; }
   .sim-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
   #app { display: grid; gap: 10px; padding: 10px 14px 18px; align-items: start; }
@@ -247,6 +247,7 @@
   body.lay-c #plant { max-height: calc(100vh - var(--nav-h, 50px) - var(--tb-h, 40px) - 260px); }
   #stage { position: relative; }
 
+  .ic-l { display: none; }
   .al-btns { display: flex; gap: 6px; flex: 0 0 auto; }
   .al-all { display: none !important; }
   .al-sum { min-width: 0; }
@@ -263,7 +264,9 @@
   .tile { container-type: inline-size; }
   @container (max-width: 215px) {
     .t-keys { flex-wrap: wrap; }
+    .t-keys button:not(.ic) { flex: 1 1 28%; }
     .t-keys button.ic { flex: 1 1 40%; }
+    .t-keys .ic-l { display: inline; }
     .t-num { font-size: 0.68rem; }
     .t-num span { white-space: nowrap; }
     .t-num big { font-size: 1rem; }
@@ -323,7 +326,8 @@
     body.lay-a #app > .col:nth-child(2) { display: contents; }
     body.lay-a #readings { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
     .wx-bar { gap: 6px 10px; }
-    .wx-bar input[type=range] { width: 72px; }
+    #weather.wx-bar input[type=range] { width: 72px; }
+    .tb-l { display: none; }
     .sim-l { display: none; } .sim-i { display: inline; }
     #toolbar { padding: 6px 10px; gap: 6px 10px; }
   }
@@ -364,8 +368,8 @@
   </aside>
 </main>
 
-<script src="../equipment.js?v=18"></script>
-<script src="live.js?v=18"></script>
+<script src="../equipment.js?v=19"></script>
+<script src="live.js?v=19"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -928,9 +932,9 @@ function draw() {
   // Chiller frame
   g += rect(360, 200, 280, 250, 'rgba(120,144,156,0.25)', 14, 2) + txt(500, 196, 'CHILLER', 13);
   // Condenser
-  g += `<g class="comp" data-c="cond"><rect class="body" x="380" y="228" width="240" height="56" rx="28" fill="#ef9a9a" stroke="${OUT}" stroke-width="3"/>${txt(500, 258, 'CONDENSER', 12, OUT)}${P.running ? txt(500, 277, `refrigerant condenses at ~${T.cond}°F`, 9, OUT, 700) : ''}</g>`;
+  g += `<g class="comp" data-c="cond"><rect class="body" x="380" y="228" width="240" height="56" rx="28" fill="#ef9a9a" stroke="${OUT}" stroke-width="3"/>${txt(500, 258, 'CONDENSER', 12, OUT)}${P.running ? txt(500, 277, `refrigerant condenses at ~${Math.round(T.cond)}°F`, 9, OUT, 700) : ''}</g>`;
   // Evaporator
-  g += `<g class="comp" data-c="evap"><rect class="body" x="380" y="380" width="240" height="56" rx="28" fill="#90caf9" stroke="${OUT}" stroke-width="3"/>${txt(500, 410, 'EVAPORATOR', 12, OUT)}${P.running ? txt(500, 429, `refrigerant boils at ~${T.evap}°F`, 9, OUT, 700) : ''}</g>`;
+  g += `<g class="comp" data-c="evap"><rect class="body" x="380" y="380" width="240" height="56" rx="28" fill="#90caf9" stroke="${OUT}" stroke-width="3"/>${txt(500, 410, 'EVAPORATOR', 12, OUT)}${P.running ? txt(500, 429, `refrigerant boils at ~${Math.round(T.evap)}°F`, 9, OUT, 700) : ''}</g>`;
   // Compressor
   g += `<g class="comp" data-c="comp"><circle class="body" cx="560" cy="330" r="32" fill="#78909c" stroke="${OUT}" stroke-width="3"/>`;
   g += `<g class="${P.running ? 'spin' : ''}"><path d="M560 305 L560 355 M535 330 L585 330" stroke="${OUT}" stroke-width="4"/></g>${txt(522, 334, 'COMPRESSOR', 10, 'currentColor', 800, 'end')}</g>`;
@@ -1062,7 +1066,7 @@ let pref = (() => { try { return localStorage.getItem('sb-theme') || 'auto'; } c
 function applyTheme() {
   const light = pref === 'light' || (pref === 'auto' && !!(mq && mq.matches));
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  document.getElementById('theme-btn').textContent = { auto: '🌗 Theme: Device', light: '☀️ Theme: Light', dark: '🌙 Theme: Dark' }[pref];
+  { const tb = document.getElementById('theme-btn'), t = { auto: ['🌗', 'Device'], light: ['☀️', 'Light'], dark: ['🌙', 'Dark'] }[pref]; tb.innerHTML = `${t[0]}<span class="tb-l"> Theme: ${t[1]}</span>`; tb.title = 'Theme: ' + t[1]; tb.setAttribute('aria-label', 'Theme: ' + t[1]); }
 }
 function cycleTheme() {
   pref = { auto: 'light', light: 'dark', dark: 'auto' }[pref] || 'auto';
@@ -1097,7 +1101,7 @@ function tileFor(d) {
   return `<div class="tile${fault || (why && d.mode !== 'OFF') ? ' bad' : ''}" data-tile="${d.id}">
     <div class="t-top"><span title="${d.name}"><b>${d.tag}</b> ${TILE_NAME[d.id] || d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
     <div class="t-num"><span><big>${hzLive(d, v.hz, 'span')}</big> Hz</span><span>${v.amps.toFixed(1)} A</span><span>${v.kw.toFixed(1)} kW</span></div>
-    <div class="t-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="ic" onclick="openParams('${d.id}')" title="Drive parameters">⚙️</button><button class="ic go" onclick="openCab('${d.equip}')" title="Open its cabinet">🧰</button></div>
+    <div class="t-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="ic" onclick="openParams('${d.id}')" title="Drive parameters">⚙️<span class="ic-l"> Params</span></button><button class="ic go" onclick="openCab('${d.equip}')" title="Open its cabinet">🧰<span class="ic-l"> Cabinet</span></button></div>
     ${d.mode === 'HAND' ? `<div class="t-keys"><button onclick="vfdNudge('${d.id}', -5)">▼ Slower</button><button onclick="vfdNudge('${d.id}', 5)">▲ Faster</button></div>` : ''}
     ${why && d.mode !== 'OFF' ? `<div class="t-msg">⛔ ${why.charAt(0).toUpperCase() + why.slice(1)}.</div>` : fault ? `<div class="t-msg">⛔ ${fault.replace(/^its drive tripped on /, 'Tripped on ')}.</div>` : ''}
   </div>`;
