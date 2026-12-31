@@ -22,6 +22,7 @@ Classic scripts, no modules, so load order matters: `equipment.js`, then `live.j
 
 - `index.html`: the cabinet, meter, lessons and wiring mode.
 - `chiller.html`, `boiler.html`: plant simulations.
+- `building.html`: a cold room, a warm room and an open lab, with their air handlers, VAV boxes and lab exhaust. It's built like the plant pages (`sim()` is exposed as `_bldg()`, and `_ROOMS`, `_dyn()` and `_water()` help with checks).
 - `equipment.js`: `SB_EQUIPMENT`, drive parameters (`SB_PARAMS`, ABB ACH580 numbering) and their menu, and the shared `localStorage` helpers.
 - `live.js`: easing readings, the weather panel, tooltip placement and the embedded cabinet frame.
 - `windows.js`: `sbWindows()`, the movable windows on the plant pages.
@@ -56,12 +57,14 @@ Two plant pages can be open at once and disagree, since trips, the chiller's ON/
 
 To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE` with a matching `equip` id, and include it in `drives()`.
 
+The chiller and boiler pages also save how their water is doing with `sbWaterSave()`, under the separate key `sb-water` so it never wakes the cabinets. The building page reads it in `readPlants()`, along with the pumps' cabinets, and never writes back to the plants.
+
 ### Duplicated code to keep in sync
 
-- The "VARIABLE FREQUENCY DRIVES" section is identical in `chiller.html` and `boiler.html`. Motor current and overload formulas are repeated in `solve()` in `index.html`.
+- The "VARIABLE FREQUENCY DRIVES" section is identical in `chiller.html`, `boiler.html` and `building.html`, and the alarm list, tips and window glue match too. Motor current and overload formulas are repeated in `solve()` in `index.html`.
 - The theme code and the module tabs (`.sb-nav`) are repeated on every page. The light/dark switch itself is `sbThemeSwitch()` in `equipment.js`.
 - `concepts/` holds the three chiller layout experiments (`chiller.html?layout=a|b|c`) that the main site doesn't link to. The owner picked B, and the live plant pages are built from it. `concepts/cabinet.html` and `concepts/live.js` are lightly edited copies of `index.html` and `live.js`, while `equipment.js` and `windows.js` are shared.
-- The windows are placed with CSS and never moved in the DOM, because moving the cabinet's iframe reloads it. They always fit the screen, so the page never scrolls: the cabinet and plant (`fill`) take the spare height, and small windows fold or scroll inside when there's too little. Dragging the cabinet or plant to the other side swaps the two sides. Below 1200 px wide they switch off and the one-column layout applies. The arrangement is saved under `sb-windows-chiller` and `sb-windows-boiler`.
+- The windows are placed with CSS and never moved in the DOM, because moving the cabinet's iframe reloads it. They always fit the screen, so the page never scrolls: the cabinet and plant (`fill`) take the spare height, and small windows fold or scroll inside when there's too little. Dragging the cabinet or plant to the other side swaps the two sides. Below 1200 px wide they switch off and the one-column layout applies. The arrangement is saved under `sb-windows-chiller`, `sb-windows-boiler` and `sb-windows-building`.
 - When a shared script changes, bump the `?v=` number on its script tag, on every page that loads it, so browsers load the new one.
 
 ## Content and design
@@ -80,7 +83,7 @@ To add equipment, add an `SB_EQUIPMENT` entry and a drive in that page's `DRIVE`
 
 - Work on a branch. Ask before opening a pull request and before each merge, and walk the owner through reviewing it.
 - Before handing over a UI change, check it in a real browser at desktop and phone sizes for clutter, overlap, clipped controls and script errors. Phone checks need touch emulation, since some code runs only when there's no hover.
-- Keep the whole site consistent. A change to something that appears in more than one place goes everywhere it applies (cabinet, chiller, boiler), and gets checked on each page.
+- Keep the whole site consistent. A change to something that appears in more than one place goes everywhere it applies (cabinet, chiller, boiler, building), and gets checked on each page.
 - Batch related fixes into one pull request.
 - Say plainly what wasn't tried in a real browser and which values are typical rather than from a real plant.
 

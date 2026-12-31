@@ -402,7 +402,7 @@
 <body class="lay-b">
 
 <header id="topnav">
-  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html"><span aria-hidden="true">🔥</span>Boilers</a></nav>
+  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html"><span aria-hidden="true">🔥</span>Boilers</a><a href="building.html"><span aria-hidden="true">🏢</span>Building</a></nav>
   <div id="top-right"><button id="win-reset" onclick="WINS.reset()" title="Put every window back where it started">↺ Reset windows</button><button id="theme-btn" aria-label="Dark mode"></button></div>
 </header>
 <div id="toolbar">
@@ -433,7 +433,7 @@
   </aside>
 </main>
 
-<script src="equipment.js?v=27"></script>
+<script src="equipment.js?v=28"></script>
 <script src="live.js?v=25"></script>
 <script src="windows.js?v=24"></script>
 <script src="forecast.js?v=2"></script>
@@ -790,7 +790,7 @@ function simTick() {
   for (let i = 0; i < n; i++) step(dt / n);
   const P = plant();
   updateAlarms(P);
-  if (sigOf(P) !== drawSig) draw(); else { retarget(P); liveTick(); renderAlarms(); }
+  if (sigOf(P) !== drawSig) draw(); else { retarget(P); shareWater(); liveTick(); renderAlarms(); }
   const ck = document.getElementById('sim-clock'); if (ck) ck.textContent = clock(SIM.t);
   const st = document.getElementById('status'); if (st && st.textContent !== P.status) st.textContent = P.status;
 }
@@ -923,6 +923,11 @@ function loadDrivesFromCabinets() {
 // Only what this page itself changed is written. Two open plant pages can disagree (one tripped,
 // one running), and if each put its own values back they'd rewrite each other without end.
 let shared = {};
+// Tell the building page how the chilled water is doing
+function shareWater() {
+  const ok = S.chiller && !DYN.trip && DYN.flowChw > 40;
+  sbWaterSave('chiller', { run: ok, t: Math.round(DYN.chwS / 2) * 2, why: ok ? '' : DYN.trip ? `the chiller tripped on ${TRIPS[DYN.trip]}` : !S.chiller ? 'the chiller is switched off' : 'the chilled water pump isn\'t moving water' });
+}
 function shareWithCabinets(status, cls) {
   if (typeof sbSave !== 'function') return;
   Object.values(DRIVE).forEach(d => {
@@ -1101,7 +1106,7 @@ function draw() {
   if (tourIdx >= 0) highlight(TOUR[tourIdx].c);
 
   renderPanels(P);
-  shareWithCabinets(P.status, P.cls);
+  shareWithCabinets(P.status, P.cls); shareWater();
   drawSig = sigOf(P);
 }
 function toggle(k) {

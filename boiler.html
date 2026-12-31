@@ -413,7 +413,7 @@
 <body class="lay-b">
 
 <header id="topnav">
-  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html" aria-current="page"><span aria-hidden="true">🔥</span>Boilers</a></nav>
+  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html" aria-current="page"><span aria-hidden="true">🔥</span>Boilers</a><a href="building.html"><span aria-hidden="true">🏢</span>Building</a></nav>
   <div id="top-right"><button id="win-reset" onclick="WINS.reset()" title="Put every window back where it started">↺ Reset windows</button><button id="theme-btn" aria-label="Dark mode"></button></div>
 </header>
 <div id="toolbar">
@@ -445,7 +445,7 @@
   </aside>
 </main>
 
-<script src="equipment.js?v=27"></script>
+<script src="equipment.js?v=28"></script>
 <script src="live.js?v=25"></script>
 <script src="windows.js?v=24"></script>
 <script src="forecast.js?v=2"></script>
@@ -726,7 +726,7 @@ function simTick() {
   for (let i = 0; i < n; i++) step(dt / n);
   const P = sim();
   updateAlarms(P);
-  if (sigOf(P) !== drawSig) draw(); else { retarget(P); liveTick(); renderAlarms(); }
+  if (sigOf(P) !== drawSig) draw(); else { retarget(P); shareWater(); liveTick(); renderAlarms(); }
   document.getElementById('sim-clock').textContent = clock(SIM.t);
   const st = document.getElementById('status'); if (st.textContent !== P.status) st.textContent = P.status;
 }
@@ -858,6 +858,11 @@ function loadDrivesFromCabinets() {
 // Only what this page itself changed is written. Two open plant pages can disagree (one tripped,
 // one running), and if each put its own values back they'd rewrite each other without end.
 let shared = {};
+// Tell the building page how the hot water is doing. Warm weather shutdown still counts as available.
+function shareWater() {
+  const hw = S.mode === 'hw', ok = S.burner && !DYN.trip && !lowWaterNow() && (!hw || DYN.flow >= FLOW_MIN);
+  sbWaterSave('boiler', { run: ok, steam: !hw, t: !hw ? 180 : wwsdNow() ? 140 : Math.round(DYN.sup / 5) * 5, why: ok ? '' : DYN.trip ? `the boiler tripped on ${TRIPS[DYN.trip]}` : !S.burner ? 'the boiler is switched off' : lowWaterNow() ? 'the low water cutoff shut the burner off' : 'the hot water pump isn\'t moving water' });
+}
 function shareWithCabinets(status, cls) {
   if (typeof sbSave !== 'function') return;
   Object.values(DRIVE).forEach(d => {
@@ -1073,7 +1078,7 @@ function draw() {
   if (tourIdx >= 0 && TOUR()[tourIdx]) highlight(TOUR()[tourIdx].c);
 
   renderPanels(P);
-  shareWithCabinets(P.status, P.cls);
+  shareWithCabinets(P.status, P.cls); shareWater();
   drawSig = sigOf(P);
 }
 function renderPanels(P) {

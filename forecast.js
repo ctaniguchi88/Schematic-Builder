@@ -112,8 +112,8 @@ const WX_HEAT = [
   ] }
 ];
 const WX_KINDS = {
-  freeze: { icon: '❄️', tab: 'Freeze', list: 'Freeze checklist', systems: WX_SYSTEMS, prep: 'FREEZE PREP', demo: 'Practice a freeze', top: { chiller: ['tower', 'coils', 'chiller'], boiler: ['boiler'] } },
-  heat: { icon: '🌡️', tab: 'Heat', list: 'Heat checklist', systems: WX_HEAT, prep: 'HEAT PREP', demo: 'Practice a heat wave', top: { boiler: ['h-boiler', 'h-elec'] } }
+  freeze: { icon: '❄️', tab: 'Freeze', list: 'Freeze checklist', systems: WX_SYSTEMS, prep: 'FREEZE PREP', demo: 'Practice a freeze', top: { chiller: ['tower', 'coils', 'chiller'], boiler: ['boiler'], building: ['coils'] } },
+  heat: { icon: '🌡️', tab: 'Heat', list: 'Heat checklist', systems: WX_HEAT, prep: 'HEAT PREP', demo: 'Practice a heat wave', top: { boiler: ['h-boiler', 'h-elec'], building: ['h-air'] } }
 };
 // National Weather Service heat index, from °F and % relative humidity
 function wxHeatIndex(T, R) {

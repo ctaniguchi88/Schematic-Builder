@@ -34,8 +34,21 @@ const SB_EQUIPMENT = {
   hwp: { name: 'Hot water pump', short: 'HWP', plant: 'boiler', page: 'boiler.html', plantName: 'boiler', drive: 'pump', tag: 'VFD-2',
     hp: 7.5, fla: 11, rpm: 1760, minHz: 20, label: 'HW PUMP 7.5HP',
     proves: 'hot water flow through the boiler',
-    downstream: 'With no water moving, the boiler heats up to its high limit and the burner shuts off.' }
+    downstream: 'With no water moving, the boiler heats up to its high limit and the burner shuts off.' },
+  ahufan: { name: 'AHU-1 supply fan', short: 'AHU-1', plant: 'building', page: 'building.html', plantName: 'building', drive: 'sf1', tag: 'VFD-1',
+    hp: 5, fla: 7.6, rpm: 1750, minHz: 20, label: 'AHU-1 FAN 5HP',
+    proves: 'duct pressure for the VAV boxes',
+    downstream: 'Without this fan the cold room and the warm room get no air, whatever their VAV boxes do.' },
+  labsf: { name: 'Lab supply fan', short: 'AHU-2', plant: 'building', page: 'building.html', plantName: 'building', drive: 'sf2', tag: 'VFD-2',
+    hp: 5, fla: 7.6, rpm: 1750, minHz: 20, label: 'LAB SUPPLY 5HP',
+    proves: 'fresh air to the lab',
+    downstream: 'Without this fan the exhaust pulls the lab too negative, and its doors can get hard to open.' },
+  labef: { name: 'Lab exhaust fan', short: 'EF-1', plant: 'building', page: 'building.html', plantName: 'building', drive: 'ef1', tag: 'VFD-3',
+    hp: 5, fla: 7.6, rpm: 1750, minHz: 20, label: 'LAB EXHAUST 5HP',
+    proves: 'exhaust airflow through the fume hoods',
+    downstream: 'Without this fan the fume hoods capture nothing. Warn the lab and stop hood work before you switch it off.' }
 };
+const SB_ICON = { chiller: '❄️', boiler: '🔥', building: '🏢' };
 const SB_KEY = 'sb-equipment';
 function sbLoad() { try { return JSON.parse(localStorage.getItem(SB_KEY)) || {}; } catch (e) { return {}; } }
 function sbGet(id) { return sbLoad()[id] || {}; }
@@ -66,6 +79,17 @@ function sbForget(id) {
   const all = sbLoad();
   delete all[id];
   try { localStorage.setItem(SB_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+}
+// How each plant's water is doing, for the building page: { run, t, why }. It has its own key, so it never wakes the cabinets.
+// A page saves only when its own value changes, so two open plant pages don't keep overwriting each other.
+const SB_WATER = 'sb-water', sbWaterMine = {};
+function sbWaterAll() { try { return JSON.parse(localStorage.getItem(SB_WATER)) || {}; } catch (e) { return {}; } }
+const sbWater = plant => sbWaterAll()[plant] || {};
+function sbWaterSave(plant, v) {
+  const key = JSON.stringify(v);
+  if (sbWaterMine[plant] === key) return;
+  sbWaterMine[plant] = key;
+  try { localStorage.setItem(SB_WATER, JSON.stringify(Object.assign(sbWaterAll(), { [plant]: v }))); } catch (e) { /* private browsing */ }
 }
 const sbCabinetUrl = id => 'index.html?equip=' + id;
 const sbEquipFor = (plant, drive) => Object.keys(SB_EQUIPMENT).find(k => SB_EQUIPMENT[k].plant === plant && SB_EQUIPMENT[k].drive === drive);

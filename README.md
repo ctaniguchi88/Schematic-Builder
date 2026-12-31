@@ -12,7 +12,7 @@ An interactive 480V control cabinet for practicing safe multimeter checks. Open 
 
 ## Local weather, freeze and heat reminders
 Press **📍 Set local weather** at the top of any page and enter a ZIP code or city, or use your current location. It's saved in your browser and shared by all three pages.
-- The chiller and boiler plants run on your local weather. Move a slider or pick a typical day to set your own, and press **📍 Use local weather** to go back. The chiller model stops at 40°F.
+- The chiller, boilers and building run on your local weather. Move a slider or pick a typical day to set your own, and press **📍 Use local weather** to go back. The chiller model stops at 40°F.
 - When 32°F or colder is in the 7-day forecast, a strip across the top says when it starts and how cold it gets.
 - The same strip comes up for high heat: 95°F or hotter, or a heat index of 103°F or higher (where the National Weather Service chart turns to Danger). It shows the high, what it feels like and, in the window, the highest wet bulb to compare with your cooling tower's design. If a week has both, each gets its own strip.
 - The **heat** checklist covers the cooling tower, chillers, air handlers, drives and electrical rooms, boilers and your crew. Switch between **Freeze** and **Heat** in the window.
@@ -54,7 +54,7 @@ Add **🎛️ VFD** from the parts list, or open one of the plant equipment cabi
 - Measure DC+ to DC− on V⎓ DC: about 650 VDC, and it stays charged after the disconnect is off. The CHARGE light and the meter show it bleeding down (faster here than a real drive's 5 minutes).
 
 ## Plant equipment cabinets
-Each motor on the chiller and boiler pages has its own cabinet: the chilled water pump, condenser water pump and cooling tower fan, and the burner blower and hot water pump. Open one from **Plant equipment cabinets** in the parts list, or from **🧰 Open its cabinet** on a drive's card on the chiller or boiler page.
+Each motor on the chiller, boiler and building pages has its own cabinet: the chilled water pump, condenser water pump and cooling tower fan, the burner blower and hot water pump, and the building's three fans. Open one from **Plant equipment cabinets** in the parts list, or from **🧰 Open its cabinet** on a drive's card on the chiller or boiler page.
 
 - The cabinet's disconnect, breaker, fuses, drive and BMS run command decide whether that motor runs on the plant page. Turn the disconnect off and the plant page shows the pump stopped, and says why.
 - HAND, OFF and AUTO and the HAND speed are shared both ways. In AUTO the cabinet runs at the speed the plant asks for.
@@ -66,7 +66,7 @@ Each motor on the chiller and boiler pages has its own cabinet: the chilled wate
 Each cabinet comes from one entry in `equipment.js`: its name, which page and drive it runs, the motor's HP, FLA and RPM, the drive's lowest speed, and what it proves and feeds. Add an entry there, and an `equip` id on that page's drive, and the new equipment gets a cabinet with the same checklist.
 
 ## On a phone
-- The tabs at the top (🧰 Cabinet, ❄️ Chiller plant, 🔥 Boilers) switch between the three pages. On the chiller and boiler pages the status and alarms come first, then the drawing, with the controls under it.
+- The tabs at the top (🧰 Cabinet, ❄️ Chiller plant, 🔥 Boilers, 🏢 Building) switch between the pages. On the chiller, boiler and building pages the status and alarms come first, then the drawing, with the controls under it.
 - The parts, lessons and wiring tools sit in a panel along the bottom of the screen. Tap its bar to open or close it.
 - Use **＋** and **－** in the corner of the cabinet, or pinch, to zoom in on the full cabinet, then drag to move around. **⤢ Full cabinet** goes back to normal size.
 - In Wire it yourself, tapping close to a terminal picks it, and picking a wire color closes the panel so you can reach the terminals.
@@ -96,8 +96,19 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 - Pump speed sets the flow, so running the chilled water pump fast in HAND shows low delta T.
 - The numbers are for a generic 300-ton chiller (720 gpm chilled water, 900 gpm condenser water), not one maker's equipment.
 
+## Building module
+`building.html` (the **🏢 Building** tab) follows the chilled water and hot water out of the plants and into three rooms.
+- **Cold room:** kept at 68°F by a cooling-only VAV box. Its equipment makes heat all year.
+- **Warm room:** heated to 76°F by a VAV box with a hot water reheat coil. It doesn't start cooling until 81°F, so there's a 5°F gap between heating and cooling.
+- **Open lab:** a VAV box with reheat, two fume hoods and an exhaust fan. The lab's supply always stays 200 cfm under its exhaust, so the lab stays at negative pressure.
+- **Air handlers:** AHU-1 mixes return and outdoor air for the first two rooms, with free cooling (economizer) when it's cool out. AHU-2 brings only outdoor air to the lab, and its freezestat latches a trip below 38°F.
+- **Try it:** change a room's setpoint with − and +, open and close the hood sashes, send the people home, or set the outdoor temperature. Point at any part for a summary and Learn more, or take the tour.
+- **Three cabinets:** the AHU-1 fan, the lab supply fan and the lab exhaust fan each have one. Stop the exhaust fan and the BMS stops the lab's supply fan too. Put the supply fan in HAND first and the lab goes positive.
+- **Linked to the plants:** a chiller or boiler trip, or a pump stopped in its cabinet, takes that water away from the building. The link is one way: the building doesn't change the load on those pages. The boiler page's warm weather shutdown is ignored here, because the building needs reheat all year.
+- The setpoints sit inside common ASHRAE 55 comfort ranges (about 68 to 75°F in winter clothes, 73 to 79°F in summer clothes). The 100 feet per minute at the hoods is California's minimum average (8 CCR 5154.1). Airflows, loads and fan sizes are typical teaching values, not a real building's.
+
 ## Drive parameters
-Every drive has a **⚙️ Params** key on its card on the chiller and boiler pages, and **⚙️ Drive parameters** in its cabinet. Both open the same settings, numbered and named the way ABB numbers them on its ACH580 HVAC drives (the ACS580 family shares the layout), so they match what you'd scroll to on a real keypad. The defaults are this trainer's typical start-up values, not ABB's factory settings.
+Every drive has a **⚙️ Params** key on its card on the chiller, boiler and building pages, and **⚙️ Drive parameters** in its cabinet. Both open the same settings, numbered and named the way ABB numbers them on its ACH580 HVAC drives (the ACS580 family shares the layout), so they match what you'd scroll to on a real keypad. The defaults are this trainer's typical start-up values, not ABB's factory settings.
 
 | Parameter | What it changes here |
 |---|---|
@@ -113,10 +124,10 @@ Every drive has a **⚙️ Params** key on its card on the chiller and boiler pa
 A drive fault now stays latched after its cause is fixed, as on a real drive: press OFF to reset it, or turn on autoreset. Parameter names come from ABB's ACH580 HVAC control program firmware manual (3AXD50000027537) and the ACS580 and ACQ580 firmware manuals. 99.07 and 28.52 to 28.53 follow the same numbering but weren't seen on a manual page.
 
 ## Each motor's cabinet beside the drawing
-On a screen 1200 px wide or more, the chiller and boiler pages are made of windows, with the first motor's cabinet open beside the drawing. Tabs switch between that page's motors, and **🧰 Open its cabinet** on a drive's card opens it there too. On a smaller screen the page is one column, and the cabinet opens when you ask for it. Turn off the disconnect, blow a fuse or take a part out from the parts list, and the pump or fan on the drawing stops at once. New equipment gets this the same way once it's in `equipment.js`.
+On a screen 1200 px wide or more, the chiller, boiler and building pages are made of windows, with the first motor's cabinet open beside the drawing. Tabs switch between that page's motors, and **🧰 Open its cabinet** on a drive's card opens it there too. On a smaller screen the page is one column, and the cabinet opens when you ask for it. Turn off the disconnect, blow a fuse or take a part out from the parts list, and the pump or fan on the drawing stops at once. New equipment gets this the same way once it's in `equipment.js`.
 
 ## Windows, plant time and alarms
-The chiller and boiler pages work the same way.
+The chiller, boiler and building pages work the same way.
 - **Windows:** drag a window by its title bar to move it, or drag the cabinet or the plant to the other side to swap the two. Drag the bar between the columns to share out the width, and fold a window with its arrow. Everything always fits the screen, and the arrangement is saved in your browser. **↺ Reset windows** puts it back.
 - **Plant time:** temperatures, pressures and levels change over time, as they do in a real plant. Run it at 1× to 60×, skip ahead 10 minutes, or pause it.
 - **Alarms:** each one says what happened, how to clear it and what to check. It stays on the list until you acknowledge it. Trips carry a 🔒 LATCHED tag. Open one, or the Learn window, to read what a latched alarm is.
