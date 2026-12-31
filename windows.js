@@ -1,3 +1,4 @@
+/* © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. */
 /* =====================================================================
    WINDOWS YOU CAN MOVE
    Two columns of windows that always fit the screen, so the page never
@@ -16,7 +17,8 @@
      fill: a big window that takes the room the others leave, and at least
            this share of the height (0.45 is 45%). One per column at most.
      min:  the least height in pixels a big window needs to be readable
-     keep: stays open on a short screen, where the others fold to their titles
+     keep: stays open on a short screen, where the others fold to their titles.
+           Can be a function of the window opened last, to give way to that one
      shut: starts folded
    ===================================================================== */
 function sbWindows(opts) {
@@ -111,7 +113,7 @@ function sbWindows(opts) {
     const left = () => { const r = rows(); return H - GAP * (r.length - 1) - sum(r.filter(x => !x.open), x => barH(x.ws[0])); };
     const foldLast = ok => { const out = open.filter(w => !w.fill && ok(w)).pop(); if (out) { open.splice(open.indexOf(out), 1); setShut(out, true); } return !!out; };
     // Too many open for this screen: fold small ones from the bottom up, never the one just opened
-    while (sum(open, full) > left() && foldLast(w => !w.keep && w.id !== recent));
+    while (sum(open, full) > left() && foldLast(w => !(typeof w.keep === 'function' ? w.keep(recent) : w.keep) && w.id !== recent));
     while (sum(open, least) > left() && foldLast(w => w.id !== recent));
     const big = open.find(w => w.fill), small = open.filter(w => w !== big), all = left(), h = new Map();
     let rest = all;

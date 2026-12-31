@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -28,7 +29,10 @@
     --text: #1b1d24; --text-2: #33363f; --text-3: #5d6170; --accent-text: #b45309;
     --btn: #eef0f4; --btn-hover: #e2e5ec; --stage: #dfe3ea; --ok: #2e7d32; --bad: #c62828;
   }
+  :root { --band: #3f3f4b; }
+  html[data-theme="light"] { --band: #e6e9ef; }
   * { box-sizing: border-box; }
+  .sb-copy { font-size: 0.68rem; color: var(--text-3); white-space: nowrap; margin-left: auto; padding: 0 6px; }
   body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
   #side { width: 320px; flex-shrink: 0; background: var(--panel); border-right: 3px solid var(--border); padding: 16px; overflow-y: auto; max-height: 100vh; }
   h1 { font-size: 1.2rem; color: var(--accent-text); margin: 0 0 4px; }
@@ -239,8 +243,11 @@
   @media (prefers-reduced-motion: reduce) { .al-mark.blink { animation: none; } }
 
   /* Readings: two compact columns */
-  #readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; font-size: 0.76rem; }
-  #readings .rg { break-inside: avoid; }
+  #readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; font-size: 0.76rem; }
+  /* Every other section on light gray, so the columns are easy to tell apart */
+  #readings .rg { break-inside: avoid; padding: 7px 10px; border-radius: 8px; }
+  #readings .rg:nth-child(odd) { background: var(--band); }
+  #readings .rg .reading:last-child { border-bottom: 0; }
   .reading { gap: 8px; }
   details#vfds-d > summary { cursor: pointer; font-weight: 800; font-size: 0.78rem; color: var(--text-2); }
   #vfds { margin: 8px 0 0; max-width: none; }
@@ -389,20 +396,34 @@
   #ch-panel .ch-lcd { min-width: 74px; padding: 4px 8px; border: 2px solid #15151d; border-radius: 6px; background: #b9d9a6; color: #10230c; font-family: 'Courier New', monospace; text-align: right; }
   #ch-panel button { width: auto; margin: 0; padding: 5px 12px; }
   #ch-panel button.on { background: #ff9900; border-color: #ff9900; color: #15151d; }
-  /* Two columns of readings on each keypad, so its buttons show without scrolling */
-  body.win-on .vfd { container-type: inline-size; }
+  /* Compact keypads: name, status, speed and HAND/OFF/AUTO in one row. More opens the rest. */
+  .vfd-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 6px; margin: 0; align-items: start; }
+  .vfd-row + .vfd-intro { margin: 8px 2px 0; }
+  .vfd { scroll-margin-top: 48px; container-type: inline-size; padding: 5px 8px; border-width: 2px; border-radius: 9px; }
+  .vfd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .vfd-top .vfd-head { flex: 1 1 200px; margin: 0; min-width: 0; }
+  .vfd-ctl { display: flex; flex: 0 1 auto; align-items: center; gap: 5px; }
+  .vfd-ctl .vfd-hz { margin: 0; min-width: 78px; box-sizing: border-box; padding: 5px 7px; background: #b9d9a6; color: #10230c; border: 2px solid #15151d; border-radius: 6px; font-family: 'Courier New', monospace; font-size: 1.05rem; text-align: right; white-space: nowrap; }
+  .vfd-ctl .vfd-hz small { font-size: 0.7rem; }
+  .vfd .vfd-ctl button { width: auto; margin: 0; padding: 0 9px; min-height: 30px; justify-content: center; font-size: 0.7rem; background: #37474f; color: #fff; border-color: #15151d; white-space: nowrap; }
+  .vfd .vfd-ctl button.on { background: #ff9900; color: #15151d; border-color: #ff9900; }
+  .vfd .vfd-ctl button.vfd-step { padding: 0 7px; }
+  .vfd .vfd-ctl button.vfd-more { background: none; border-color: #607d8b; }
+  .vfd-more-body { border-top: 1px solid #455a64; margin-top: 7px; padding-top: 7px; }
+  .vfd-why { margin-top: 5px; color: #ffab91; font-weight: 700; line-height: 1.35; }
+  .vfd-why a { color: #90caf9; white-space: nowrap; }
+  @container (max-width: 520px) { .vfd-ctl { flex: 1 1 100%; } .vfd .vfd-ctl button { flex: 1 1 auto; } .vfd .vfd-ctl button.vfd-step { flex: 0 0 auto; } }
+  @container (max-width: 350px) { .vfd .vfd-ctl button { padding: 0 5px; } .vfd-ctl { gap: 3px; } .vfd-ctl .vfd-hz { min-width: 66px; padding: 5px 4px; } }
   @container (min-width: 290px) {
-    body.win-on .vfd-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; font-size: 0.66rem; }
-    body.win-on .vfd-grid div:first-child, body.win-on .vfd-grid div:nth-child(n+6) { grid-column: 1 / -1; }
-    body.win-on .vfd-hz { font-size: 1.4rem; margin-bottom: 2px; }
-    body.win-on .vfd-lcd { padding: 5px 8px; }
+    .vfd-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; font-size: 0.68rem; }
+    .vfd-grid div:first-child { grid-column: 1 / -1; border-top: 0; }
   }
 </style>
 </head>
 <body class="lay-b">
 
 <header id="topnav">
-  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html"><span aria-hidden="true">🔥</span>Boilers</a><a href="building.html"><span aria-hidden="true">🏢</span>Building</a></nav>
+  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html" aria-current="page"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html"><span aria-hidden="true">🔥</span>Boilers</a><a href="building.html"><span aria-hidden="true">🏢</span>Building</a></nav><span class="sb-copy">© 2026 Carlo Taniguchi. All rights reserved.</span>
   <div id="top-right"><button id="win-reset" onclick="WINS.reset()" title="Put every window back where it started">↺ Reset windows</button><button id="theme-btn" aria-label="Dark mode"></button></div>
 </header>
 <div id="toolbar">
@@ -433,9 +454,9 @@
   </aside>
 </main>
 
-<script src="equipment.js?v=28"></script>
-<script src="live.js?v=25"></script>
-<script src="windows.js?v=24"></script>
+<script src="equipment.js?v=30"></script>
+<script src="live.js?v=26"></script>
+<script src="windows.js?v=25"></script>
 <script src="forecast.js?v=3"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
@@ -473,8 +494,8 @@ const DRIVE = {
       : 'Running at the speed you set on the keypad.') + affinity(v) },
   fan: { id: 'fan', equip: 'ctfan', tag: 'VFD-3', name: 'Cooling tower fan', hp: 10, fla: 14, rpm: 1760, minHz: 15, mode: 'AUTO', handHz: 45,
     autoHz: () => (calls('fan') ? towerFanAuto() : 0),
-    note: v => (standingBy('fan') ? STANDBY : !v.run ? (fanCycledOff() ? `Cycled off: with a ${W.wb}°F wet bulb the tower makes cold enough water without the fan, and the bypass valve holds 65°F back to the chiller.` : DRIVE.fan.mode === 'AUTO' ? 'Waiting: there\'s no condenser water flow, so there\'s nothing to cool.' : 'Stopped. The tower cools much less, so the water back to the chiller gets warmer.')
-      : DRIVE.fan.mode === 'AUTO' ? `Speeds up and slows down to hold 85°F water back to the chiller. With a ${W.wb}°F wet bulb it needs ${v.hz} Hz${v.hz >= 60 ? ', its top speed, and still can\'t get there' : v.hz <= 15 ? ', its lowest speed' : ''}.`
+    note: v => (standingBy('fan') ? STANDBY : !v.run ? (fanCycledOff() ? `Cycled off: with a ${W.wb}°F wet bulb the tower makes cold enough water without the fan. The bypass valve keeps it from going below 65°F.` : DRIVE.fan.mode === 'AUTO' ? 'Waiting: there\'s no condenser water flow, so there\'s nothing to cool.' : 'Stopped. The tower cools much less, so the water back to the chiller gets warmer.')
+      : DRIVE.fan.mode === 'AUTO' ? `The BMS wants ${Math.round(cwSet())}°F water back to the chiller at this load. With a ${W.wb}°F wet bulb the fan runs at ${v.hz} Hz${cwInAt(v.hz) > cwSet() + 1 ? `, as fast as it's allowed, and the tower still only makes ${cwInAt(v.hz)}°F` : v.hz <= 15 ? ', its lowest speed' : ''}.`
       : `Water back to the chiller is about ${cwInAt(v.hz)}°F at this speed.`) + affinity(v) }
 };
 const drives = () => [DRIVE.chwPump, DRIVE.cwPump, DRIVE.fan];
@@ -489,35 +510,54 @@ const vfdExtraNote = () => 'The compressor has its own starter or drive inside t
 function syncDrives() { ['chwPump', 'cwPump', 'fan'].forEach(k => { S[k] = DRIVE[k].mode !== 'OFF'; }); }
 /* =====================================================================
    THE PLANT'S NUMBERS
-   A generic 300-ton water-cooled chiller on a design summer day (95°F
-   outdoors, 78°F wet bulb): 720 gpm of chilled water at 44°F out and 54°F
-   back, 900 gpm of condenser water at 85°F in and 95°F out. The outdoor
+   A generic 300-ton water-cooled chiller, laid out for the Bay Area: 450
+   gpm of chilled water at 44°F out and 60°F back, and 900 gpm of condenser
+   water, about 75°F in and 84°F out at full load with a 66°F wet bulb. California's
+   design table (Title 24, JA2 Table 2-3) lists San Francisco at 84°F and a
+   66°F wet bulb for its hottest 0.1% of hours, and Concord at 102°F. The outdoor
    air sets the building's load, the wet bulb sets how cold the tower can
    make the water, and pump speed sets the flow (flow follows speed in a
    closed loop). Typical teaching values, not one maker's chiller.
    ===================================================================== */
-const CH = { tons: 300, chwGpm: 720, chwHz: 48, chwFt: 62, cwGpm: 900, cwHz: 55, cwFt: 66, chwSet: 44, towerSet: 85 };
-const W = sbWeather('chiller', { oat: 95, wb: 78 });
-const DAYS = [{ name: '☀️ Design day 95°F', oat: 95, wb: 78 }, { name: '🌤️ Warm day 85°F', oat: 85, wb: 70 }, { name: '🌥️ Mild day 65°F', oat: 65, wb: 55 }, { name: '🔥 Heat wave 105°F', oat: 105, wb: 82 }];
-// The building's cooling load as a share of the chiller's 300 tons: lights, people and computers
-// keep about a quarter of it all year, and the rest climbs with the outdoor temperature
-const bldgLoad = () => Math.min(1.2, Math.max(0.25, 0.25 + 0.75 * (W.oat - 55) / 40));
+// The pump heads fit their motors: 62 ft at 450 gpm is about 9 hp of the 15, and 50 ft at 900 gpm about 14 of the 20.
+const CH = { tons: 300, chwGpm: 450, chwHz: 55, chwFt: 62, cwGpm: 900, cwHz: 55, cwFt: 50, chwSet: 44, liftMin: 23, liftMax: 40, cwMin: 65 };
+const W = sbWeather('chiller', { oat: 84, wb: 66 });
+const DAYS = [{ name: '☀️ SF design day 84°F', oat: 84, wb: 66 }, { name: '🌤️ Warm day 75°F', oat: 75, wb: 62 }, { name: '🌥️ Mild day 65°F', oat: 65, wb: 55 }, { name: '🔥 Inland heat 102°F (over design)', oat: 102, wb: 70 }, { name: '💧 Humid climate 95°F', oat: 95, wb: 78 }];
+// The building's cooling load as a share of the chiller's 300 tons: labs, computers and process loads
+// keep about a quarter of it all year, and the rest climbs with the outdoor temperature to 90% on the
+// 84°F design day. Below 75°F the air handlers' economizers take part of the load with outdoor air.
+const bldgLoad = () => Math.min(1.2, 0.25 + 0.65 * Math.max(0, W.oat - 55) / 29 * Math.min(1, Math.max(0, (W.oat - 55) / 20)));
+// The compressor's kW per ton: less with cooler condenser water, more at light load
+const kwPerTon = () => 0.55 * Math.max(0.72, 1 + 0.015 * (DYN.cwIn - 85)) * (1 + 0.35 * Math.pow(1 - DYN.tons / CH.tons, 2));
+// What the condenser has to get rid of: the building's heat plus the compressor's (1 kW is 0.284 tons)
+const REJ = 1.133;   // the ratio at full load
 // How many degrees above the wet bulb the tower can bring the water. A tower can never cool
-// water below the wet bulb. More heat or less air means a bigger gap.
-function towerApproach(heatFrac, fanHz) { const air = fanHz > 0 ? fanHz / 45 : 0.15; return 7 * Math.max(heatFrac, 0.03) / Math.sqrt(air); }
-// Tower fan in AUTO: the speed that holds 85°F water back to the chiller
+// water below the wet bulb. More heat or less air means a bigger gap, and so does drier,
+// cooler air, which can't carry as much water away.
+function towerApproach(heatFrac, fanHz) { const air = fanHz > 0 ? fanHz / 45 : 0.15; return 7 * (1 + 0.025 * Math.max(0, 78 - W.wb)) * Math.max(heatFrac, 0.03) / Math.sqrt(air); }
+// The BMS resets the condenser water setpoint with load, the way ASHRAE Guideline 36 does it. It picks
+// the lift the chiller needs (water leaving the condenser minus chilled water supply), from liftMin at
+// light load to liftMax at full load, then takes off the condenser's temperature rise to get the
+// setpoint for the water coming back from the tower. The bypass valve keeps it at 65°F or more.
+const towerLoad = () => (S.chiller ? Math.min(bldgLoad(), 1.05) : 0.03);
+function cwSet() {
+  const plr = Math.min(1, towerLoad()), A = 1.1 * (CH.liftMax - CH.liftMin), lift = Math.min(CH.liftMax, Math.max(CH.liftMin, A * plr + CH.liftMax - A));
+  return Math.max(CH.cwMin, CH.chwSet + lift - CH.tons * REJ * 24 / CH.cwGpm * plr);
+}
+// Tower fan in AUTO: the speed that holds that setpoint. Below half load its top speed is cut back
+// (100% at half load down to 70% at none), so it doesn't waste power chasing water it can't make.
 function towerFanAuto() {
   if (!(S.cwPump && vfdHz(DRIVE.cwPump) >= 25)) return 0;
-  const heat = S.chiller ? Math.min(bldgLoad(), 1.05) : 0.03, room = CH.towerSet - W.wb;
-  if (room <= 1) return 60;
-  const hz = 45 * Math.pow(7 * heat / room, 2);
-  // On a cool day even the lowest speed makes the water too cold, so the fan cycles off
-  if (hz < 15 && W.wb + towerApproach(heat, 15) < 70) return 0;
-  return Math.round(Math.min(60, Math.max(15, hz)));
+  if (!S.chiller) return 15;
+  const heat = towerLoad(), set = cwSet(), room = set - W.wb, top = 60 * Math.min(1, 0.7 + 0.6 * heat);
+  const hz = room <= 1 ? 60 : 45 * Math.pow(towerApproach(heat, 45) / room, 2);
+  // On a cool day even the lowest speed makes the water colder than it needs to be, so the fan cycles off
+  if (hz < 15 && W.wb + towerApproach(heat, 15) < set - 1 && W.wb + towerApproach(heat, 0) <= set + 1) return 0;
+  return Math.round(Math.min(top, Math.max(15, hz)));
 }
 const fanCycledOff = () => DRIVE.fan.mode === 'AUTO' && S.cwPump && vfdHz(DRIVE.cwPump) >= 25 && !cabReason(DRIVE.fan) && towerFanAuto() === 0;
 // Water back from the tower at a fan speed, for the drive's note
-const cwInAt = hz => Math.round(W.wb + towerApproach(S.chiller ? Math.min(bldgLoad(), 1.05) : 0.03, hz));
+const cwInAt = hz => Math.round(W.wb + towerApproach(towerLoad(), hz));
 // R-134a saturation pressure (psig) from its temperature (°F), from the refrigerant's P-T chart
 const R134 = [[20, 18.4], [30, 26.1], [40, 35.0], [50, 45.4], [60, 57.4], [70, 71.1], [80, 86.7], [90, 104.3], [100, 124.1], [110, 146.3], [120, 171.2], [130, 198.7]];
 function psig(t) {
@@ -534,11 +574,11 @@ function psig(t) {
    control in the toolbar) so a few minutes of plant time take seconds.
    ===================================================================== */
 const SIM = { speed: 5, t: 0, timer: null, last: 0 };
-const CHW_SW = CH.chwGpm * 0.5, CW_SW = CH.cwGpm * 0.5;   // flow switches close at half of design flow
-const START_DELAY = 30;                                  // seconds from flows proven to compressor running
-const POST_RUN = 60, PROVE = 30;                         // seconds the pumps and fan run on after the chiller stops, and seconds they get to prove flow (real chillers allow minutes)
+const CHW_SW = 200, CW_SW = CH.cwGpm * 0.5;              // gpm that closes the flow switches, a little under half of design flow
+const START_DELAY = 50;                                  // seconds from flows proven to compressor running (oil pump first)
+const POST_RUN = 180, PROVE = 30;                         // seconds the pumps and fan run on after the chiller stops, and seconds they get to prove flow (real chillers allow minutes)
 const DYN = { flowChw: CH.chwGpm, flowCw: CH.cwGpm, fs1Open: 0, fs2Open: 0, run: true, start: 0, trip: null, tripAt: 0,
-  chwS: 44, chwR: 54, cwIn: 85, cwOut: 95, cond: 100, evap: 38, air: 55, zone: 74, tons: 300, hiCond: 0, loEvap: 0, hiChws: 0, call: true, idle: 0, noFlow: 0 };
+  chwS: 44, chwR: 60, cwIn: 75, cwOut: 84, cond: 90, evap: 38, air: 55, zone: 74, tons: 300, hiCond: 0, loEvap: 0, hiChws: 0, call: true, idle: 0, noFlow: 0 };
 const k = (dt, tau) => 1 - Math.exp(-dt / tau);
 const TRIPS = {
   lchwf: 'low chilled water flow', lcwf: 'loss of condenser water flow',
@@ -573,7 +613,7 @@ function resetChiller() {
 }
 function step(dt) {
   SIM.t += dt;
-  // The call for the pumps and fan. It drops a minute after the chiller stops, so the last cold and heat get carried away.
+  // The call for the pumps and fan. It drops 3 minutes after the chiller stops, so the last cold and heat get carried away.
   if (S.chiller && !DYN.trip) { DYN.call = true; DYN.idle = 0; } else { DYN.idle += dt; if (DYN.idle >= POST_RUN) DYN.call = false; }
   const c = commanded(), L = bldgLoad(), loadTons = CH.tons * L;
   // Pumps: flow follows the drive, a few seconds behind (a pump coasting down, the water's momentum)
@@ -585,13 +625,13 @@ function step(dt) {
   // The chiller's controls: start sequence, then its safeties
   if (!S.chiller) { DYN.run = false; DYN.start = 0; DYN.noFlow = 0; }
   else if (DYN.trip) DYN.run = false;
-  else if (!DYN.run) { if (fs1 && fs2) { DYN.start += dt; if (DYN.start >= START_DELAY) { DYN.run = true; DYN.start = 0; } } else { DYN.start = 0; DYN.noFlow += dt; if (DYN.noFlow >= PROVE) trip(fs1 ? 'lcwf' : 'lchwf'); } if (fs1 && fs2) DYN.noFlow = 0; }
+  else if (!DYN.run) { if (fs1 && fs2) { DYN.start += dt; if (DYN.start >= START_DELAY) { DYN.run = true; DYN.start = 0; DYN.hiChws = -300; } } else { DYN.start = 0; DYN.noFlow += dt; if (DYN.noFlow >= PROVE) trip(fs1 ? 'lcwf' : 'lchwf'); } if (fs1 && fs2) DYN.noFlow = 0; }
   else {
     DYN.hiCond = DYN.cond >= 125 ? DYN.hiCond + dt : 0;
     DYN.loEvap = DYN.evap <= 30 ? DYN.loEvap + dt : 0;
-    if (DYN.fs1Open >= 3) trip('lchwf');
+    if (DYN.fs1Open >= 5) trip('lchwf');
     else if (DYN.fs2Open >= 3) trip('lcwf');
-    else if (DYN.loEvap >= 2) trip('lrt');
+    else if (DYN.loEvap >= 10) trip('lrt');   // long enough for the flow switch to act first when a pump stops
     else if (DYN.hiCond >= 3) trip('hp');
   }
   // The tower: as cold as the wet bulb and the fan allow, never below 65°F with the bypass in AUTO
@@ -599,7 +639,7 @@ function step(dt) {
   const fromTower = h => { const t = W.wb + towerApproach(h, c.fanHz); return bypass ? Math.max(t, 65) : t; };
   const cap = CH.tons * Math.min(1.1, Math.max(0.5, 1 - 0.012 * (DYN.cwIn - 85)));
   DYN.tons += ((DYN.run ? Math.min(loadTons, cap) : 0) - DYN.tons) * k(dt, DYN.run ? 20 : 3);
-  const tons = DYN.tons, rej = tons * 1.25;
+  const tons = DYN.tons, rej = tons * (1 + 0.284 * kwPerTon());
   // Chilled water: the chiller holds 44°F while it keeps up; without it the loop warms toward the building
   const fl = Math.max(DYN.flowChw, 40);
   const chwST = DYN.flowChw > 40 ? (DYN.run ? CH.chwSet + Math.max(0, loadTons - tons) * 24 / fl : DYN.chwR) : 75;
@@ -610,14 +650,14 @@ function step(dt) {
   DYN.air += ((DYN.flowChw > 40 ? Math.min(78, DYN.chwS + 11) : 76) - DYN.air) * k(dt, 60);
   DYN.zone += (Math.min(86, 74 + Math.max(0, DYN.air - 55) * 0.6) - DYN.zone) * k(dt, 600);
   // Condenser water and refrigerant
-  DYN.cwIn += (fromTower(rej / (CH.tons * 1.25)) - DYN.cwIn) * k(dt, 90);
+  DYN.cwIn += (fromTower(rej / (CH.tons * REJ)) - DYN.cwIn) * k(dt, 90);
   DYN.cwOut += ((DYN.cwIn + Math.min(40, rej * 24 / Math.max(DYN.flowCw, 1))) - DYN.cwOut) * k(dt, 10);
   const condT = DYN.run || tons > 5 ? (DYN.flowCw > 40 ? DYN.cwOut + 5 : 150) : 85;
   DYN.cond += (condT - DYN.cond) * k(dt, DYN.flowCw > 40 ? 10 : 8);
   const dT = tons * 24 / fl;
-  const evapT = DYN.run || tons > 5 ? DYN.chwS - 6 - Math.max(0, dT - 12) * 0.8 : Math.min(75, DYN.chwS);
+  const evapT = DYN.run || tons > 5 ? DYN.chwS - 6 - Math.max(0, dT - 18) * 0.8 : Math.min(75, DYN.chwS);
   DYN.evap += (evapT - DYN.evap) * k(dt, 6);
-  // How long the supply has been warm, for its alarm
+  // How long the supply has been warm, for its alarm. A start gets 5 minutes more to pull the loop down.
   DYN.hiChws = DYN.chwS > 48 ? DYN.hiChws + dt : 0;
 }
 // Run the plant forward quickly (the tests use this, and "Skip ahead")
@@ -636,7 +676,7 @@ function plant() {
       : DYN.trip === 'lrt' ? '. The chilled water pump stays on so the tubes don\'t freeze. Find out why flow fell, then press Reset chiller.'
       : '. The pump is ready to run again. Press Reset chiller and the pumps start, prove flow, then the chiller starts.'); cls = 'trip';
   }
-  else if (!S.chiller) { status = DYN.call ? 'Chiller off. The pumps and tower fan run on for a minute, then stop.' : 'Chiller off, with the pumps and tower fan standing by. The building gets no cooling, so the chilled water warms up.'; cls = 'off'; }
+  else if (!S.chiller) { status = DYN.call ? 'Chiller off. The pumps and tower fan run on for 3 minutes, then stop.' : 'Chiller off, with the pumps and tower fan standing by. The building gets no cooling, so the chilled water warms up.'; cls = 'off'; }
   else if (!running) {
     const fs1 = DYN.flowChw >= CHW_SW, fs2 = DYN.flowCw >= CW_SW;
     status = !fs1 ? 'Chiller starting: waiting for the chilled water pump to prove flow (FS-1).' : !fs2 ? 'Chiller starting: waiting for the condenser water pump to prove flow (FS-2).'
@@ -647,13 +687,12 @@ function plant() {
   else if (cwHz === 0) { status = `Running, but the condenser water pump has stopped. Flow is coasting down (${Math.round(DYN.flowCw)} gpm), and FS-2 will trip the chiller.`; cls = 'warn'; }
   else if (DYN.cond >= 105) { status = `Running, but with high head pressure: condensing at ${Math.round(DYN.cond)}°F (${Math.round(psig(DYN.cond))} psig).`; cls = 'warn'; }
   else if (DYN.cwIn < 60) { status = `Running, but the condenser water is only ${Math.round(DYN.cwIn)}°F, too cold for good head pressure.`; cls = 'warn'; }
-  else if (DYN.tons < loadTons - 3) { status = DYN.tons < loadTons * 0.6 ? 'Running and loading up.' : loadTons > CH.tons ? 'Running flat out, but the building needs more cooling than the chiller makes.' : `Running flat out to bring the chilled water back down to ${CH.chwSet}°F. It\'s at ${Math.round(DYN.chwS)}°F.`; cls = 'warn'; }
+  else if (DYN.tons < loadTons - 3) { status = DYN.tons < loadTons * 0.6 ? 'Running and loading up.' : loadTons > CH.tons ? `Running flat out, but at ${W.oat}°F the building needs more cooling than this chiller makes. It's hotter than the plant was designed for.` : `Running flat out to bring the chilled water back down to ${CH.chwSet}°F. It\'s at ${Math.round(DYN.chwS)}°F.`; cls = 'warn'; }
   else if (DRIVE.chwPump.mode === 'HAND' && DYN.flowChw > CH.chwGpm * L * 1.3) { status = `Running, but with low delta T: the water only warms ${(DYN.tons * 24 / DYN.flowChw).toFixed(1)}°F.`; cls = 'warn'; }
   else { status = 'Running normally.'; cls = 'ok'; }
   const T = { chwS: DYN.chwS, chwR: DYN.chwR, cwIn: cwFlow ? DYN.cwIn : null, cwOut: cwFlow ? DYN.cwOut : null, evap: running || DYN.tons > 5 ? DYN.evap : null, cond: running || DYN.tons > 5 ? DYN.cond : null };
   if (!chwFlow) { T.chwS = DYN.chwS; T.chwR = DYN.chwR; }
-  const plr = DYN.tons / CH.tons;
-  const kwt = running ? 0.55 * Math.max(0.72, 1 + 0.015 * (DYN.cwIn - 85)) * (1 + 0.35 * Math.pow(1 - plr, 2)) : 0;
+  const kwt = running ? kwPerTon() : 0;
   const N = {
     oat: W.oat, wb: W.wb, loadTons, tons: DYN.tons, kw: running ? DYN.tons * kwt : 0, kwt, zone: DYN.zone,
     chwGpm: DYN.flowChw, cwGpm: DYN.flowCw, chwPsi: CH.chwFt * Math.pow(DYN.flowChw / CH.chwGpm, 2) / 2.31, cwPsi: CH.cwFt * Math.pow(DYN.flowCw / CH.cwGpm, 2) / 2.31,
@@ -699,8 +738,8 @@ function alarmDefs(P) {
   add(DYN.run && DYN.cond >= 105, { id: 'hihead', sev: 'warn', where: 'cond', title: `High head pressure: condensing at ${Math.round(DYN.cond)}°F`,
     why: `${Math.round(psig(DYN.cond))} psig. The chiller trips at about 125°F (${Math.round(psig(125))} psig).`, clear: 'Clears when condensing temperature drops below 105°F.',
     tips: ['Check the tower fan is running and in AUTO.', `The tower can\'t cool below the ${W.wb}°F wet bulb. On a hot, humid day expect higher head pressure.`, 'Check condenser water flow and the condenser tubes for fouling.'], act: 'cab:ctfan' });
-  add(S.chiller && DYN.hiChws > 60, { id: 'hichws', sev: 'warn', where: 'evap', title: `High chilled water supply: ${Math.round(DYN.chwS)}°F`,
-    why: 'The supply has been above 48°F for over a minute. The building is losing cooling.', clear: 'Clears when the supply is back under 48°F.',
+  add(S.chiller && DYN.hiChws > 600, { id: 'hichws', sev: 'warn', where: 'evap', title: `High chilled water supply: ${Math.round(DYN.chwS)}°F`,
+    why: 'The supply has been above 48°F for over 10 minutes. The building is losing cooling.', clear: 'Clears when the supply is back under 48°F.',
     tips: ['Is the chiller running? Check its alarms.', 'If it\'s running flat out, the load may be more than one chiller can carry. Consider starting another chiller.'] });
   add(DYN.zone > 78, { id: 'zone', sev: 'warn', where: 'ahu', title: `High zone temperature: ${Math.round(DYN.zone)}°F`,
     why: 'Rooms served by this air handler are warming up.', clear: 'Clears when the rooms are back under 78°F.', tips: ['This follows the chilled water supply. Fix the chiller or pump problem first.', 'Expect complaints. Tell the building occupants or the help desk what\'s happening.'] });
@@ -812,11 +851,25 @@ const lc = t => t.charAt(0).toLowerCase() + t.slice(1);
 const PRM = d => (typeof sbParams === 'function' ? sbParams(d.equip, SB_EQUIPMENT[d.equip] || { fla: d.fla, hp: d.hp, rpm: d.rpm, minHz: d.minHz })
   : { '99.06': d.fla, '99.07': 460, '99.08': 60, '99.09': d.rpm, '30.13': d.minHz, '30.14': 60, '23.12': 30, '23.13': 30, '21.03': 'Coast', '28.11': 'AI1 scaled', '12.15': 'V', '12.17': 0, '12.18': 10, '28.51': 'Disabled', '31.12': 'None', '31.14': 0, '31.16': 0 });
 const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
+// The air handlers' start timer, TR1 in their cabinets: seconds left before the fan may start.
+// A fan that was already running when the page opened doesn't wait.
+function startWait(d, told) {
+  const sec = typeof SB_TIMER !== 'undefined' && SB_TIMER[d.equip] ? (sbGet(d.equip).panel || {}).tdrSec || SB_TIMER[d.equip] : 0;
+  if (!sec) return 0;
+  if (!told) { d.t0 = 0; return 0; }
+  if (d.t0 === undefined) d.t0 = -1;
+  if (!d.t0) { d.t0 = Date.now(); clearTimeout(d.tdr); d.tdr = setTimeout(() => draw(), sec * 1000 + 60); }
+  return d.t0 < 0 ? 0 : Math.max(0, Math.ceil(sec - (Date.now() - d.t0) / 1000));
+}
 function vfdHz(d) {
   const c = cabOf(d);
-  if (d.mode === 'OFF') { d.fault = null; return 0; }   // OFF on the keypad also resets a fault
-  if (c && !c.ok) return 0;
-  if (d.mode === 'AUTO' && c && c.runCmd === false) return 0;
+  if (d.mode === 'OFF') { d.fault = null; startWait(d, false); return 0; }   // OFF on the keypad also resets a fault
+  const resets = typeof sbGet === 'function' && d.equip ? sbGet(d.equip).resets || 0 : 0;
+  if (d.resets !== undefined && d.resets !== resets) d.fault = null;   // RESET on the cabinet door
+  d.resets = resets;
+  const told = !(c && (d.mode === 'AUTO' ? c.runCmd : c.handCmd) === false);
+  if (startWait(d, told) || !told || (c && !c.ok)) return 0;
+  if (d.stop && d.stop()) return 0;   // a safety on the plant side tripped it, in HAND too
   const P = PRM(d);
   const hz = sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz());
   if (d.fault && !d.fault.cleared) { autoreset(d, P); return 0; }
@@ -844,14 +897,16 @@ const cabReason = d => cabOnlyReason(d) || driveReason(d);
 function cabOnlyReason(d) {
   const c = cabOf(d);
   if (c && !c.ok) return lc(c.why) + ' in its cabinet';
-  if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command is off in its cabinet';
+  if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command isn\'t reaching the drive in its cabinet';
+  if (c && d.mode === 'HAND' && c.handCmd === false) return 'the HAND command isn\'t reaching the drive in its cabinet';
+  if (d.mode !== 'OFF' && startWait(d, true)) return 'start timer TR1 is counting down';
   return '';
 }
 function cabLine(d) {
   if (!d.equip || typeof SB_EQUIPMENT === 'undefined') return '';
   const c = cabOf(d), why = cabOnlyReason(d);
   const st = !c ? 'Ready' : why ? why.replace(/ in its cabinet$/, '') : 'Ready';
-  return `<div class="vfd-cab${why ? ' bad' : ''}"><span>Its cabinet: <b>${why ? '⛔ ' + st.charAt(0).toUpperCase() + st.slice(1) : '✓ ' + st}</b></span><a href="index.html?equip=${d.equip}" onclick="return openCab('${d.equip}')">🧰 Open its cabinet</a></div>`;
+  return `<div class="vfd-cab${why ? ' bad' : ''}"><span>Its cabinet: <b>${why ? '⛔ ' + st.charAt(0).toUpperCase() + st.slice(1) : '✓ ' + st}</b></span><a href="${sbCabinetUrl(d.equip)}" onclick="return openCab('${d.equip}')">🧰 Open its cabinet</a></div>`;
 }
 function vfdRead(d) {
   const P = PRM(d), hz = vfdHz(d), f = hz / 60, run = hz > 0;
@@ -866,19 +921,38 @@ function vfdRead(d) {
     ref: d.mode === 'AUTO' ? (typeof sbRefText === 'function' ? sbRefText(P, hz) : `AI1 ${(hz / 6).toFixed(1)} V`) : d.mode === 'HAND' ? 'Keypad' : 'None'
   };
 }
+// The keypad opened up to show everything, one at a time. They start compact.
+const KP_OPEN = new Set();
+function vfdMore(id) {
+  const was = KP_OPEN.has(id);
+  KP_OPEN.clear();
+  if (!was) KP_OPEN.add(id);
+  renderVFDs();
+  const b = document.querySelector(`.vfd[data-drive="${id}"] .vfd-more`);
+  if (!b) return;
+  b.focus({ preventScroll: true });
+  if (!was) requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.querySelector(`.vfd[data-drive="${id}"]`); if (c) c.scrollIntoView({ block: innerWidth < 1200 ? 'nearest' : 'start' }); }));   // after the windows make room
+}
 function vfdCard(d) {
   const v = vfdRead(d);
   const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : ['STOP', 'idle'];
   const row = (l, val) => `<div><span>${l}</span><b>${val}</b></div>`;
+  const open = KP_OPEN.has(d.id), hand = d.mode === 'HAND';
+  const stopped = d.mode === 'OFF' ? '' : cabOnlyReason(d) ? `⛔ It can't run: ${cabOnlyReason(d)}. <a href="${sbCabinetUrl(d.equip)}" onclick="return openCab('${d.equip}')">Open its cabinet</a>` : driveReason(d) ? '⛔ Drive fault. Press More to see why.' : '';
+  const step = (by, label, sign) => hand ? `<button class="vfd-step" onclick="vfdNudge('${d.id}', ${by})" aria-label="${label}" title="${label}, now set to ${d.handHz} Hz">${sign}</button>` : '';
   return `<div class="vfd" data-drive="${d.id}">
-    <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
-    <div class="vfd-lcd"><div class="vfd-hz">${hzLive(d, v.hz, 'span')}<small> Hz</small></div>
-      <div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
-    <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
-    ${d.mode === 'HAND' ? `<div class="vfd-spd"><button onclick="vfdNudge('${d.id}', -5)" aria-label="Slower">▼ Slower</button><span>Set to ${d.handHz} Hz</span><button onclick="vfdNudge('${d.id}', 5)" aria-label="Faster">▲ Faster</button></div>` : ''}
+    <div class="vfd-top">
+      <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+      <div class="vfd-ctl">${step(-5, 'Slower', '▼')}<div class="vfd-hz">${hzLive(d, v.hz, 'span')}<small> Hz</small></div>${step(5, 'Faster', '▲')}
+        ${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" aria-pressed="${d.mode === m}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}
+        <button class="vfd-more" aria-expanded="${open}" onclick="vfdMore('${d.id}')" title="Readings, parameters and its cabinet">${open ? 'Less ▴' : 'More ▾'}</button></div>
+    </div>
+    ${stopped && !open ? `<div class="vfd-why">${stopped}</div>` : ''}
+    ${open ? `<div class="vfd-more-body"><div class="vfd-lcd"><div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
     ${cabLine(d)}
+    <div class="vfd-keys"><button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
     <div class="vfd-note">${cabOnlyReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabOnlyReason(d)}. Open the cabinet to see what's stopping it.` : driveReason(d) ? `FAULT: ${driveReason(d).replace(/^its drive tripped on /, '')}. Set 99.06 to the nameplate ${d.fla} A in Parameters, then press OFF to reset it.${PRM(d)['31.12'] === 'All faults' && d.fault.tries < PRM(d)['31.14'] ? ' Autoreset will try again on its own.' : ''}` : d.note(v)}</div>
-    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div>
+    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div></div>` : ''}
   </div>`;
 }
 function renderVFDs() {
@@ -939,7 +1013,7 @@ function shareWithCabinets(status, cls) {
   });
 }
 // What the cabinets decide for this page. A change to anything else, such as another plant page's status, needs no redraw.
-const cabInputs = () => JSON.stringify(Object.values(DRIVE).map(d => { const r = sbGet(d.equip), c = r.cab || {}; return [r.mode, r.handHz, r.params, c.ok, c.why, c.runCmd]; }));
+const cabInputs = () => JSON.stringify(Object.values(DRIVE).map(d => { const r = sbGet(d.equip), c = r.cab || {}; return [r.mode, r.handHz, r.params, c.ok, c.why, c.runCmd, c.handCmd, r.resets, (r.panel || {}).tdrSec, (r.panel || {}).hpsOk]; }));
 let cabSeen = '';
 addEventListener('storage', e => {
   if (e.key !== 'sb-equipment' || cabInputs() === cabSeen) return;
@@ -965,31 +1039,34 @@ const COMPS = {
   ahu: { name: 'Air handler (AHU)', short: 'AHU',
     summary: 'Blows warm building air across a coil full of chilled water. The air leaves cool, and the water carries the heat back to the chiller.',
     learn: [['What it does', 'A fan pulls return air from the building and pushes it through the chilled water coil. The air comes off the coil at about 55°F and goes back out to the rooms.'],
-      ['Water side', 'Chilled water comes in at about 44°F and leaves at about 54°F. That 10°F rise is the building heat it picked up.'],
+      ['Water side', 'Chilled water comes in at about 44°F and leaves at about 60°F at full load. That 16°F rise (delta T) is the building heat it picked up. Many older plants were laid out for 10°F, which takes more water and bigger pumps for the same cooling.'],
       ['Control', 'A control valve on the coil opens or closes to hold the supply air temperature. The BMS controller runs the valve and the fan.'],
       ['Troubleshooting', 'Warm supply air with a cold coil points to an air problem (fan, belt, filter). Warm supply air with warm chilled water points back to the chiller or the pump.']] },
   chwPump: { name: 'Chilled water pump', short: 'CHWP',
     summary: 'Moves chilled water around the loop between the chiller and the air handlers. It runs on VFD-1, from its own cabinet.',
     learn: [['What it does', 'A centrifugal pump driven by a 3-phase motor. It pushes the warm return water back to the chiller\'s evaporator.'],
       ['Where its power comes from', 'Its own cabinet: disconnect, breaker, fuses and a variable frequency drive (VFD-1), feeding the motor terminals.'],
+      ['Light load', 'The chiller needs a minimum flow through its evaporator, so on a mild day the pump can\'t slow down as far as the load does. The extra water makes the delta T small. Many plants have a minimum-flow bypass valve for this. It isn\'t drawn here.'],
       ['How it protects the chiller', 'A flow switch proves water is moving. If the pump stops, the switch opens and the chiller shuts down so the evaporator can\'t freeze.'],
       ['Troubleshooting', 'Pump not running: check its cabinet (disconnect off, blown fuse, drive fault, no run command). Running but low flow: check valves, strainers and air in the system.']],
     link: ['Open this pump\'s cabinet', 'index.html?equip=chwp'] },
   evap: { name: 'Evaporator', short: 'EVAP',
     summary: 'Where the chilled water gets cold. Refrigerant boils inside at low pressure and pulls the heat out of the water.',
     learn: [['What it does', 'A shell full of tubes. Water flows through the tubes, and liquid refrigerant around them boils at about 38°F, soaking up the water\'s heat.'],
-      ['Temperatures', 'Water enters at about 54°F and leaves at about 44°F.'],
+      ['Temperatures', 'Water enters at about 60°F at full load and leaves at about 44°F.'],
       ['Safety', 'With no water flow, the water left in the tubes can freeze and split them. That\'s why the chiller won\'t run without proven chilled water flow.']] },
   comp: { name: 'Compressor', short: 'COMP',
     summary: 'The heart of the chiller. It squeezes the refrigerant vapor from the evaporator up to high pressure and temperature.',
-    learn: [['What it does', 'Takes low-pressure refrigerant vapor and compresses it. High pressure raises its boiling point, so it can give up heat to 85-95°F condenser water.'],
+    learn: [['What it does', 'Takes low-pressure refrigerant vapor and compresses it. High pressure raises its boiling point, so it can give up heat to the condenser water. The colder that water, the less squeezing it takes and the less power it uses.'],
+      ['Refrigerant', 'This is an existing R-134a chiller. California no longer allows R-134a in new chillers for comfort cooling, so newer ones use others, such as R-513A or R-1233zd. Their pressures are different, so check the nameplate.'],
+      ['Starting', 'An oil pump runs first, about 50 seconds here. Real chillers also need their oil heater on for hours before a start, and many wait 20 to 30 minutes between starts so the motor can cool. This trainer skips that wait.'],
       ['Types', 'Large chillers use centrifugal or screw compressors. Smaller ones use scroll compressors.'],
       ['Power', 'This is the big electrical load, often a 480V motor with its own starter or variable frequency drive.'],
       ['Troubleshooting', 'High head pressure (a dirty condenser, low condenser water flow, a tower fan out) makes it work harder and can trip it on high pressure.']] },
   cond: { name: 'Condenser', short: 'COND',
     summary: 'Where the heat leaves the refrigerant. Hot refrigerant gas gives its heat to the condenser water and turns back into liquid.',
-    learn: [['What it does', 'Another tube shell. Condenser water flows through the tubes, and the hot refrigerant gas condenses on them at about 100°F.'],
-      ['Temperatures', 'Condenser water enters at about 85°F from the tower and leaves at about 95°F.'],
+    learn: [['What it does', 'Another tube shell. Condenser water flows through the tubes, and the hot refrigerant gas condenses on them about 5°F warmer than the water leaving.'],
+      ['Temperatures', 'At full load the water picks up about 9°F. Here that\'s about 75°F in and 84°F out with a Bay Area wet bulb. Chillers are rated with 85°F water coming in, so you\'ll see 85°F in and 95°F out in books and in humid places.'],
       ['Troubleshooting', 'Scale or dirt in the tubes, low flow or warm tower water all raise condenser pressure, so efficiency drops and the chiller may trip.']] },
   valve: { name: 'Expansion valve', short: 'EXV',
     summary: 'Drops the liquid refrigerant from high pressure to low pressure, so it can boil again in the evaporator.',
@@ -997,9 +1074,11 @@ const COMPS = {
       ['Why it matters', 'It sets how much refrigerant feeds the evaporator. Too little starves the chiller of capacity, too much can send liquid back to the compressor.']] },
   tower: { name: 'Cooling tower', short: 'TOWER',
     summary: 'Throws the building\'s heat outside. Warm condenser water sprays over fill while a fan pulls air through, and some water evaporates.',
-    learn: [['What it does', 'Water from the condenser (about 95°F) sprays over plastic fill. The fan pulls outdoor air up through it. Evaporating a small part of the water cools the rest to about 85°F.'],
+    learn: [['What it does', 'Warm water from the condenser sprays over plastic fill. The fan pulls outdoor air up through it. Evaporating a small part of the water cools the rest by about 9°F at full load.'],
+      ['How cold it can get', 'Never below the outdoor wet bulb. The gap left over is the approach. San Francisco\'s design wet bulb is only 66°F, so a Bay Area tower can make much colder water than one in a humid city.'],
+      ['Condenser water reset', 'Colder water saves compressor power, but making it takes fan power. So the BMS moves the setpoint with the load instead of holding one number all year, and it never goes below the chiller\'s minimum (65°F here). Check your chiller\'s manual for its own minimum.'],
       ['Makeup and blowdown', 'Evaporation uses water, so a makeup valve refills the basin. Some water is drained off (blowdown) to keep minerals from building up, and water treatment controls scale and bacteria.'],
-      ['Fan control', 'The fan cycles or runs on a VFD to hold the water temperature going back to the chiller.'],
+      ['Fan control', 'The fan runs on a VFD to hold that setpoint. On a cool day it slows to its lowest speed, then cycles off, and the bypass valve keeps the water from getting too cold.'],
       ['Troubleshooting', 'Fan off or failed: the water stays warm and the chiller\'s head pressure climbs.']] },
   cwPump: { name: 'Condenser water pump', short: 'CWP',
     summary: 'Moves condenser water between the chiller\'s condenser and the cooling tower.',
@@ -1102,7 +1181,7 @@ function draw() {
   svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>` + g;
   svg.querySelectorAll('.comp').forEach(el => wireComp(el));
   renderVFDs();
-  if (typeof cabTabs === 'function') { cabTabs(); if (CAB.id && !drives().some(d => d.equip === CAB.id && (!d.only || d.only()))) { const d = drives().find(x => x.equip); if (d) openCab(d.equip, false); } }
+  if (typeof cabTabs === 'function') { cabTabs(); if (CAB.id && !drives().some(d => d.equip === CAB.id && (!d.only || d.only()))) { const d = drives().find(x => x.equip); if (d && document.body.classList.contains('cab-open')) openCab(d.equip, false); else CAB.id = null; } }
   if (tourIdx >= 0) highlight(TOUR[tourIdx].c);
 
   renderPanels(P);
@@ -1166,12 +1245,12 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { closeLearn(); hideT
    TOUR OF THE CYCLE
    ===================================================================== */
 const TOUR = [
-  { c: 'ahu', t: '<b>1. The building\'s heat.</b> The air handler\'s fan blows warm building air (about 75°F) across a coil full of chilled water. The air leaves at about 55°F, and the water warms from 44°F to 54°F.' },
-  { c: 'chwPump', t: '<b>2. Back to the chiller.</b> The chilled water pump pushes that 54°F return water to the chiller. Its motor runs on a drive, VFD-1, from its own cabinet.' },
+  { c: 'ahu', t: '<b>1. The building\'s heat.</b> The air handler\'s fan blows warm building air (about 75°F) across a coil full of chilled water. The air leaves at about 55°F, and at full load the water warms from 44°F to 60°F.' },
+  { c: 'chwPump', t: '<b>2. Back to the chiller.</b> The chilled water pump pushes that return water to the chiller. Its motor runs on a drive, VFD-1, from its own cabinet.' },
   { c: 'evap', t: '<b>3. The evaporator.</b> Liquid refrigerant boils at about 38°F around the water tubes and pulls the heat out. The water leaves at 44°F and heads back to the building. The flow switch FS-1 proves it\'s moving.' },
-  { c: 'comp', t: '<b>4. The compressor.</b> It squeezes the refrigerant vapor up to high pressure. At high pressure the refrigerant is hot enough to give its heat to 85°F water.' },
-  { c: 'cond', t: '<b>5. The condenser.</b> The hot refrigerant gives its heat to the condenser water and turns back to liquid. The condenser water warms from 85°F to 95°F.' },
-  { c: 'tower', t: '<b>6. The cooling tower.</b> The 95°F water sprays over the fill while the fan pulls outdoor air up through it. A little water evaporates, which cools the rest back to 85°F.' },
+  { c: 'comp', t: '<b>4. The compressor.</b> It squeezes the refrigerant vapor up to high pressure. At high pressure the refrigerant is hot enough to give its heat to the condenser water.' },
+  { c: 'cond', t: '<b>5. The condenser.</b> The hot refrigerant gives its heat to the condenser water and turns back to liquid. At full load the condenser water warms by about 9°F, from about 75°F to 84°F with a Bay Area wet bulb.' },
+  { c: 'tower', t: '<b>6. The cooling tower.</b> The warm water sprays over the fill while the fan pulls outdoor air up through it. A little water evaporates, which cools the rest back down. The drier the air, the colder the water can get.' },
   { c: 'cwPump', t: '<b>7. Round again.</b> The condenser water pump sends the cooled water back to the condenser. FS-2 proves that flow.' },
   { c: 'valve', t: '<b>8. The expansion valve.</b> The liquid refrigerant drops back to low pressure through the valve, so it can boil in the evaporator again, and the cycle repeats.' }
 ];
@@ -1213,9 +1292,9 @@ function setUpWindows() {
   app.prepend(win, al); win.append($('status-wrap'), $('stage')); al.append($('alarms'));
   window.WINS = sbWindows({ root: app, key: 'sb-windows-chiller', split: 44, minWidth: 1200, wins: [
     { id: 'cabinet', el: $('cab-panel'), title: 'Motor cabinet', col: 0, head: $('cab-head'), fill: 0.45 },
-    { id: 'plant', el: win, title: '❄️ Chiller plant', col: 1, fill: 0.37, min: 300 },
+    { id: 'plant', el: win, title: '❄️ Chiller plant', col: 1, get fill() { return KP_OPEN.size ? 0.4 : 0.5; }, get min() { return KP_OPEN.size ? 300 : 360; } },
     { id: 'alarms', el: al, title: '🔔 Alarms', col: 1, keep: true },
-    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1, keep: true },
+    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1, keep: last => last !== 'readings' },
     { id: 'readings', el: $('readings-wrap'), title: '📈 Readings', col: 1 },
     { id: 'learn', el: $('learn-wrap'), title: '🎓 Learn', col: 1, shut: true }
   ] });
@@ -1259,8 +1338,8 @@ function readingsHTML(P) {
   const grp = (h, rows) => `<div class="rg"><div class="reading-h">${h}</div>${rows}</div>`;
   return grp('Building', r('Cooling load', lv('r-load', N.loadTons, 0, 1, ' tons')) + r('Chiller making', lv('r-tons', N.tons, 0, 1, ' tons')) + r('Supply air', f('r-air', P.supplyAir)) + r('Zone temperature', f('r-zone', N.zone, '°F', 1, 0.05))) +
     grp('Chilled water', r('Supply', f('r-chws', T.chwS, '°F', 1, 0.05)) + r('Return', f('r-chwr', T.chwR, '°F', 1, 0.05)) + r('Flow', lv('r-chwg', N.chwGpm, 0, 3, ' gpm')) + r('Pump differential', lv('r-chwp', N.chwPsi, 1, 0.1, ' psi'))) +
-    grp('Condenser water', r('From tower', f('r-cwi', T.cwIn, '°F', 1, 0.05)) + r('To tower', f('r-cwo', T.cwOut, '°F', 1, 0.05)) + r('Flow', lv('r-cwg', N.cwGpm, 0, 3, ' gpm')) + r('Tower approach', N.approach === null ? 'no flow' : lv('r-app', N.approach, 1, 0.05, '°F'))) +
-    grp('Refrigerant (R-134a)', r('Evaporator', T.evap === null ? 'off' : lv('r-evt', T.evap, 0, 0.1, '°F') + ' · ' + lv('r-evp', N.evapPsi, 1, 0.2, ' psig')) + r('Condenser', T.cond === null ? 'off' : lv('r-cot', T.cond, 0, 0.1, '°F') + ' · ' + lv('r-cop', N.condPsi, 1, 0.3, ' psig')) + r('Compressor', P.running ? lv('r-kw', N.kw, 0, 1, ' kW') + ' · ' + lv('r-kwt', N.kwt, 2, 0.004, ' kW/t') : 'off'));
+    grp('Condenser water', r('From tower', f('r-cwi', T.cwIn, '°F', 1, 0.05)) + r('To tower', f('r-cwo', T.cwOut, '°F', 1, 0.05)) + r('Tower setpoint', DRIVE.fan.mode === 'AUTO' ? `${Math.round(cwSet())}°F` : 'fan not in AUTO') + r('Flow', lv('r-cwg', N.cwGpm, 0, 3, ' gpm')) + r('Tower approach', N.approach === null ? 'no flow' : lv('r-app', N.approach, 1, 0.05, '°F'))) +
+    grp('Refrigerant (existing R-134a)', r('Evaporator', T.evap === null ? 'off' : lv('r-evt', T.evap, 0, 0.1, '°F') + ' · ' + lv('r-evp', N.evapPsi, 1, 0.2, ' psig')) + r('Condenser', T.cond === null ? 'off' : lv('r-cot', T.cond, 0, 0.1, '°F') + ' · ' + lv('r-cop', N.condPsi, 1, 0.3, ' psig')) + r('Compressor', P.running ? lv('r-kw', N.kw, 0, 1, ' kW') + ' · ' + lv('r-kwt', N.kwt, 2, 0.004, ' kW/t') : 'off'));
 }
 // Each tick: point the live numbers at the plant's new values. The drawing is only redrawn when something changes state.
 function retarget(P) {
@@ -1298,7 +1377,7 @@ function weatherBar() {
   WX.plant = { page: 'chiller', min: 40, max: 110, note: 'This chiller model doesn\'t run below 40°F outdoors.', apply: (o, w) => { w = Math.max(35, Math.min(w, o)); if (o === W.oat && w === W.wb) return; W.oat = o; W.wb = w; upd(); } };
 }
 
-Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, startTour, tourStep, endTour, openLearn, closeLearn, _plant: plant, _S: S, _COMPS: COMPS, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, resetChiller, chillerOn, _DYN: DYN, _ALARMS: ALARMS, _SIM: SIM, step });
+Object.assign(window, { vfdMore, toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, startTour, tourStep, endTour, openLearn, closeLearn, _plant: plant, _S: S, _COMPS: COMPS, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, resetChiller, chillerOn, _DYN: DYN, _ALARMS: ALARMS, _SIM: SIM, step });
 applyTheme();
 loadDrivesFromCabinets();
 document.getElementById('learn-latch').innerHTML = LATCH_HELP;
@@ -1310,7 +1389,7 @@ draw();
 measureBars();
 simStart();
 // Side by side opens the first cabinet whenever the screen is wide enough for two columns
-if (innerWidth >= 1200) { const d0 = CAB.list().find(x => x.equip); if (d0) openCab(d0.equip, false); } else cabTabs();
+cabStart();
 }
 </script>
 </body>

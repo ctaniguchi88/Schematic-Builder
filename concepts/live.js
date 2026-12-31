@@ -1,3 +1,4 @@
+/* © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. */
 /* =====================================================================
    LIVE READINGS AND OUTDOOR WEATHER (shared by the chiller and boiler pages)
    Each page works out where its numbers should settle (the targets).

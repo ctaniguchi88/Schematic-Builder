@@ -1,3 +1,4 @@
+/* © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. */
 /* =====================================================================
    LOCAL WEATHER, FREEZE AND HEAT REMINDERS (shared by every page)
    Set a location once and all three pages show its weather. The plants
@@ -13,7 +14,7 @@
    The cabinet page has no plant, and an embedded cabinet shows nothing.
    ===================================================================== */
 /* Heat has two steps: warm weather, then high heat. Each place gets its own numbers (heatLimits).
-   Most places: both start at 95°F, where California's high-heat rules begin and the chiller page's design day sits.
+   Most places: both start at 95°F, where California's outdoor high-heat rules begin.
    The Bay Area: warm from 75°F, because people and buildings there aren't used to heat, and high heat over 85°F,
    which San Francisco's health department counts as extreme heat.
    Anywhere, a heat index of 103°F is high heat. The National Weather Service chart turns to Danger there. */

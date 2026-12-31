@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -26,8 +27,10 @@
     --text: #1b1d24; --text-2: #33363f; --text-3: #5d6170; --accent-text: #b45309;
     --btn: #eef0f4; --btn-hover: #e2e5ec; --stage: #dfe3ea; --ok: #2e7d32; --bad: #c62828;
   }
-  html[data-theme="light"] { --steam: #b0bec5; }
+  :root { --band: #3f3f4b; }
+  html[data-theme="light"] { --steam: #b0bec5; --band: #e6e9ef; }
   * { box-sizing: border-box; }
+  .sb-copy { font-size: 0.68rem; color: var(--text-3); white-space: nowrap; margin-left: auto; padding: 0 6px; }
   body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
   #side { width: 320px; flex-shrink: 0; background: var(--panel); border-right: 3px solid var(--border); padding: 16px; overflow-y: auto; max-height: 100vh; }
   h1 { font-size: 1.2rem; color: var(--accent-text); margin: 0 0 4px; }
@@ -238,8 +241,11 @@
   @media (prefers-reduced-motion: reduce) { .al-mark.blink { animation: none; } }
 
   /* Readings: two compact columns */
-  #readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; font-size: 0.76rem; }
-  #readings .rg { break-inside: avoid; }
+  #readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; font-size: 0.76rem; }
+  /* Every other section on light gray, so the columns are easy to tell apart */
+  #readings .rg { break-inside: avoid; padding: 7px 10px; border-radius: 8px; }
+  #readings .rg:nth-child(odd) { background: var(--band); }
+  #readings .rg .reading:last-child { border-bottom: 0; }
   .reading { gap: 8px; }
   details#vfds-d > summary { cursor: pointer; font-weight: 800; font-size: 0.78rem; color: var(--text-2); }
   #vfds { margin: 8px 0 0; max-width: none; }
@@ -388,13 +394,27 @@
   #ch-panel .ch-lcd { min-width: 74px; padding: 4px 8px; border: 2px solid #15151d; border-radius: 6px; background: #b9d9a6; color: #10230c; font-family: 'Courier New', monospace; text-align: right; }
   #ch-panel button { width: auto; margin: 0; padding: 5px 12px; }
   #ch-panel button.on { background: #ff9900; border-color: #ff9900; color: #15151d; }
-  /* Two columns of readings on each keypad, so its buttons show without scrolling */
-  body.win-on .vfd { container-type: inline-size; }
+  /* Compact keypads: name, status, speed and HAND/OFF/AUTO in one row. More opens the rest. */
+  .vfd-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 6px; margin: 0; align-items: start; }
+  .vfd-row + .vfd-intro { margin: 8px 2px 0; }
+  .vfd { scroll-margin-top: 48px; container-type: inline-size; padding: 5px 8px; border-width: 2px; border-radius: 9px; }
+  .vfd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .vfd-top .vfd-head { flex: 1 1 200px; margin: 0; min-width: 0; }
+  .vfd-ctl { display: flex; flex: 0 1 auto; align-items: center; gap: 5px; }
+  .vfd-ctl .vfd-hz { margin: 0; min-width: 78px; box-sizing: border-box; padding: 5px 7px; background: #b9d9a6; color: #10230c; border: 2px solid #15151d; border-radius: 6px; font-family: 'Courier New', monospace; font-size: 1.05rem; text-align: right; white-space: nowrap; }
+  .vfd-ctl .vfd-hz small { font-size: 0.7rem; }
+  .vfd .vfd-ctl button { width: auto; margin: 0; padding: 0 9px; min-height: 30px; justify-content: center; font-size: 0.7rem; background: #37474f; color: #fff; border-color: #15151d; white-space: nowrap; }
+  .vfd .vfd-ctl button.on { background: #ff9900; color: #15151d; border-color: #ff9900; }
+  .vfd .vfd-ctl button.vfd-step { padding: 0 7px; }
+  .vfd .vfd-ctl button.vfd-more { background: none; border-color: #607d8b; }
+  .vfd-more-body { border-top: 1px solid #455a64; margin-top: 7px; padding-top: 7px; }
+  .vfd-why { margin-top: 5px; color: #ffab91; font-weight: 700; line-height: 1.35; }
+  .vfd-why a { color: #90caf9; white-space: nowrap; }
+  @container (max-width: 520px) { .vfd-ctl { flex: 1 1 100%; } .vfd .vfd-ctl button { flex: 1 1 auto; } .vfd .vfd-ctl button.vfd-step { flex: 0 0 auto; } }
+  @container (max-width: 350px) { .vfd .vfd-ctl button { padding: 0 5px; } .vfd-ctl { gap: 3px; } .vfd-ctl .vfd-hz { min-width: 66px; padding: 5px 4px; } }
   @container (min-width: 290px) {
-    body.win-on .vfd-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; font-size: 0.66rem; }
-    body.win-on .vfd-grid div:first-child, body.win-on .vfd-grid div:nth-child(n+6) { grid-column: 1 / -1; }
-    body.win-on .vfd-hz { font-size: 1.4rem; margin-bottom: 2px; }
-    body.win-on .vfd-lcd { padding: 5px 8px; }
+    .vfd-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; font-size: 0.68rem; }
+    .vfd-grid div:first-child { grid-column: 1 / -1; border-top: 0; }
   }
   /* The building page */
   body.win-on #vfds { margin: 8px 12px; }
@@ -408,7 +428,7 @@
 <body class="lay-b">
 
 <header id="topnav">
-  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html"><span aria-hidden="true">🔥</span>Boilers</a><a href="building.html" aria-current="page"><span aria-hidden="true">🏢</span>Building</a></nav>
+  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html"><span aria-hidden="true">🔥</span>Boilers</a><a href="building.html" aria-current="page"><span aria-hidden="true">🏢</span>Building</a></nav><span class="sb-copy">© 2026 Carlo Taniguchi. All rights reserved.</span>
   <div id="top-right"><button id="win-reset" onclick="WINS.reset()" title="Put every window back where it started">↺ Reset windows</button><button id="theme-btn" aria-label="Dark mode"></button></div>
 </header>
 <div id="toolbar">
@@ -438,9 +458,9 @@
   </aside>
 </main>
 
-<script src="equipment.js?v=28"></script>
-<script src="live.js?v=25"></script>
-<script src="windows.js?v=24"></script>
+<script src="equipment.js?v=30"></script>
+<script src="live.js?v=26"></script>
+<script src="windows.js?v=25"></script>
 <script src="forecast.js?v=3"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
@@ -464,38 +484,45 @@ const tagT = (x, y, s, w) => `<rect class="tag-bg" x="${x - w / 2}" y="${y - 12}
    ===================================================================== */
 const S = { occ: true, hood: false };
 const SAT = 55, OFFSET = 200, HOOD_OPEN = 1800, HOOD_SHUT = 500, FREEZE = 38;   // °F supply air, cfm the lab exhausts beyond its supply, cfm for both hoods, °F
+const MIN_OA = 400, LEAK = 240, HIGH_STATIC = 2.5;   // cfm of outdoor air for the people AHU-1 serves, cfm a shut VAV box still leaks, in. w.c. that opens the duct's high static switch
 const MAX1 = 2700, MAX2 = 2400, MAXE = 2600;   // cfm at 60 Hz
 const ROOMS = {
-  cold: { id: 'cold', name: 'Cold room', box: 'VAV-1', set: 68, lo: 64, hi: 74, gain: 14000, ua: 150, next: 600, min: 240, max: 1800, heatMax: 0, t: 68, dem: 1200, dis: 55, cfm: 1200, mode: 'cool' },
-  warm: { id: 'warm', name: 'Warm room', box: 'VAV-2', set: 76, lo: 70, hi: 80, gain: 3000, ua: 200, next: 300, min: 240, max: 900, heatMax: 500, t: 76, dem: 240, dis: 66, cfm: 240, mode: 'heat' },
-  lab: { id: 'lab', name: 'Open lab', box: 'VAV-3', set: 70, lo: 66, hi: 74, gain: 14000, ua: 150, next: 600, min: 1000, max: 2400, heatMax: 2400, t: 70, dem: 1000, dis: 57, cfm: 1000, mode: 'heat' }
+  cold: { id: 'cold', name: 'Cold room', box: 'VAV-1', set: 68, lo: 64, hi: 74, gain: 14000, ua: 150, next: 600, min: 240, max: 2200, heatMax: 0, t: 68, dem: 1200, dis: 55, cfm: 1200, mode: 'cool' },
+  warm: { id: 'warm', name: 'Warm room', box: 'VAV-2', set: 76, lo: 70, hi: 76, gain: 3000, ua: 200, next: 300, min: 240, max: 900, heatMax: 450, t: 76, dem: 240, dis: 66, cfm: 240, mode: 'heat' },
+  lab: { id: 'lab', name: 'Open lab', box: 'VAV-3', set: 70, lo: 66, hi: 74, gain: 14000, ua: 150, next: 600, min: 1000, max: 2400, heatMax: 2400, t: 70, dem: 1000, ask: 1000, dis: 57, cfm: 1000, mode: 'heat' }
 };
 const RL = Object.values(ROOMS);
 // Rooms that heat and cool keep 5°F between the two, so the box doesn't fight itself
-const coolAt = r => r.id === 'cold' ? r.set : r.set + 5;
-const heatAt = r => r.id === 'cold' ? null : r.set;
+// With nobody here, the warm room is let go to 65°F heating and 85°F cooling. The cold room's equipment and the lab still need theirs.
+const setBack = r => r.id === 'warm' && !S.occ;
+const coolAt = r => r.id === 'cold' ? r.set : setBack(r) ? 85 : r.set + 5;
+const heatAt = r => r.id === 'cold' ? null : setBack(r) ? 65 : r.set;
+// Too warm: 3°F over, or 82°F with people in it, where California's indoor heat rule starts
+const tooWarm = r => r.t > coolAt(r) + 3 || (S.occ && r.t >= 82);
 const hoodAsk = () => S.hood ? HOOD_OPEN : HOOD_SHUT;
 // 6 air changes an hour in a 10,000 cubic foot lab is 1,000 cfm, and 3 when it's empty. The hoods can need more.
-const minOf = r => r.id === 'lab' ? Math.max(S.occ ? 1000 : 500, hoodAsk() - OFFSET) : r.min;
+const minOf = r => r.id === 'lab' ? Math.max(S.occ ? 1000 : 500, hoodAsk() - OFFSET) : setBack(r) ? 0 : r.min;
 const gainOf = r => r.gain * (S.occ ? 1 : r.id === 'cold' ? 0.6 : 0.3);
 const loadOf = r => gainOf(r) + r.ua * (W.oat - r.t) + r.next * (74 - r.t);
-const dem1 = () => ROOMS.cold.dem + ROOMS.warm.dem, demE = () => Math.max(hoodAsk(), ROOMS.lab.dem + OFFSET);
-const need = { sf1: () => 20 + 40 * dem1() / MAX1, sf2: () => 20 + 40 * ROOMS.lab.dem / MAX2, ef1: () => 20 + 40 * demE() / MAXE };
+const dem1 = () => ROOMS.cold.dem + ROOMS.warm.dem, demE = () => Math.max(hoodAsk(), ROOMS.lab.ask + OFFSET);
+// AHU-1's fan makes 3 in. w.c. at 60 Hz: 1 in. left in the duct for the boxes, and 2 in. lost in the unit and duct at full airflow
+const lost1 = () => 2 * (dem1() / MAX1) ** 2;
+const need = { sf1: () => mid(60 * Math.sqrt((DYN.sp + lost1()) / 3), 20, 60), sf2: () => 20 + 40 * ROOMS.lab.dem / MAX2, ef1: () => 20 + 40 * demE() / MAXE };
 
 const W = sbWeather('building', { oat: 85 });
 const DAYS = [{ name: '🔥 Heat wave 105°F', oat: 105 }, { name: '☀️ Hot day 95°F', oat: 95 }, { name: '🌤️ Mild day 65°F', oat: 65 }, { name: '🌧️ Cool day 45°F', oat: 45 }, { name: '❄️ Freezing day 25°F', oat: 25 }];
 
 const DRIVE = {
   sf1: { id: 'sf1', equip: 'ahufan', tag: 'VFD-1', name: 'AHU-1 supply fan', hp: 5, fla: 7.6, rpm: 1750, minHz: 20, mode: 'AUTO', handHz: 45,
-    autoHz: () => Math.round(need.sf1()),
-    note: v => (!v.run ? 'Stopped. The cold room and the warm room get no air, so both drift.'
+    autoHz: () => DYN.trip1 ? 0 : Math.round(need.sf1()), stop: () => !!DYN.trip1,
+    note: v => (!v.run ? (DYN.trip1 ? 'Stopped by the high static switch. It works in HAND too.' : 'Stopped. The cold room and the warm room get no air, so both drift.')
       : DYN.f1 < 0.9 ? 'Too slow to hold the duct pressure, so the VAV boxes run short of air.'
-      : DRIVE.sf1.mode === 'AUTO' ? 'The BMS sets the speed to hold 1.0 in. w.c. in the duct. As the VAV boxes close, the fan slows down.'
-      : 'Running at the speed you set on the keypad. The boxes close to hold their airflow, so extra speed only raises the duct pressure.') + affinity(v) },
+      : DRIVE.sf1.mode === 'AUTO' ? `The BMS sets the speed to hold ${DYN.sp.toFixed(1)} in. w.c. in the duct. As the VAV boxes close, it lowers that setpoint and the fan slows down.`
+      : 'Running at the speed you set on the keypad. The boxes close to hold their airflow, so extra speed only raises the duct pressure. HAND skips the BMS, not the high static switch.') + affinity(v) },
   sf2: { id: 'sf2', equip: 'labsf', tag: 'VFD-2', name: 'Lab supply fan', hp: 5, fla: 7.6, rpm: 1750, minHz: 20, mode: 'AUTO', handHz: 45,
-    autoHz: () => (DYN.trip || DYN.fE < 0.5 ? 0 : Math.round(need.sf2())),
+    autoHz: () => (DYN.trip || DYN.fE < 0.5 ? 0 : Math.round(need.sf2())), stop: () => !!DYN.trip,
     note: v => (!v.run ? (DYN.trip ? 'Stopped by the freezestat.' : DYN.fE < 0.5 && DRIVE.sf2.mode === 'AUTO' ? 'Waiting: the BMS won\'t blow air into the lab until the exhaust fan is running.' : 'Stopped. The lab gets no fresh air.')
-      : DRIVE.sf2.mode === 'AUTO' ? 'The BMS runs it only while the exhaust fan is running, and the lab\'s supply always stays 200 cfm under its exhaust.'
+      : DRIVE.sf2.mode === 'AUTO' ? 'The BMS runs it only while the exhaust fan is running, and holds the lab\'s supply 200 cfm under the exhaust it measures.'
       : 'In HAND it ignores the exhaust interlock. If the exhaust fan stops, this fan pushes lab air out into the hallway.') + affinity(v) },
   ef1: { id: 'ef1', equip: 'labef', tag: 'VFD-3', name: 'Lab exhaust fan', hp: 5, fla: 7.6, rpm: 1750, minHz: 20, mode: 'AUTO', handHz: 45,
     autoHz: () => Math.round(need.ef1()),
@@ -514,11 +541,11 @@ function syncDrives() { /* no switches of its own to keep in step */ }
    in its cabinet cuts the water off even when its plant page isn't open.
    ===================================================================== */
 const pumpWhy = id => { const r = sbGet(id), c = r.cab, n = SB_EQUIPMENT[id].name.toLowerCase();
-  return r.mode === 'OFF' ? `the ${n}'s drive is in OFF` : c && !c.ok ? `the ${n} can't run: ${lc(c.why)}` : c && r.mode !== 'HAND' && c.runCmd === false ? `the ${n} has no run command` : ''; };
-let WATER = { chw: { ok: true, t: 44, why: '' }, hw: { ok: true, t: 140, why: '' } };
+  return r.mode === 'OFF' ? `the ${n}'s drive is in OFF` : c && !c.ok ? `the ${n} can't run: ${lc(c.why)}` : c && (r.mode === 'HAND' ? c.handCmd : c.runCmd) === false ? `the ${n} has no run command` : ''; };
+let WATER = { chw: { ok: true, t: 44, why: '' }, hw: { ok: true, t: 155, why: '' } };
 function readPlants() {
   const c = sbWater('chiller'), b = sbWater('boiler'), cw = c.run === false ? c.why : pumpWhy('chwp'), bw = b.run === false ? b.why : b.steam ? '' : pumpWhy('hwp');
-  WATER = { chw: { ok: !cw, t: c.t || 44, why: cw }, hw: { ok: !bw, t: b.t || 140, why: bw } };
+  WATER = { chw: { ok: !cw, t: c.t || 44, why: cw }, hw: { ok: !bw, t: b.t || 155, why: bw } };
 }
 
 /* =====================================================================
@@ -527,13 +554,41 @@ function readPlants() {
 const SIM = { speed: 5, t: 0, timer: null, last: 0 };
 const k = (dt, tau) => 1 - Math.exp(-dt / tau);
 const mid = (v, a, b) => Math.min(b, Math.max(a, v));
-const TRIPS = { fz: 'freezestat' };
+// Each trip is a safety switch wired into that fan's cabinet: open there means tripped here
+const TRIPS = {
+  hsp: { key: 'trip1', equip: 'ahufan', at: 'AHU-1', name: 'high static switch', xy: [186, 183] },
+  fz: { key: 'trip', equip: 'labsf', at: 'AHU-2', name: 'freezestat', xy: [840, 190] }
+};
 // f1, f2 and fE: each fan's speed as a share of the speed its airflow needs
-let DYN = { f1: 1, f2: 1, fE: 1, sat1: SAT, sat2: SAT, mix: 72, oa: 0.2, chw: 44, hw: 140, trip: null, tripAt: 0, cold: 0, dp: -0.03, pos: 0, ex: 1200, hood: 500 };
-function resetBlock() {
-  return DYN.trip && W.oat < 40 && DYN.hw < 100 ? (WATER.hw.ok ? `the heating coil's water is still only ${Math.round(DYN.hw)}°F` : `there's no hot water for the heating coil, because ${WATER.hw.why}`) : '';
+let DYN = { f1: 1, f2: 1, fE: 1, sat1: SAT, sat2: SAT, mix: 72, oa: 0.2, sp: 0.6, sat: SAT, chw: 44, hw: 155, trip: null, trip1: null, cold: 0, hi: 0, dp: -0.03, pos: 0, ex: 1200, hood: 500 };
+function resetBlock(id = 'fz') {
+  if (tripped(id) && DRIVE[Object.keys(DRIVE).find(k => DRIVE[k].equip === TRIPS[id].equip)].mode === 'HAND') return 'its drive is still in HAND, so the fan would start the moment you reset it. Put it in OFF or AUTO first';
+  return id === 'fz' && DYN.trip && W.oat < 40 && DYN.hw < 100 ? (WATER.hw.ok ? `the heating coil's water is still only ${Math.round(DYN.hw)}°F` : `there's no hot water for the heating coil, because ${WATER.hw.why}`) : '';
 }
-function resetFreeze() { const left = resetBlock(); if (!DYN.trip || left) return left; DYN.trip = null; DYN.cold = 0; DYN.sat2 = 60; return ''; }
+const tripped = id => !!DYN[TRIPS[id].key];
+function clearTrip(id) {
+  const left = resetBlock(id); if (!tripped(id) || left) return left;
+  DYN[TRIPS[id].key] = null;
+  if (id === 'fz') { DYN.cold = 0; DYN.sat2 = 60; } else DYN.hi = 0;
+  return '';
+}
+// The same switch is in the fan's cabinet, so a trip or a reset on either side shows on both
+const swSeen = {};
+const swOpen = id => (sbGet(TRIPS[id].equip).panel || {}).hpsOk === false;
+function setSwitch(id, ok) {
+  const e = TRIPS[id].equip, r = sbGet(e), c = r.cab, patch = { panel: { ...r.panel, hpsOk: ok } };
+  if (ok && c && !c.ok && c.why === `The ${TRIPS[id].name} tripped`) patch.cab = { ...c, ok: true, why: '' };   // its cabinet may not be open to work this out
+  swSeen[id] = !ok; sbSave(e, patch);
+}
+function syncSwitches() {
+  Object.keys(TRIPS).forEach(id => {
+    const open = swOpen(id);
+    if (open && !swSeen[id] && !tripped(id)) DYN[TRIPS[id].key] = id;       // opened in its cabinet
+    else if (!open && swSeen[id] && tripped(id)) clearTrip(id);             // reset in its cabinet
+    swSeen[id] = open;
+    if (tripped(id) !== open) setSwitch(id, !tripped(id));
+  });
+}
 // What a VAV box asks for: airflow (cfm), and the air temperature after its reheat coil
 function boxAsk(r, sat) {
   const L = loadOf(r), min = minOf(r), qMin = 1.08 * min * (r.t - sat), qC = L + 3000 * (r.t - coolAt(r)), h = heatAt(r), qH = h === null ? Infinity : L + 3000 * (r.t - h);
@@ -547,26 +602,37 @@ function boxAsk(r, sat) {
 }
 function step(dt) {
   SIM.t += dt;
-  const D = DYN, { cold, warm, lab } = ROOMS, h1 = vfdHz(DRIVE.sf1), hE = vfdHz(DRIVE.ef1), h2 = D.trip ? 0 : vfdHz(DRIVE.sf2);
+  const D = DYN, { cold, warm, lab } = ROOMS, h1 = vfdHz(DRIVE.sf1), hE = vfdHz(DRIVE.ef1), h2 = vfdHz(DRIVE.sf2);
   const spin = (f, hz, n) => f + ((hz ? (hz + 0.5) / n : 0) - f) * k(dt, 5);
   D.f1 = spin(D.f1, h1, need.sf1()); D.f2 = spin(D.f2, h2, need.sf2()); D.fE = spin(D.fE, hE, need.ef1());
   // Water that has lost its plant drifts: chilled water warms up, hot water cools off
   D.chw += ((WATER.chw.ok ? WATER.chw.t : 76) - D.chw) * k(dt, WATER.chw.ok ? 120 : 900);
   D.hw += ((WATER.hw.ok ? WATER.hw.t : Math.min(70, W.oat + 10)) - D.hw) * k(dt, WATER.hw.ok ? 120 : 600);
-  // AHU-1 mixes return air with outdoor air: 20% at least, more when outdoor air can do the cooling
+  // AHU-1 mixes return air with outdoor air: enough for the people, and more when outdoor air can do the cooling
   const ret = (cold.t * cold.dem + warm.t * warm.dem) / dem1(), on1 = D.f1 > 0.1;
   D.ret = ret;
-  D.oa += ((!on1 ? 0 : W.oat > ret - 3 ? 0.2 : W.oat >= SAT ? 1 : mid((ret - SAT) / (ret - W.oat), 0.2, 1)) - D.oa) * k(dt, 30);
+  // Supply air reset: 60°F when it's 60°F or cooler out, down to 55°F at 70°F, and back toward 55°F when a box runs short
+  const share = Math.max(cold.dem / cold.max, warm.dem / warm.max), base = mid(60 - (W.oat - 60) / 2, SAT, 60);
+  D.sat += (base - (base - SAT) * mid((share - 0.9) / 0.1, 0, 1) - D.sat) * k(dt, 120);
+  // Duct pressure reset: just enough to keep the most open box about 90% open
+  D.sp += (mid((share / 0.9) ** 2, 0.3, 1) - D.sp) * k(dt, 120);
+  const oaMin = S.occ ? mid(MIN_OA / dem1(), 0, 1) : 0;
+  D.oa += ((!on1 ? 0 : W.oat > ret ? oaMin : W.oat >= D.sat ? 1 : mid((ret - D.sat) / (ret - W.oat), oaMin, 1)) - D.oa) * k(dt, 30);
   D.mix = ret + (W.oat - ret) * D.oa;
-  D.sat1 += ((!on1 ? ret : D.mix <= SAT ? D.mix : Math.max(SAT, Math.min(D.mix, D.chw + 9))) - D.sat1) * k(dt, on1 ? 40 : 600);
+  D.sat1 += ((!on1 ? ret : D.mix <= D.sat ? D.mix : Math.max(D.sat, Math.min(D.mix, D.chw + 9))) - D.sat1) * k(dt, on1 ? 40 : 600);
+  D.hi = on1 && duct1() > HIGH_STATIC ? D.hi + dt : 0;
+  if (D.hi > 2 && !D.trip1) { D.trip1 = 'hsp'; setSwitch('hsp', false); }
   // AHU-2 is all outdoor air: heat it up to 55°F or cool it down to 55°F
   const on2 = D.f2 > 0.1;
   D.sat2 += ((!on2 ? 68 : W.oat > SAT ? Math.max(SAT, Math.min(W.oat, D.chw + 9)) : Math.min(SAT, W.oat + Math.max(0, D.hw - W.oat) * 0.6)) - D.sat2) * k(dt, on2 ? 20 : 600);
   D.cold = on2 && D.sat2 < FREEZE ? D.cold + dt : 0;
-  if (D.cold > 5 && !D.trip) { D.trip = 'fz'; D.tripAt = SIM.t; }
+  if (D.cold > 5 && !D.trip) { D.trip = 'fz'; setSwitch('fz', false); }
   RL.forEach(r => {
     const sat = r.id === 'lab' ? D.sat2 : D.sat1, a = boxAsk(r, sat);
-    r.mode = a.mode; r.dem += (a.dem - r.dem) * k(dt, 20); r.dis += (a.dis - r.dis) * k(dt, 30);
+    // The lab's box follows the exhaust it measures, so a weak exhaust fan cuts the supply too. Shut, the box still leaks a little.
+    let go = a.dem;
+    if (r.id === 'lab') { r.ask += (a.dem - r.ask) * k(dt, 20); go = Math.min(go, Math.max(LEAK, D.ex - OFFSET)); }
+    r.mode = a.mode; r.dem += (go - r.dem) * k(dt, r.id === 'lab' && go < r.dem ? 3 : 20); r.dis += (a.dis - r.dis) * k(dt, 30);
     r.cfm = r.dem * Math.min(1, r.id === 'lab' ? D.f2 : D.f1); if (r.cfm < 2) r.cfm = 0;
     r.t += (loadOf(r) - 1.08 * r.cfm * (r.t - r.dis)) / 800 / 3600 * dt;
   });
@@ -579,16 +645,20 @@ function step(dt) {
 }
 function settle(sec = 600) { readPlants(); for (let i = 0; i < sec * 2; i++) { step(0.5); if (i % 20 === 19) updateAlarms(sim()); } draw(); }
 const face = () => S.hood ? DYN.hood / 18 : null;   // two sashes, 9 square feet each
-const duct1 = () => Math.min(4, DYN.f1 ** 2);
+// Duct pressure: what the fan makes at its speed, less what the airflow loses on the way
+const duct1 = () => DYN.f1 < 1 ? DYN.sp * DYN.f1 ** 2 : 3 * (DYN.f1 * need.sf1() / 60) ** 2 - lost1();
+// How far open a box's damper is: higher duct pressure lets it close further for the same air
+const posOf = r => mid(r.dem / r.max / (r.id === 'lab' ? 1 : Math.sqrt(Math.max(0.05, duct1()))), 0, 1);
 function sim() {
-  const D = DYN, hz = { sf1: vfdHz(DRIVE.sf1), sf2: D.trip ? 0 : vfdHz(DRIVE.sf2), ef1: vfdHz(DRIVE.ef1) };
+  const D = DYN, hz = { sf1: vfdHz(DRIVE.sf1), sf2: vfdHz(DRIVE.sf2), ef1: vfdHz(DRIVE.ef1) };
   const why = d => cabReason(d) || (d.mode === 'OFF' ? 'its drive is in OFF' : 'it has no run command');
   const off = RL.filter(r => r.t > coolAt(r) + 2 || (heatAt(r) !== null && r.t < heatAt(r) - 2));
-  const needCool = D.mix > SAT + 1 || W.oat > SAT + 1, needHeat = RL.some(r => r.mode === 'heat') || W.oat < SAT;
+  const needCool = D.mix > D.sat + 1 || W.oat > SAT + 1, needHeat = RL.some(r => r.mode === 'heat') || W.oat < SAT;
   let status, cls = 'ok';
   if (D.pos > 10) { status = `The lab is under positive pressure: the exhaust fan is ${hz.ef1 ? 'too slow' : 'stopped'} while the supply fan still runs, so lab air is pushed out into the hallway. Stop the lab supply fan, or put it back in AUTO.`; cls = 'trip'; }
   else if (!hz.ef1) { status = `Lab exhaust is down: ${why(DRIVE.ef1)}. The BMS stopped the lab supply fan too, so lab air doesn't get pushed into the hallway. No hood work until it's fixed.`; cls = 'trip'; }
   else if (D.trip) { status = 'AHU-2 TRIPPED on its freezestat' + (resetBlock() ? `: ${resetBlock()}. The fan stopped and the outdoor damper closed to save the coils. It stays off until the cause is fixed and someone resets it.` : '. The coil can heat again, but the freezestat is a manual reset. Someone has to go to AHU-2 and press Reset.'); cls = 'trip'; }
+  else if (D.trip1) { status = `AHU-1 TRIPPED on its high static switch: the duct pressure got too high and the fan stopped before a duct could burst. ${resetBlock('hsp') ? `It won't reset yet: ${resetBlock('hsp')}.` : 'Find out why, then someone has to go to AHU-1 and press Reset.'}`; cls = 'trip'; }
   else if (!hz.sf1) { status = `AHU-1 is down: ${why(DRIVE.sf1)}. The cold room and the warm room get no air.`; cls = 'trip'; }
   else if (!hz.sf2) { status = D.fE < 0.5 ? 'The lab supply fan is waiting for the exhaust fan to come up to speed.' : `The lab supply fan is stopped: ${why(DRIVE.sf2)}. The exhaust fan pulls the lab far too negative, and its doors get hard to open.`; cls = 'warn'; }
   else if (!WATER.chw.ok && needCool) { status = `No chilled water: ${WATER.chw.why}. The air handlers can't cool, so the rooms warm up.`; cls = 'warn'; }
@@ -597,9 +667,9 @@ function sim() {
   else if (D.f1 < 0.9) { status = 'AHU-1\'s fan is too slow to hold the duct pressure, so its rooms run short of air.'; cls = 'warn'; }
   else if (D.f2 < 0.9) { status = 'The lab supply fan is too slow for the air the lab needs.'; cls = 'warn'; }
   else if (off.length) { status = `${off.map(r => `The ${r.name.toLowerCase()} is at ${Math.round(r.t)}°F`).join(', and ')}. The boxes are working on it.`; cls = 'warn'; }
-  else status = `All three rooms are where they should be. ${D.mix < SAT + 1 ? 'Outdoor air is doing the cooling for AHU-1 (economizer).' : 'AHU-1 cools the air to 55°F, and each VAV box takes what its room needs.'}`;
-  const n = { mix: D.mix, sat1: D.sat1, sat2: D.sat2, chw: D.chw, hw: D.hw, oa: D.oa * 100, duct: duct1(), dp: D.dp, ex: D.ex, hood: D.hood, face: face() || 0, cfm1: ROOMS.cold.cfm + ROOMS.warm.cfm };
-  RL.forEach(r => { n[r.id + 'T'] = r.t; n[r.id + 'C'] = r.cfm; n[r.id + 'D'] = r.dis; n[r.id + 'P'] = r.dem / r.max * 100; n[r.id + 'H'] = r.id === 'cold' ? 0 : mid((r.dis - (r.id === 'lab' ? D.sat2 : D.sat1)) / 40 * 100, 0, 100); });
+  else status = `All three rooms are where they should be. ${D.mix < D.sat + 1 ? 'Outdoor air is doing the cooling for AHU-1 (economizer).' : `AHU-1 cools the air to ${Math.round(D.sat)}°F, and each VAV box takes what its room needs.`}`;
+  const n = { mix: D.mix, sat1: D.sat1, sat2: D.sat2, chw: D.chw, hw: D.hw, oa: D.oa * 100, oaC: D.oa * (ROOMS.cold.cfm + ROOMS.warm.cfm), sat: D.sat, sp: D.sp, duct: duct1(), dp: D.dp, ex: D.ex, hood: D.hood, face: face() || 0, cfm1: ROOMS.cold.cfm + ROOMS.warm.cfm };
+  RL.forEach(r => { n[r.id + 'T'] = r.t; n[r.id + 'C'] = r.cfm; n[r.id + 'D'] = r.dis; n[r.id + 'P'] = posOf(r) * 100; n[r.id + 'H'] = r.id === 'cold' ? 0 : mid((r.dis - (r.id === 'lab' ? D.sat2 : D.sat1)) / 40 * 100, 0, 100); });
   return { hz, status, cls, n, needCool, needHeat };
 }
 
@@ -611,25 +681,29 @@ function alarmDefs(P) {
   const list = [], add = (on, a) => list.push(Object.assign({ on: !!on }, a)), D = DYN;
   const tips = (d, last) => [cabReason(d) ? `What's stopping it: ${cabReason(d)}.` : 'Check its cabinet: disconnect, main breaker and branch fuses on, drive powered.',
     'Look at the drive keypad for a fault. Write the fault down, fix the cause, then press OFF and AUTO to reset it.', last];
-  const fan = (id, where, title, why, last) => add(DRIVE[id].mode !== 'OFF' && cabReason(DRIVE[id]), { id, sev: 'alarm', where, title, why, clear: 'Fix what\'s stopping the drive. The alarm clears when the fan can run.', tips: tips(DRIVE[id], last), act: 'cab:' + DRIVE[id].equip });
-  fan('sf1', 'sf1', 'AHU-1 supply fan failed: it can\'t run', 'The cold room and the warm room get no air.', 'Once it runs, confirm the duct pressure comes back to 1.0 in. w.c.');
+  const fan = (id, where, title, why, last) => add(DRIVE[id].mode !== 'OFF' && !(DRIVE[id].stop && DRIVE[id].stop()) && cabReason(DRIVE[id]), { id, sev: 'alarm', where, title, why, clear: 'Fix what\'s stopping the drive. The alarm clears when the fan can run.', tips: tips(DRIVE[id], last), act: 'cab:' + DRIVE[id].equip });
+  fan('sf1', 'sf1', 'AHU-1 supply fan failed: it can\'t run', 'The cold room and the warm room get no air.', 'Once it runs, confirm the duct pressure comes back to its setpoint.');
   fan('sf2', 'sf2', 'Lab supply fan failed: it can\'t run', 'The lab gets no fresh air, and the exhaust pulls it too negative.', 'Once it runs, confirm the lab goes back to about -0.03 in. w.c.');
   fan('ef1', 'ef', 'Lab exhaust fan failed: it can\'t run', 'The fume hoods have no airflow.', 'Once it runs, confirm the hood monitors read about 100 fpm before anyone goes back to work.');
   add(D.pos > 10, { id: 'pos', sev: 'alarm', where: 'lab', title: 'Lab pressure is positive', why: 'More air is going into the lab than out, so fumes can drift into the hallway.', clear: 'Clears when the exhaust beats the supply again.',
     tips: ['Stop the lab supply fan first.', 'Get the exhaust fan running. In AUTO, the BMS keeps the supply fan off until it does.', 'Keep people out of the lab, and tell the lab\'s safety contact.'] });
   add(S.hood ? face() < 80 : D.hood < HOOD_SHUT * 0.8, { id: 'face', sev: 'alarm', where: 'hood', title: 'Low fume hood airflow', why: S.hood ? `The hood face velocity is ${Math.round(face())} fpm. It should average about 100.` : 'The hoods aren\'t pulling enough air, even with their sashes closed.', clear: 'Clears when the exhaust comes back.',
     tips: ['Have everyone stop work, close the sashes and step away.', 'Check the exhaust fan and its drive.', 'If the fan runs, look for a slipped belt or a closed damper.'] });
-  add(D.trip, { id: 'trip', sev: 'alarm', latch: true, where: 'ahu2', title: 'AHU-2 tripped: freezestat', why: `The air leaving the coils dropped below ${FREEZE}°F. The fan stopped and the outdoor damper closed so the coils don't freeze and split.`,
+  add(D.trip1, { id: 'trip1', sev: 'alarm', latch: true, where: 'sf1', title: 'AHU-1 tripped: high duct static pressure', why: `The duct went over ${HIGH_STATIC} in. w.c. The switch stopped the fan before a duct seam could burst. It's wired into the drive, so it works in HAND too.`,
+    clear: 'Put the drive back in AUTO or slow it down, then reset the switch at AHU-1 (the Reset button on the drawing). The BMS shows this trip but doesn\'t reset it.',
+    tips: ['Was the drive left in HAND at high speed?', 'Look for a fire or smoke damper that closed. That blocks the duct all at once.', 'Check that the boxes are open and the duct pressure sensor\'s tubing is connected.', 'Walk the duct and look for a popped seam before you restart.'], act: 'cab:ahufan' });
+  add(!D.trip && P.hz.sf2 && D.sat2 < 40, { id: 'lowcoil', sev: 'warn', where: 'ahu2', title: 'AHU-2 supply air is near freezing', why: `The air leaving the hot water coil is at ${Math.round(D.sat2)}°F. The freezestat trips at ${FREEZE}°F.`, clear: 'Clears when the air warms back above 40°F.', tips: ['Is hot water reaching the coil? Check the boiler, its pump and the heating valve.', 'You have a few minutes at most. Act before it trips.'] });
+  add(D.trip, { id: 'trip', sev: 'alarm', latch: true, where: 'ahu2', title: 'AHU-2 tripped: freezestat', why: `The air leaving the hot water coil dropped below ${FREEZE}°F. The fan stopped and the outdoor damper closed so the coils don't freeze and split. The BMS also opens both coil valves and calls for the pumps, because moving water is harder to freeze.`,
     clear: 'Get hot water back to the coil first, then reset it at AHU-2 (the Reset button on the drawing). The BMS shows this trip but doesn\'t reset it.',
-    tips: ['Is the boiler running, and is the hot water pump on?', 'Check that the heating valve opens, and that the outdoor damper closed all the way.', 'Look for a leak before you restart. A split coil shows up when it thaws.'] });
+    tips: ['Is the boiler running, and is the hot water pump on?', 'Check that both coil valves opened, and that the outdoor damper closed all the way.', 'Look for a leak before you restart. A split coil shows up when it thaws.'] });
   add(!WATER.chw.ok && P.needCool, { id: 'chw', sev: 'warn', where: 'chw', title: 'No chilled water', why: `Chilled water stopped because ${WATER.chw.why}.`, clear: 'Fix it on the chiller plant page. A chiller that tripped needs a reset there.', tips: ['Open the chiller plant page and read its status.', 'Until it\'s back, the cold room is the first to complain.'], act: 'go:chiller.html:❄️ Open the chiller plant' });
   add(!WATER.hw.ok && P.needHeat, { id: 'hw', sev: 'warn', where: 'hw', title: 'No hot water', why: `Hot water stopped because ${WATER.hw.why}.`, clear: 'Fix it on the boiler page. A boiler that tripped needs a reset there.', tips: ['Open the boiler page and read its status.', 'In freezing weather, watch AHU-2: its coils see nothing but outdoor air.'], act: 'go:boiler.html:🔥 Open the boilers' });
-  add(duct1() > 1.6, { id: 'duct', sev: 'warn', where: 'sf1', title: 'High duct pressure', why: `The AHU-1 duct is at ${duct1().toFixed(1)} in. w.c. It should be about 1.0.`, clear: 'Slow the fan down, or put its drive back in AUTO.', tips: ['Someone may have left the drive in HAND.', 'In AUTO, check the duct pressure sensor and its tubing.', 'High pressure can pop a duct seam and makes the boxes noisy.'] });
+  add(duct1() > 1.6, { id: 'duct', sev: 'warn', where: 'sf1', title: 'High duct pressure', why: `The AHU-1 duct is at ${duct1().toFixed(1)} in. w.c. Its setpoint is ${D.sp.toFixed(1)}, and the high static switch trips at ${HIGH_STATIC}.`, clear: 'Slow the fan down, or put its drive back in AUTO.', tips: ['Someone may have left the drive in HAND.', 'In AUTO, check the duct pressure sensor and its tubing.', 'High pressure can pop a duct seam and makes the boxes noisy.'] });
   add(P.hz.sf1 && DYN.f1 < 0.85 && SIM.t > 30, { id: 'lowduct', sev: 'warn', where: 'sf1', title: 'Low duct pressure', why: 'The fan is too slow for the air the boxes want.', clear: 'Speed the fan up, or put its drive back in AUTO.', tips: ['Check the drive\'s mode and its maximum frequency (30.14).', 'Check the filters and the fan belt.'] });
   add(D.dp < -0.1, { id: 'neg', sev: 'warn', where: 'lab', title: 'Lab pressure is too negative', why: 'The exhaust is running without enough supply air.', clear: 'Get the lab supply fan back.', tips: ['Doors that swing out get hard to open. Warn people in the lab.', 'Check AHU-2: its drive, its freezestat and its outdoor damper.'] });
   RL.forEach(r => {
-    const h = r.t > coolAt(r) + 3, c = heatAt(r) !== null && r.t < heatAt(r) - 3;
-    add(h || c, { id: 'room-' + r.id, sev: 'warn', where: r.id, title: `${r.name} is too ${h ? 'warm' : 'cold'}`, why: h ? `It should cool to ${coolAt(r)}°F.` : `It should heat to ${heatAt(r)}°F.`, clear: 'Clears when the room is back near its setpoint.',
+    const h = tooWarm(r), c = heatAt(r) !== null && r.t < heatAt(r) - 3;
+    add(h || c, { id: 'room-' + r.id, sev: 'warn', where: r.id, title: `${r.name} is too ${h ? 'warm' : 'cold'}`, why: h ? `It should cool to ${coolAt(r)}°F.${S.occ && r.t >= 82 ? ' California\'s indoor heat rule (8 CCR 3396) applies from 82°F with people working in it: give them water, a place to cool down and rest breaks.' : ''}` : `It should heat to ${heatAt(r)}°F.`, clear: 'Clears when the room is back near its setpoint.',
       tips: [`Start at the box: is ${r.box} getting air, and what temperature is it?`, h ? 'Warm supply air points back to the chilled water or the air handler.' : 'Cold air leaving a reheat box that should be heating points to the hot water or the reheat valve.', 'If the air is right, look for a new heat load or an open door.'] });
   });
   return list;
@@ -651,7 +725,7 @@ function ackAlarm(id) {
 function ackAll() { [...ALARMS].forEach(a => ackAlarm(a.id)); }
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 // Shown with every latched alarm, and in the Learn window
-const LATCH_HELP = '<b>🔒 What is a latched alarm?</b><p>It holds itself on after the problem is gone, and the machine stays off. Someone has to find the cause, fix it and press Reset. That keeps equipment from restarting over and over into the same fault.</p><p>An alarm that isn\'t latched clears by itself when things go back to normal. Here, the freezestat is latched. A room that\'s too warm isn\'t.</p><p><b>Ack</b> only says you\'ve seen the alarm. It doesn\'t reset anything. And a latched trip is not a lockout: always lock out and tag out before you work on equipment.</p>';
+const LATCH_HELP = '<b>🔒 What is a latched alarm?</b><p>It holds itself on after the problem is gone, and the machine stays off. Someone has to find the cause, fix it and press Reset. That keeps equipment from restarting over and over into the same fault.</p><p>An alarm that isn\'t latched clears by itself when things go back to normal. Here, the freezestat and the high static switch are latched. A room that\'s too warm isn\'t.</p><p><b>Ack</b> only says you\'ve seen the alarm. It doesn\'t reset anything. And a latched trip is not a lockout: always lock out and tag out before you work on equipment.</p>';
 let openAlarm = null, alarmSig = '', alarmsAll = false;
 function toggleAllAlarms() { alarmsAll = !alarmsAll; renderAlarms(true); }
 function alarmAction(a) {
@@ -662,21 +736,23 @@ function alarmAction(a) {
 let resetMsg = '';
 // A motor's status for the drawing: running, standing by, off, or failed (it should be able to run and can't)
 function motorState(d, hz) {
-  const [s, color] = d.mode === 'OFF' ? ['OFF', 'var(--text-3)'] : cabReason(d) ? ['FAILED', '#ef5350'] : hz > 0 ? [d.mode === 'HAND' ? 'RUNNING IN HAND' : 'RUNNING', 'var(--ok)'] : ['STANDBY', '#ffb74d'];
+  const [s, color] = d.mode === 'OFF' ? ['OFF', 'var(--text-3)'] : d.stop && d.stop() ? ['TRIPPED', '#ef5350'] : cabReason(d) ? ['FAILED', '#ef5350'] : hz > 0 ? [d.mode === 'HAND' ? 'RUNNING IN HAND' : 'RUNNING', 'var(--ok)'] : ['STANDBY', '#ffb74d'];
   return { s, color };
 }
+// With both air handlers tripped, the one that can be reset comes first
+const resetNext = () => { const t = Object.keys(TRIPS).filter(tripped); return t.find(id => !resetBlock(id)) || t[0]; };
 // The Reset button sits on the drawing, beside the machine that tripped
 function showReset() {
-  const b = document.getElementById('st-reset'), svg = document.getElementById('plant'), st = document.getElementById('stage'), left = DYN.trip && resetBlock();
-  b.hidden = !DYN.trip; b.classList.toggle('wait', !!left);
-  b.textContent = left ? '⛔ Tripped: fix the cause' : '↺ Reset at AHU-2'; b.title = left ? `It won't reset yet: ${left}.` : 'Clear the trip and restart';
+  const b = document.getElementById('st-reset'), svg = document.getElementById('plant'), st = document.getElementById('stage'), id = resetNext(), left = id && resetBlock(id);
+  b.hidden = !id; b.classList.toggle('wait', !!left);
+  b.textContent = left ? '⛔ Tripped: fix the cause' : `↺ Reset at ${id ? TRIPS[id].at : ''}`; b.title = left ? `It won't reset yet: ${left}.` : 'Clear the trip and restart';
   const m = svg.getScreenCTM(); if (b.hidden || !m) return;
-  const p = new DOMPoint(840, 190).matrixTransform(m), r = st.getBoundingClientRect();
+  const p = new DOMPoint(...TRIPS[id].xy).matrixTransform(m), r = st.getBoundingClientRect();
   b.style.left = Math.max(b.offsetWidth + 4, p.x - r.left + st.scrollLeft) + 'px'; b.style.top = Math.max(b.offsetHeight + 4, p.y - r.top + st.scrollTop) + 'px';
 }
 new ResizeObserver(() => showReset()).observe(document.getElementById('stage'));
 // A trip is held until someone resets it, so refreshing the page doesn't clear it
-function keepTrip() { try { sessionStorage.setItem('sb-trip-building', DYN.trip || ''); } catch (e) { /* private browsing */ } }
+function keepTrip() { try { sessionStorage.setItem('sb-trip-building', Object.keys(TRIPS).filter(tripped).join()); } catch (e) { /* private browsing */ } }
 function heldTrip() { try { return sessionStorage.getItem('sb-trip-building') || ''; } catch (e) { return ''; } }
 function renderAlarms(force) {
   const el = document.getElementById('alarms');
@@ -704,7 +780,7 @@ function alarmMarks() {
 
 /* The clock: step the building, then update the numbers without redrawing the drawing */
 let drawSig = '';
-const sigOf = P => JSON.stringify([S, W.oat, P.status.replace(/[\d.]+/g, ''), P.cls, P.hz, WATER.chw.ok, WATER.hw.ok, DYN.oa > 0.5, RL.map(r => [r.set, r.mode, Math.round(r.dem / r.max * 10), r.cfm > 0]), !!resetBlock(), ALARMS.map(a => [a.id, a.active, a.acked])]);
+const sigOf = P => JSON.stringify([S, W.oat, P.status.replace(/[\d.]+/g, ''), P.cls, P.hz, WATER.chw.ok, WATER.hw.ok, DYN.oa > 0.5, RL.map(r => [r.set, r.mode, Math.round(posOf(r) * 10), r.cfm > 0]), DYN.trip, DYN.trip1, resetBlock(), resetBlock('hsp'), ALARMS.map(a => [a.id, a.active, a.acked])]);
 function simTick() {
   const now = performance.now(), real = SIM.last ? Math.min(2, (now - SIM.last) / 1000) : 0.5;
   SIM.last = now;
@@ -734,11 +810,25 @@ const lc = t => t.charAt(0).toLowerCase() + t.slice(1);
 const PRM = d => (typeof sbParams === 'function' ? sbParams(d.equip, SB_EQUIPMENT[d.equip] || { fla: d.fla, hp: d.hp, rpm: d.rpm, minHz: d.minHz })
   : { '99.06': d.fla, '99.07': 460, '99.08': 60, '99.09': d.rpm, '30.13': d.minHz, '30.14': 60, '23.12': 30, '23.13': 30, '21.03': 'Coast', '28.11': 'AI1 scaled', '12.15': 'V', '12.17': 0, '12.18': 10, '28.51': 'Disabled', '31.12': 'None', '31.14': 0, '31.16': 0 });
 const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
+// The air handlers' start timer, TR1 in their cabinets: seconds left before the fan may start.
+// A fan that was already running when the page opened doesn't wait.
+function startWait(d, told) {
+  const sec = typeof SB_TIMER !== 'undefined' && SB_TIMER[d.equip] ? (sbGet(d.equip).panel || {}).tdrSec || SB_TIMER[d.equip] : 0;
+  if (!sec) return 0;
+  if (!told) { d.t0 = 0; return 0; }
+  if (d.t0 === undefined) d.t0 = -1;
+  if (!d.t0) { d.t0 = Date.now(); clearTimeout(d.tdr); d.tdr = setTimeout(() => draw(), sec * 1000 + 60); }
+  return d.t0 < 0 ? 0 : Math.max(0, Math.ceil(sec - (Date.now() - d.t0) / 1000));
+}
 function vfdHz(d) {
   const c = cabOf(d);
-  if (d.mode === 'OFF') { d.fault = null; return 0; }   // OFF on the keypad also resets a fault
-  if (c && !c.ok) return 0;
-  if (d.mode === 'AUTO' && c && c.runCmd === false) return 0;
+  if (d.mode === 'OFF') { d.fault = null; startWait(d, false); return 0; }   // OFF on the keypad also resets a fault
+  const resets = typeof sbGet === 'function' && d.equip ? sbGet(d.equip).resets || 0 : 0;
+  if (d.resets !== undefined && d.resets !== resets) d.fault = null;   // RESET on the cabinet door
+  d.resets = resets;
+  const told = !(c && (d.mode === 'AUTO' ? c.runCmd : c.handCmd) === false);
+  if (startWait(d, told) || !told || (c && !c.ok)) return 0;
+  if (d.stop && d.stop()) return 0;   // a safety on the plant side tripped it, in HAND too
   const P = PRM(d);
   const hz = sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz());
   if (d.fault && !d.fault.cleared) { autoreset(d, P); return 0; }
@@ -766,7 +856,9 @@ const cabReason = d => cabOnlyReason(d) || driveReason(d);
 function cabOnlyReason(d) {
   const c = cabOf(d);
   if (c && !c.ok) return lc(c.why) + ' in its cabinet';
-  if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command is off in its cabinet';
+  if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command isn\'t reaching the drive in its cabinet';
+  if (c && d.mode === 'HAND' && c.handCmd === false) return 'the HAND command isn\'t reaching the drive in its cabinet';
+  if (d.mode !== 'OFF' && startWait(d, true)) return 'start timer TR1 is counting down';
   return '';
 }
 function cabLine(d) {
@@ -788,19 +880,38 @@ function vfdRead(d) {
     ref: d.mode === 'AUTO' ? (typeof sbRefText === 'function' ? sbRefText(P, hz) : `AI1 ${(hz / 6).toFixed(1)} V`) : d.mode === 'HAND' ? 'Keypad' : 'None'
   };
 }
+// The keypad opened up to show everything, one at a time. They start compact.
+const KP_OPEN = new Set();
+function vfdMore(id) {
+  const was = KP_OPEN.has(id);
+  KP_OPEN.clear();
+  if (!was) KP_OPEN.add(id);
+  renderVFDs();
+  const b = document.querySelector(`.vfd[data-drive="${id}"] .vfd-more`);
+  if (!b) return;
+  b.focus({ preventScroll: true });
+  if (!was) requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.querySelector(`.vfd[data-drive="${id}"]`); if (c) c.scrollIntoView({ block: innerWidth < 1200 ? 'nearest' : 'start' }); }));   // after the windows make room
+}
 function vfdCard(d) {
   const v = vfdRead(d);
   const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : ['STOP', 'idle'];
   const row = (l, val) => `<div><span>${l}</span><b>${val}</b></div>`;
+  const open = KP_OPEN.has(d.id), hand = d.mode === 'HAND';
+  const stopped = d.mode === 'OFF' ? '' : cabOnlyReason(d) ? `⛔ It can't run: ${cabOnlyReason(d)}. <a href="${sbCabinetUrl(d.equip)}" onclick="return openCab('${d.equip}')">Open its cabinet</a>` : driveReason(d) ? '⛔ Drive fault. Press More to see why.' : '';
+  const step = (by, label, sign) => hand ? `<button class="vfd-step" onclick="vfdNudge('${d.id}', ${by})" aria-label="${label}" title="${label}, now set to ${d.handHz} Hz">${sign}</button>` : '';
   return `<div class="vfd" data-drive="${d.id}">
-    <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
-    <div class="vfd-lcd"><div class="vfd-hz">${hzLive(d, v.hz, 'span')}<small> Hz</small></div>
-      <div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
-    <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
-    ${d.mode === 'HAND' ? `<div class="vfd-spd"><button onclick="vfdNudge('${d.id}', -5)" aria-label="Slower">▼ Slower</button><span>Set to ${d.handHz} Hz</span><button onclick="vfdNudge('${d.id}', 5)" aria-label="Faster">▲ Faster</button></div>` : ''}
+    <div class="vfd-top">
+      <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+      <div class="vfd-ctl">${step(-5, 'Slower', '▼')}<div class="vfd-hz">${hzLive(d, v.hz, 'span')}<small> Hz</small></div>${step(5, 'Faster', '▲')}
+        ${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" aria-pressed="${d.mode === m}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}
+        <button class="vfd-more" aria-expanded="${open}" onclick="vfdMore('${d.id}')" title="Readings, parameters and its cabinet">${open ? 'Less ▴' : 'More ▾'}</button></div>
+    </div>
+    ${stopped && !open ? `<div class="vfd-why">${stopped}</div>` : ''}
+    ${open ? `<div class="vfd-more-body"><div class="vfd-lcd"><div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
     ${cabLine(d)}
+    <div class="vfd-keys"><button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
     <div class="vfd-note">${cabOnlyReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabOnlyReason(d)}. Open the cabinet to see what's stopping it.` : driveReason(d) ? `FAULT: ${driveReason(d).replace(/^its drive tripped on /, '')}. Set 99.06 to the nameplate ${d.fla} A in Parameters, then press OFF to reset it.${PRM(d)['31.12'] === 'All faults' && d.fault.tries < PRM(d)['31.14'] ? ' Autoreset will try again on its own.' : ''}` : d.note(v)}</div>
-    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div>
+    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div></div>` : ''}
   </div>`;
 }
 function renderVFDs() {
@@ -856,7 +967,7 @@ function shareWithCabinets(status, cls) {
   });
 }
 // What the cabinets decide for this page. A change to anything else, such as another plant page's status, needs no redraw.
-const cabInputs = () => JSON.stringify(Object.values(DRIVE).map(d => { const r = sbGet(d.equip), c = r.cab || {}; return [r.mode, r.handHz, r.params, c.ok, c.why, c.runCmd]; }));
+const cabInputs = () => JSON.stringify(Object.values(DRIVE).map(d => { const r = sbGet(d.equip), c = r.cab || {}; return [r.mode, r.handHz, r.params, c.ok, c.why, c.runCmd, c.handCmd, r.resets, (r.panel || {}).tdrSec, (r.panel || {}).hpsOk]; }));
 let cabSeen = '';
 addEventListener('storage', e => {
   if (e.key !== 'sb-equipment' || cabInputs() === cabSeen) return;
@@ -875,59 +986,71 @@ const PARTS_TEXT = {
     learn: [['On an air system', 'Rooms rarely need full air. Slowing the fan instead of choking it with a damper saves most of its power.'],
       ['HAND, OFF, AUTO', 'In AUTO the BMS starts the drive and sends its speed. HAND runs it from the keypad, and the BMS can\'t slow it down.'],
       ['Safety', 'The DC bus stays charged for several minutes after the power is off. Wait for the time on the drive\'s label and measure the bus before touching anything inside.']] },
-  ahu1: { name: 'Air handler AHU-1', short: 'AHU-1', summary: 'Mixes return air with outdoor air, filters it, cools it to 55°F and sends it to the cold room and the warm room.',
-    learn: [['Why 55°F for everyone', 'One duct feeds both rooms, so the air has to be cold enough for the room that needs the most cooling. The other room\'s box uses less of it, or warms it back up.'],
+  ahu1: { name: 'Air handler AHU-1', short: 'AHU-1', summary: 'Mixes return air with outdoor air, filters it, cools it to 55 to 60°F and sends it to the cold room and the warm room.',
+    learn: [['One temperature for everyone', 'One duct feeds both rooms, so the air has to be cold enough for the room that needs the most cooling. The other room\'s box uses less of it, or warms it back up.'],
+      ['Supply air reset', 'The supply air is 55°F when it\'s 70°F or hotter outside, and up to 60°F when it\'s cool out, which saves chilled water and reheat. If a box is nearly wide open and still short, it goes back toward 55°F. California\'s energy code requires a reset like this on most systems.'],
+      ['Smoke', 'A unit over 2,000 cfm like this one also needs a duct smoke detector that shuts it down. It isn\'t drawn here.'],
       ['Troubleshooting', 'Follow the air in order: outdoor damper, filter, coil, fan, duct pressure, box, room. The first reading that\'s wrong is where to look.']] },
-  econ: { name: 'Outdoor air damper (economizer)', short: 'OA', summary: 'Lets in outdoor air: at least 20% for the people, and more when it\'s cool enough outside to cool the building for free.',
-    learn: [['How it works', 'When outdoor air is cooler than the air coming back, the damper opens. Below 55°F it closes partway to mix the air to 55°F, and the chilled water valve can shut.'],
+  econ: { name: 'Outdoor air damper (economizer)', short: 'OA', summary: 'Lets in outdoor air: about 400 cfm for the people, and more when it\'s cool enough outside to cool the building for free.',
+    learn: [['How it works', 'When outdoor air is cooler than the air coming back, the damper opens. When it\'s colder than the supply air setpoint, it closes partway to mix the air, and the chilled water valve can shut.'],
+      ['Fresh air is a cfm, not a percent', 'As the boxes close, the fan slows down. A damper left at one position would then bring in less fresh air. So the BMS measures the outdoor air and opens the damper more to hold 400 cfm. With nobody in the building it can close.'],
       ['Troubleshooting', 'A damper stuck open on a hot day adds a big load to the chiller. A stuck-closed one wastes free cooling.']] },
+  relief: { name: 'Relief damper', short: 'RLF', summary: 'Lets air out of the building when the economizer brings a lot of outdoor air in.',
+    learn: [['Why it\'s needed', 'Air that comes in has to get out. Without relief, the building pressure rises until doors blow open or won\'t close, and less outdoor air gets in.'],
+      ['Troubleshooting', 'Doors that whistle or stand open on a mild day point to a relief damper that\'s stuck closed. Many buildings use a relief or return fan here.']] },
   coil1: { name: 'Chilled water coil', short: 'COIL', summary: 'Chilled water from the chiller plant runs through it and pulls the heat out of the air.',
     learn: [['Where the water comes from', 'It\'s the same chilled water as on the chiller page. Trip that chiller, or stop its pump, and this coil warms up.'],
       ['Troubleshooting', 'Warm air off the coil with cold water going in points to the valve, a dirty coil or air in the coil.']] },
-  sf1: { name: 'AHU-1 supply fan', short: 'SF-1', summary: 'Pushes the air down the duct. Its drive holds the duct pressure at 1.0 in. w.c.',
+  sf1: { name: 'AHU-1 supply fan', short: 'SF-1', summary: 'Pushes the air down the duct. Its drive holds just enough duct pressure for the VAV box that needs the most.',
     learn: [['Duct static pressure', 'A sensor in the duct tells the BMS how much pressure the boxes have to work with. When the boxes close, the pressure rises and the fan slows down.'],
+      ['Pressure reset', 'The BMS lowers the setpoint, from 1.0 down to 0.3 in. w.c. here, until one box is about 90% open. Holding more than the boxes need wastes fan power.'],
+      ['High static switch', 'If the duct goes over 2.5 in. w.c., a switch stops the fan before a seam bursts. It\'s wired into the drive, so it works in HAND, and it has to be reset by hand. The real setting comes from what the duct is built to hold. To try it: send the people home, put this drive in HAND and raise it to 60 Hz.'],
       ['When it stops', 'No box can fix a room without air. The cold room warms up first, because of its equipment.']] },
-  vav1: { name: 'VAV box, cooling only', short: 'VAV-1', summary: 'A damper that gives the cold room more or less 55°F air to hold its temperature. It has no heat.',
+  vav1: { name: 'VAV box, cooling only', short: 'VAV-1', summary: 'A damper that gives the cold room more or less cool air to hold its temperature. It has no heat.',
     learn: [['VAV', 'Variable air volume. The box measures its airflow and moves its damper to hold the cfm the thermostat asks for.'],
-      ['Why cooling only', 'This room has equipment that makes heat all year, so it always needs cooling.'],
-      ['Troubleshooting', 'Damper at 100% and still warm? Check the supply air temperature first, then the airflow.']] },
+      ['Why cooling only', 'This room has equipment that makes heat all year, so it always needs cooling. Its box is sized to do the job with 60°F air, so the supply air reset still works.'],
+      ['Troubleshooting', 'Damper at 100% and still warm? Check the supply air temperature first, then the airflow and the duct pressure.']] },
   vav2: { name: 'VAV box with reheat', short: 'VAV-2', summary: 'Closes down to its least air, then warms that air with hot water to keep the warm room warm.',
-    learn: [['Sequence', 'Too warm: the damper opens. Comfortable: the damper sits at its minimum. Too cool: the hot water valve opens at that minimum, then the air goes up a little if it still needs more heat.'],
-      ['Why a minimum', 'People need fresh air even when the room needs no cooling, and that air is 55°F.'],
+    learn: [['Sequence', 'Too warm: the damper opens. Comfortable: the damper sits at its minimum. Too cool: the hot water valve opens at that minimum, then the air goes up if it still needs more heat, to half of full flow at most. That\'s California\'s limit on reheated air.'],
+      ['Why a minimum', 'People need fresh air even when the room needs no cooling, and that air is 55 to 60°F. With nobody here, the box can shut.'],
       ['Troubleshooting', 'A reheat valve that leaks keeps the room warm all summer and wastes both hot and chilled water.']] },
-  vav3: { name: 'Lab VAV box with reheat', short: 'VAV-3', summary: 'Feeds the lab. It follows the exhaust and always stays 200 cfm under it, so the lab stays negative.',
+  vav3: { name: 'Lab VAV box with reheat', short: 'VAV-3', summary: 'Feeds the lab. It measures the exhaust and stays 200 cfm under it, so the lab stays negative.',
     learn: [['What sets its airflow', 'The largest of three: air changes (6 an hour when occupied, 3 when empty here), the air the hoods exhaust, or the air needed for cooling.'],
+      ['It follows the real exhaust', 'If the exhaust fan is weak, this box cuts the supply too. The lab may get warm, but its air stays in. Shut all the way, the box still leaks a little.'],
       ['Why labs use so much reheat', 'The hoods pull in far more 55°F air than the room needs for cooling, so the box has to warm it, even in summer.']] },
   cold: { name: 'Cold room', short: 'COLD', summary: 'Kept at 68°F, near the bottom of the usual ASHRAE 55 winter comfort range. It has equipment that makes heat all year.',
     learn: [['The setpoint', 'ASHRAE Standard 55 covers comfort. It has no single right temperature: clothing, activity, humidity and air speed all count. Common ranges are about 68 to 75°F in winter clothes and 73 to 79°F in summer clothes.'],
       ['California', 'The state energy code (Title 24) wants at least 5°F between heating and cooling where one thermostat runs both. This room only cools.'],
       ['Not a refrigerator', 'A walk-in cold room at 40°F is a different system, with its own refrigeration.']] },
   warm: { name: 'Warm room', short: 'WARM', summary: 'Heated to 76°F, a little warmer than most rooms, so the reheat runs most of the year.',
-    learn: [['Heating and cooling setpoints', 'It heats to 76°F and doesn\'t start cooling until 81°F. That 5°F gap keeps the box from heating and cooling at once.'],
+    learn: [['Heating and cooling setpoints', 'It heats to 76°F and doesn\'t start cooling until 81°F. That 5°F gap keeps the box from heating and cooling at once. With nobody here, it\'s let go to 65 and 85°F.'],
+      ['Working in the heat', 'California\'s indoor heat rule (8 CCR 3396) starts at 82°F with people working in the room, so the alarm comes in there.'],
       ['What it needs', 'Hot water. When the boiler or its pump stops, this room drifts down toward 72°F.']] },
   lab: { name: 'Open lab', short: 'LAB', summary: 'One big lab with two fume hoods. More air goes out than comes in, so fumes stay in the room.',
     learn: [['Negative pressure', 'The exhaust takes out 200 cfm more than the supply puts in. The difference leaks in under the doors, so air moves from the hallway into the lab.'],
       ['Air changes', '6 an hour in a 10,000 cubic foot lab is 1,000 cfm. Many sites use about 6 occupied and 3 empty, but your site\'s safety office sets the number.'],
       ['All outdoor air', 'Air from this lab isn\'t sent back to the building. It goes out through EF-1.']] },
-  hood: { name: 'Fume hoods', short: 'HOOD', summary: 'Pull fumes away from the person working. Opening the sashes makes the exhaust go up to hold the air speed at the opening.',
+  hood: { name: 'Fume hoods', short: 'HOOD', summary: 'Two 5-foot hoods. They pull fumes away from the person working. Opening the sashes makes the exhaust go up to hold the air speed at the opening.',
     learn: [['Face velocity', 'California requires an average of at least 100 feet per minute at the opening, and no spot under 70 (8 CCR 5154.1).'],
       ['Close the sash', 'With both sashes shut the hoods need 500 cfm instead of 1,800 here. That\'s conditioned outdoor air you don\'t have to heat, cool or move.'],
       ['Safety', 'If the hood monitor alarms, stop work, close the sash and step away.']] },
   ahu2: { name: 'Air handler AHU-2 (all outdoor air)', short: 'AHU-2', summary: 'Brings in outdoor air only, for the lab. A hot water coil warms it in winter and a chilled water coil cools it in summer.',
     learn: [['Why no return air', 'Lab air can carry fumes, so it goes outside. Every cfm has to be heated or cooled from the outdoor temperature.'],
-      ['Freezestat', 'A long sensor across the coil. Below 38°F it stops the fan and closes the outdoor damper, before the water in the coil freezes. It has to be reset by hand.'],
+      ['Freezestat', 'A long sensor between the hot water coil and the chilled water coil. Below 38°F it stops the fan and closes the outdoor damper, before the water in the coils freezes. It\'s wired into the drive, so it works in HAND, and it has to be reset by hand.'],
+      ['Order of the parts', 'Damper, filter, hot water coil, freezestat, chilled water coil, fan. The hot coil comes first so freezing air never reaches the cold one.'],
       ['Troubleshooting', 'A freezestat trip on a cold morning usually means no hot water: a stopped pump, a tripped boiler or a stuck valve.']] },
   sf2: { name: 'Lab supply fan', short: 'SF-2', summary: 'Blows AHU-2\'s air to the lab. In AUTO it runs only while the exhaust fan runs.',
     learn: [['The interlock', 'If supply ran without exhaust, the lab would go positive and push fumes into the hallway. So the BMS stops this fan when the exhaust fails.'],
-      ['HAND skips it', 'In HAND the drive ignores the BMS. Try it here: put this drive in HAND, stop the exhaust fan and watch the lab pressure.']] },
+      ['HAND skips it', 'In HAND the drive ignores the BMS. The lab\'s VAV box closes, but it leaks. Try it here: put this drive in HAND, stop the exhaust fan and watch the lab pressure.']] },
   ef: { name: 'Lab exhaust fan', short: 'EF-1', summary: 'Pulls air out through the hoods and the room, and throws it up and away from the roof.',
-    learn: [['Always on', 'It runs day and night. Chemicals may be stored in the hoods.'],
+    learn: [['Always on', 'It runs day and night. Chemicals may be stored in the hoods. Smoke or a fire alarm usually doesn\'t stop hood exhaust either, because it pulls fumes out.'],
+      ['Backup', 'Many labs have a second exhaust fan and emergency power, and keep the air leaving the stack fast so fumes clear the roof. This drawing has one fan.'],
       ['Before you work on it', 'Tell the lab first, get hood work stopped, then lock it out. Ask your safety office about what\'s in the duct.']] },
   chw: { name: 'Chilled water from the chiller plant', short: 'CHW', summary: () => WATER.chw.ok ? 'Chilled water is on. It comes from the chiller page.' : `No chilled water: ${WATER.chw.why}.`,
     learn: [['How it\'s linked', 'A trip, a stopped pump or the chiller\'s OFF button on the chiller page shows up here. This building doesn\'t change the load on that page.'], ['See it', '<a href="chiller.html">❄️ Open the chiller plant</a>']] },
   hw: { name: 'Hot water from the boilers', short: 'HW', summary: () => WATER.hw.ok ? 'Hot water is on. It comes from the boiler page.' : `No hot water: ${WATER.hw.why}.`,
     learn: [['How it\'s linked', 'A trip, a stopped pump or the burner\'s OFF button on the boiler page shows up here.'],
-      ['Hot water in summer', 'The boiler page shuts down above 65°F outside. This building needs reheat all year, so here that shutdown is ignored and the water stays at 140°F.'], ['See it', '<a href="boiler.html">🔥 Open the boilers</a>']] }
+      ['Hot water in summer', 'The boiler page shuts down above 65°F outside. This building needs reheat all year, so here that shutdown is ignored and the water stays at 155°F.'], ['See it', '<a href="boiler.html">🔥 Open the boilers</a>']] }
 };
 const parts = () => PARTS_TEXT;
 const summaryOf = c => typeof c.summary === 'function' ? c.summary() : c.summary;
@@ -939,21 +1062,21 @@ const pipe = (d, color, w, flowing, dash = '') =>
   `<g class="${flowing ? 'flowing' : ''}"><path class="pipe-o" d="${d}" stroke-width="${w + 4}"/><path class="pipe" d="${d}" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/><path class="flow" d="${d}"/></g>`;
 
 const boxOf = (x, y, id, r, P) => {   // a VAV box: its damper turns as it opens
-  const a = 90 - mid(r.dem / r.max, 0.05, 1) * 90, hot = r.id !== 'cold';
+  const a = 90 - mid(posOf(r), 0.05, 1) * 90, hot = r.id !== 'cold';
   return `<g class="comp" data-c="${id}"><rect class="body" x="${x - 40}" y="${y}" width="80" height="42" rx="6" fill="#b0bec5" stroke="${OUT}" stroke-width="3"/><g transform="translate(${x - (hot ? 18 : 0)} ${y + 21}) rotate(${a})"><rect x="-3" y="-15" width="6" height="30" rx="3" fill="#37474f"/></g>` +
     (hot ? `<path d="M${x + 8} ${y + 8} h22 v9 h-22 v9 h22 v8 h-22" fill="none" stroke="${P.n[r.id + 'H'] > 2 ? '#e64a19' : '#78909c'}" stroke-width="4" stroke-linejoin="round"/>` : '') + '</g>' +
     txt(x - 48, y + 14, r.box, 12, 'currentColor', 800, 'end') + `<text x="${x - 48}" y="${y + 30}" font-size="11" font-weight="700" text-anchor="end" fill="var(--text-2)">${lvt('d-' + r.id + 'C', P.n[r.id + 'C'], 0, 4, ' cfm')}</text>`;
 };
 const roomOf = (r, x, w, tint, P) => {
-  const bad = r.t > coolAt(r) + 3 || (heatAt(r) !== null && r.t < heatAt(r) - 3), y = 288;
+  const bad = tooWarm(r) || (heatAt(r) !== null && r.t < heatAt(r) - 3), y = 288;
   const btn = (bx, d, s) => `<g class="rbtn" role="button" tabindex="0" aria-label="${r.name} setpoint ${d > 0 ? 'up' : 'down'}" onclick="nudgeSet('${r.id}', ${d})" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); nudgeSet('${r.id}', ${d}); }"><rect x="${bx}" y="330" width="28" height="26" rx="6" fill="#37474f" stroke="${OUT}" stroke-width="2"/>${txt(bx + 14, 349, s, 17, '#fff')}</g>`;
   return `<g class="comp" data-c="${r.id}"><rect class="body" x="${x}" y="${y}" width="${w}" height="190" rx="6" fill="${tint}" stroke="${bad ? '#e53935' : OUT}" stroke-width="${bad ? 5 : 3}"/><rect x="${x + 2}" y="462" width="${w - 4}" height="14" fill="rgba(0,0,0,0.18)"/>${txt(x + 60, 308, r.name.toUpperCase(), 13, OUT, 800, 'start')}` +
     `<text class="temp" x="${x + 60}" y="350" style="font-size:34px" font-weight="800" fill="${OUT}">${lvt('d-' + r.id + 'T', r.t, 1, 0.04, '°F')}</text></g>` +
     btn(x + 60, -1, '−') .replace(/y="330"/, 'y="364"').replace(/y="349"/, 'y="383"') + btn(x + 94, 1, '+').replace(/y="330"/, 'y="364"').replace(/y="349"/, 'y="383"') +
-    txt(x + 130, 376, heatAt(r) === null ? `Cool to ${r.set}°F` : `Heat to ${r.set}°F`, 12, OUT, 800, 'start') + txt(x + 130, 391, heatAt(r) === null ? 'cooling only' : `cool at ${coolAt(r)}°F`, 11, OUT, 600, 'start');
+    txt(x + 130, 376, heatAt(r) === null ? `Cool to ${r.set}°F` : `Heat to ${heatAt(r)}°F`, 12, OUT, 800, 'start') + txt(x + 130, 391, heatAt(r) === null ? 'cooling only' : `cool at ${coolAt(r)}°F`, 11, OUT, 600, 'start');
 };
 function draw() {
-  readPlants();
+  readPlants(); syncSwitches();
   const P = sim(), n = P.n, on1 = P.hz.sf1 > 0, on2 = P.hz.sf2 > 0, onE = P.hz.ef1 > 0, { cold, warm, lab } = ROOMS;
   Object.entries(n).forEach(([id, v]) => { LIVE.cur['d-' + id] = LIVE.cur['r-' + id] = v; });   // the readings match the drawing even while paused
   const fan = (x, y, on, c) => `<circle class="body" cx="${x}" cy="${y}" r="25" fill="${c}" stroke="${OUT}" stroke-width="3"/><g class="${on ? 'spin' : ''}"><path d="M${x} ${y - 18} V${y + 18} M${x - 18} ${y} H${x + 18}" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>`;
@@ -969,16 +1092,19 @@ function draw() {
   // ducts
   g += pipe('M150 279 V130', 'var(--ret)', 18, on1) + pipe('M425 130 V178 H550 V215 M425 178 H275 V215', 'var(--sup)', 18, on1) + pipe('M275 257 V286', 'var(--sup)', 14, on1) + pipe('M550 257 V286', warm.mode === 'heat' && n.warmH > 2 ? '#ffb74d' : 'var(--sup)', 14, on1);
   g += pipe('M870 130 V215', 'var(--sup)', 18, on2) + pipe('M870 257 V286', n.labH > 2 ? '#ffb74d' : 'var(--sup)', 14, on2);
-  g += pipe('M1085 330 V112', 'var(--exh)', 18, onE);
+  g += pipe('M985 287 V268 H1085', 'var(--exh)', 10, onE && n.ex > n.hood + 5) + pipe('M1085 330 V112', 'var(--exh)', 18, onE) + `<rect x="968" y="284" width="34" height="8" rx="2" fill="#78909c" stroke="${OUT}" stroke-width="2"/>`;
   // water
-  g += pipe('M490 52 H372 V56', 'var(--chw)', 5, WATER.chw.ok && n.mix > SAT + 1) + pipe('M610 52 H748 V56', 'var(--chw)', 5, WATER.chw.ok && W.oat > SAT);
-  g += pipe('M610 100 H706', 'var(--hw)', 5, WATER.hw.ok && W.oat < SAT) + pipe('M600 118 V236 H590 M600 236 H700 V272 H846 V257', 'var(--hw)', 5, WATER.hw.ok);
+  g += pipe('M490 52 H372 V56', 'var(--chw)', 5, WATER.chw.ok && n.mix > n.sat + 1) + pipe('M610 52 H771 V56', 'var(--chw)', 5, WATER.chw.ok && (W.oat > SAT || !!DYN.trip));
+  g += pipe('M610 100 H706', 'var(--hw)', 5, WATER.hw.ok && (W.oat < SAT || !!DYN.trip)) + pipe('M600 118 V236 H590 M600 236 H700 V272 H846 V257', 'var(--hw)', 5, WATER.hw.ok);
   // AHU-1
-  g += `<g class="comp" data-c="ahu1"><rect class="body" x="110" y="48" width="350" height="84" rx="8" fill="#cfd8dc" stroke="${OUT}" stroke-width="3"/><path d="M262 56 l14 11 l-14 11 l14 11 l-14 11 l14 11 l-14 11" fill="none" stroke="#8d6e63" stroke-width="5"/>${txt(272, 44, 'FILTER', 10)}</g>`;
+  g += `<g class="comp" data-c="ahu1"><rect class="body" x="110" y="48" width="350" height="84" rx="8" fill="#cfd8dc" stroke="${OUT}" stroke-width="3"/><path d="M262 56 l14 11 l-14 11 l14 11 l-14 11 l14 11 l-14 11" fill="none" stroke="#8d6e63" stroke-width="5"/>${txt(262, 44, 'FILTER', 10)}</g>`;
+  // relief: the way out for the outdoor air the economizer brings in
+  const rl = on1 ? DYN.oa : 0;
+  g += `<g class="comp" data-c="relief"><rect class="body" x="172" y="20" width="44" height="30" rx="4" fill="#b0bec5" stroke="${OUT}" stroke-width="3"/>${[183, 194, 205].map(x => `<g transform="translate(${x} 36) rotate(${90 - rl * 90})"><rect x="-2" y="-8" width="4" height="16" rx="2" fill="#37474f"/></g>`).join('')}<path d="M166 20 H222 L212 10 H176 Z" fill="#78909c" stroke="${OUT}" stroke-width="2.5"/></g>`;
   g += pipe('M20 90 H108', '#81d4fa', 16, on1) + `<g class="comp" data-c="econ"><rect class="body" x="112" y="50" width="34" height="80" rx="5" fill="#b0bec5"/>${damper(129, DYN.oa)}</g>` + `<text x="2" y="74" font-size="12" font-weight="800" fill="var(--text)">OUTDOOR ${W.oat}°F</text><text x="2" y="116" font-size="11" font-weight="700" fill="var(--text-2)">${lvt('d-oa', n.oa, 0, 0, '% open')}</text>`;
-  g += `<g class="comp" data-c="coil1"><rect class="body" x="357" y="54" width="30" height="72" rx="5" fill="#fff"/>${coil(359, cw)}</g><g class="comp" data-c="sf1">${fan(425, 90, on1, '#26a69a')}</g>` + tagT(200, 40, 'AHU-1', 60);
-  // AHU-2
-  g += `<g class="comp" data-c="ahu2"><rect class="body" x="650" y="48" width="250" height="84" rx="8" fill="#cfd8dc" stroke="${OUT}" stroke-width="3"/>${damper(672, on2 ? 1 : 0)}${coil(693, hw)}${coil(735, cw)}<path d="M786 56 l12 11 l-12 11 l12 11 l-12 11 l12 11 l-12 11" fill="none" stroke="#8d6e63" stroke-width="5"/></g><g class="comp" data-c="sf2">${fan(865, 90, on2, '#26a69a')}</g>` + tagT(700, 40, 'AHU-2 · ALL OUTDOOR AIR', 170);
+  g += `<g class="comp" data-c="coil1"><rect class="body" x="357" y="54" width="30" height="72" rx="5" fill="#fff"/>${coil(359, cw)}</g><g class="comp" data-c="sf1">${fan(425, 90, on1, '#26a69a')}</g>` + tagT(320, 40, 'AHU-1', 60);
+  // AHU-2: damper, filter, hot water coil, freezestat across its face, chilled water coil, fan
+  g += `<g class="comp" data-c="ahu2"><rect class="body" x="650" y="48" width="250" height="84" rx="8" fill="#cfd8dc" stroke="${OUT}" stroke-width="3"/>${damper(668, on2 ? 1 : 0)}<path d="M684 56 l12 11 l-12 11 l12 11 l-12 11 l12 11 l-12 11" fill="none" stroke="#8d6e63" stroke-width="5"/>${coil(706, hw)}<path d="M741 58 h8 v10 h-8 v10 h8 v10 h-8 v10 h8 v10 h-8 v12" fill="none" stroke="${DYN.trip ? '#e53935' : '#6a1b9a'}" stroke-width="2.5"/>${coil(758, cw)}</g><g class="comp" data-c="sf2">${fan(865, 90, on2, '#26a69a')}</g>` + tagT(700, 40, 'AHU-2 · ALL OUTDOOR AIR', 170);
   // exhaust and hoods
   g += `<g class="comp" data-c="ef"><path d="M1070 50 L1075 22 H1095 L1100 50 Z" fill="#90a4ae" stroke="${OUT}" stroke-width="2.5"/>${fan(1085, 84, onE, '#7e57c2')}</g>` + tagT(1144, 84, 'EF-1', 48);
   const sash = S.hood ? 372 : 424;
@@ -1015,9 +1141,9 @@ function renderPanels(P) {
   $('ch-panel').innerHTML = `<span>People</span>${key(true, 'occ', 'IN')}${key(false, 'occ', 'OUT')}<span>Hood sashes</span>${key(true, 'hood', 'OPEN')}${key(false, 'hood', 'CLOSED')}`;
   const r = (l, v) => `<div class="reading"><span>${l}</span><span>${v}</span></div>`, grp = (h, rows) => `<div class="rg"><div class="reading-h">${h}</div>${rows}</div>`;
   const f = (id, u, d = 0, w = 0) => lv('r-' + id, n[id], d, w, u);
-  const room = q => grp(`${q.name} · ${q.box}`, r('Room', f(q.id + 'T', '°F', 1, 0.04)) + r('Setpoint', heatAt(q) === null ? `cool ${q.set}°F` : `heat ${q.set} / cool ${coolAt(q)}°F`) + r('Airflow', f(q.id + 'C', ' cfm', 0, 4)) + r('Damper', f(q.id + 'P', '%')) + (q.id === 'cold' ? '' : r('Reheat', f(q.id + 'H', '%'))) + r('Air into the room', f(q.id + 'D', '°F', 0, 0.2)));
+  const room = q => grp(`${q.name} · ${q.box}`, r('Room', f(q.id + 'T', '°F', 1, 0.04)) + r('Setpoint', heatAt(q) === null ? `cool ${q.set}°F` : `heat ${heatAt(q)} / cool ${coolAt(q)}°F`) + r('Airflow', f(q.id + 'C', ' cfm', 0, 4)) + r('Damper', f(q.id + 'P', '%')) + (q.id === 'cold' ? '' : r('Reheat', f(q.id + 'H', '%'))) + r('Air into the room', f(q.id + 'D', '°F', 0, 0.2)));
   $('readings').innerHTML = room(ROOMS.cold) + room(ROOMS.warm) + room(ROOMS.lab) +
-    grp('AHU-1', r('Outdoor air damper', f('oa', '%')) + r('Mixed air', f('mix', '°F', 0, 0.2)) + r('Supply air', f('sat1', '°F', 0, 0.2)) + r('Supply airflow', f('cfm1', ' cfm', 0, 5)) + r('Duct pressure', f('duct', ' in. w.c.', 2, 0.01))) +
+    grp('AHU-1', r('Outdoor air', f('oaC', ' cfm', 0, 4)) + r('Outdoor air damper', f('oa', '%')) + r('Mixed air', f('mix', '°F', 0, 0.2)) + r('Supply air', f('sat1', '°F', 0, 0.2)) + r('Supply air setpoint', f('sat', '°F', 0, 0.2)) + r('Supply airflow', f('cfm1', ' cfm', 0, 5)) + r('Duct pressure', f('duct', ' in. w.c.', 2, 0.01)) + r('Duct setpoint', f('sp', ' in. w.c.', 2, 0.01))) +
     grp('Lab air', r('AHU-2 supply air', f('sat2', '°F', 0, 0.2)) + r('Exhaust', f('ex', ' cfm', 0, 5)) + r('Through the hoods', f('hood', ' cfm', 0, 3)) + r('Hood face velocity', S.hood ? f('face', ' fpm', 0, 1) : 'sashes closed') + r('Room pressure', f('dp', ' in. w.c.', 3, 0.001))) +
     grp('Water', r('Chilled water', f('chw', '°F', 0, 0.2)) + r('Hot water', f('hw', '°F', 0, 0.3)));
   renderAlarms(true);
@@ -1026,7 +1152,7 @@ function renderPanels(P) {
 function retarget(P) { Object.entries(P.n).forEach(([id, v]) => ['d-', 'r-'].forEach(p => { if (LIVE.reg[p + id]) { LIVE.reg[p + id].t = v; LIVE.cur[p + id] = v; } })); }
 function setLab(f, on) { S[f] = on; draw(); }
 function nudgeSet(id, d) { const r = ROOMS[id]; r.set = mid(r.set + d, r.lo, r.hi); draw(); }
-function tryReset() { resetFreeze(); draw(); }
+function tryReset() { const id = resetNext(); if (id && !clearTrip(id)) setSwitch(id, true); draw(); }
 
 /* =====================================================================
    SUMMARIES AND LEARN MORE
@@ -1079,14 +1205,14 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { closeLearn(); hideT
    TOUR
    ===================================================================== */
 const TOUR_STEPS = [
-  { c: 'econ', t: '<b>1. Outdoor air.</b> People need fresh air, so AHU-1 always brings in at least 20%. When it\'s cool outside, it brings in more and cools for free.' },
-  { c: 'coil1', t: '<b>2. Chilled water coil.</b> Water from the chiller plant cools the air to 55°F. Stop that plant and this coil warms up.' },
-  { c: 'sf1', t: '<b>3. Supply fan.</b> It holds the duct at 1.0 in. w.c. As the boxes close, it slows down.' },
+  { c: 'econ', t: '<b>1. Outdoor air.</b> People need fresh air, so AHU-1 always brings in about 400 cfm while they\'re here. When it\'s cool outside, it brings in more and cools for free.' },
+  { c: 'coil1', t: '<b>2. Chilled water coil.</b> Water from the chiller plant cools the air to 55 to 60°F. Stop that plant and this coil warms up.' },
+  { c: 'sf1', t: '<b>3. Supply fan.</b> It holds just enough duct pressure for the box that needs the most. As the boxes close, it slows down.' },
   { c: 'vav1', t: '<b>4. Cold room.</b> Its VAV box only cools. It opens to hold 68°F, because the equipment in there makes heat all year.' },
   { c: 'vav2', t: '<b>5. Warm room.</b> Its box closes to its minimum, then warms that air with hot water from the boilers to hold 76°F.' },
   { c: 'ahu2', t: '<b>6. Lab air handler.</b> It uses only outdoor air. On a freezing day the hot water coil comes first, and the freezestat protects it.' },
   { c: 'hood', t: '<b>7. Fume hoods.</b> Open the sashes and the exhaust goes up to keep about 100 feet per minute at the opening.' },
-  { c: 'vav3', t: '<b>8. Lab VAV box.</b> It follows the exhaust, 200 cfm behind, so air always moves from the hallway into the lab.' },
+  { c: 'vav3', t: '<b>8. Lab VAV box.</b> It follows the exhaust it measures, 200 cfm behind, so air always moves from the hallway into the lab.' },
   { c: 'ef', t: '<b>9. Exhaust fan.</b> It never stops. If it fails, the BMS stops the lab\'s supply fan so fumes don\'t get pushed out.' }
 ];
 const TOUR = () => TOUR_STEPS;
@@ -1129,9 +1255,9 @@ function setUpWindows() {
   app.prepend(win, al); win.append($('status-wrap'), $('stage')); al.append($('alarms'));
   window.WINS = sbWindows({ root: app, key: 'sb-windows-building', split: 41, minWidth: 1200, wins: [
     { id: 'cabinet', el: $('cab-panel'), title: 'Motor cabinet', col: 0, head: $('cab-head'), fill: 0.45 },
-    { id: 'plant', el: win, title: '🏢 Building', col: 1, fill: 0.62, min: 430 },
+    { id: 'plant', el: win, title: '🏢 Building', col: 1, get fill() { return KP_OPEN.size ? 0.45 : 0.62; }, get min() { return KP_OPEN.size ? 330 : 430; } },
     { id: 'alarms', el: al, title: '🔔 Alarms', col: 1, keep: true },
-    { id: 'readings', el: $('readings-wrap'), title: '📈 Rooms and readings', col: 1, keep: true },
+    { id: 'readings', el: $('readings-wrap'), title: '📈 Rooms and readings', col: 1, keep: () => !KP_OPEN.size },
     { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1 },
     { id: 'learn', el: $('learn-wrap'), title: '🎓 Learn', col: 1, shut: true }
   ] });
@@ -1156,19 +1282,19 @@ function weatherBar() {
 // The chiller or boiler page, or one of their pumps' cabinets, changed something
 addEventListener('storage', e => { if (e.key === 'sb-water' || e.key === 'sb-equipment') { const was = JSON.stringify(WATER); readPlants(); if (JSON.stringify(WATER) !== was) draw(); } });
 
-Object.assign(window, { vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setLab, nudgeSet, startTour, tourStep, endTour, openLearn, closeLearn, _bldg: sim, _S: S, _ROOMS: ROOMS, _parts: parts, _TOUR: TOUR, _W: W, _water: () => WATER, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, openParams, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, toggleAllAlarms, _dyn: () => DYN, _ALARMS: ALARMS, _SIM: SIM, step });
+Object.assign(window, { vfdMore, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setLab, nudgeSet, startTour, tourStep, endTour, openLearn, closeLearn, _bldg: sim, _S: S, _ROOMS: ROOMS, _TRIPS: TRIPS, _parts: parts, _TOUR: TOUR, _W: W, _water: () => WATER, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, openParams, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, toggleAllAlarms, _dyn: () => DYN, _ALARMS: ALARMS, _SIM: SIM, step });
 applyTheme();
 loadDrivesFromCabinets();
 document.getElementById('learn-latch').innerHTML = LATCH_HELP;
 weatherBar();
 // Start with the rooms already settled, then the clock at zero
-readPlants(); if (TRIPS[heldTrip()]) DYN.trip = heldTrip(); for (let i = 0; i < 2400; i++) step(0.5); SIM.t = 0;
+readPlants(); heldTrip().split(',').forEach(id => { if (TRIPS[id]) DYN[TRIPS[id].key] = id; }); syncSwitches(); for (let i = 0; i < 2400; i++) step(0.5); SIM.t = 0;
 measureBars();
 setUpWindows();   // before the cabinet's iframe loads, so nothing reloads it later
 draw();
 measureBars();
 SIM.last = performance.now(); SIM.timer = setInterval(() => { readPlants(); simTick(); }, 500);
-cabTabs();   // this page is about the air side, so the cabinet stays closed until someone opens it
+cabStart();
 }
 </script>
 </body>
