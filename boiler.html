@@ -467,10 +467,10 @@
   </aside>
 </main>
 
-<script src="equipment.js?v=30"></script>
+<script src="equipment.js?v=31"></script>
 <script src="live.js?v=26"></script>
 <script src="windows.js?v=25"></script>
-<script src="forecast.js?v=3"></script>
+<script src="forecast.js?v=4"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -652,7 +652,7 @@ function sim() {
     : { steam: D.steam, steamT: Math.round(212 + 3.4 * D.steam), level: D.level, cond: firing ? 'Returning' : 'Stopped' };
   const N = { oat: W.oat, load: L, rate: D.rate, set, gpm: D.flow, o2: 6.7 - 2.7 * D.rate, mbhOut: BL.mbh * D.rate, mbhIn: BL.mbh * D.rate / BL.eff, stack: D.stack, zone: D.zone,
     steamLb: hw ? 0 : BL.mbh * D.rate * 1000 / 970, pumpPsi: BL.pumpFt * Math.pow(D.flow / BL.gpm, 2) / 2.31 };
-  return { hw, lowWater, firing, status, cls, R, N, blowerHz, pumpHz, flow, steaming: !hw && D.steam > 0.2 };
+  return withAlarm({ hw, lowWater, firing, status, cls, R, N, blowerHz, pumpHz, flow, steaming: !hw && D.steam > 0.2 });
 }
 
 /* =====================================================================
@@ -689,6 +689,12 @@ function alarmDefs(P) {
   add(DYN.zone < 66, { id: 'zone', sev: 'warn', where: 'load', title: 'Low zone temperature', why: 'The rooms are cooling down.', clear: 'Clears when the rooms are back above 66°F.', tips: ['Fix the boiler or pump problem first. The rooms follow it.', 'In freezing weather, watch for coils and pipes that can freeze.'] });
   return list;
 }
+// The line at the top never says all is well while an alarm is active
+function withAlarm(P) {
+  if (P.cls && P.cls !== 'ok') return P;
+  const on = alarmDefs(P).filter(a => a.on), a = on.find(x => x.sev === 'alarm') || on[0];
+  return a ? Object.assign(P, { status: `Needs attention: ${a.title}. ${a.why}`, cls: a.sev === 'alarm' ? 'trip' : 'warn' }) : P;
+}
 function updateAlarms(P) {
   alarmDefs(P).forEach(d => {
     const a = ALARMS.find(x => x.id === d.id);
@@ -717,7 +723,7 @@ function alarmAction(a) {
 let resetMsg = '';
 // A motor's status for the drawing: running, standing by, off, or failed (it should be able to run and can't)
 function motorState(d, hz) {
-  const [s, color] = d.mode === 'OFF' ? ['OFF', 'var(--text-3)'] : cabReason(d) ? ['FAILED', '#ef5350'] : hz > 0 ? [d.mode === 'HAND' ? 'RUNNING IN HAND' : 'RUNNING', 'var(--ok)'] : ['STANDBY', '#ffb74d'];
+  const [s, color] = d.mode === 'OFF' ? ['OFF', 'var(--text-3)'] : cabReason(d) ? ['FAILED', '#ef5350'] : starting(d) ? ['STARTING', '#ffb74d'] : hz > 0 ? [d.mode === 'HAND' ? 'RUNNING IN HAND' : 'RUNNING', 'var(--ok)'] : ['STANDBY', '#ffb74d'];
   return { s, color };
 }
 // The Reset button sits on the drawing, beside the machine that tripped
@@ -744,8 +750,8 @@ function renderAlarms(force) {
   el.className = (alarmsAll || openAlarm ? 'all ' : '') + (!ALARMS.length ? 'clear' : ALARMS.some(a => a.active && a.sev === 'alarm') ? 'alarm' : ALARMS.some(a => a.active) ? 'warn' : 'rtn');
   el.innerHTML = `<div class="al-head"><span class="al-sum">${!ALARMS.length ? '✅ No alarms' : `🔔 ${act} active${unacked ? ` · ${unacked} to acknowledge` : ''}`}</span><span class="al-btns">${ALARMS.length > 1 ? `<button class="al-all" onclick="toggleAllAlarms()" aria-expanded="${alarmsAll}">${alarmsAll ? 'Newest only ▴' : `All ${ALARMS.length} ▾`}</button>` : ''}${unacked ? '<button class="al-ackall" onclick="ackAll()" title="Acknowledge all">Ack all</button>' : ''}</span></div>` +
     (ALARMS.length ? `<ul class="al-list">${ALARMS.map(a => `<li class="al ${a.sev}${a.active ? '' : ' rtn'}${a.acked ? ' acked' : ''}" data-al="${a.id}">
-      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}${a.latch ? ' <em class="al-latch" title="Stays on until someone fixes the cause and presses Reset">🔒 LATCHED</em>' : ''}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
-      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p>${a.active ? `<p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}${a.latch ? `<div class="latch-help">${LATCH_HELP}</div>` : ''}${alarmAction(a)}</div>` : ''}
+      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}${a.latch && a.active ? ' <em class="al-latch" title="Stays on until someone fixes the cause and presses Reset">🔒 LATCHED</em>' : ''}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
+      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p>${a.active ? `<p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol><p class="al-start">${SB_START}</p>` : ''}${a.latch && a.active ? `<div class="latch-help">${LATCH_HELP}</div>` : ''}${alarmAction(a)}</div>` : ''}
     </li>`).join('')}</ul>` : '');
 }
 function toggleAlarm(id) { openAlarm = openAlarm === id ? null : id; resetMsg = ''; renderAlarms(true); }
@@ -794,9 +800,10 @@ const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
 function startWait(d, told) {
   const sec = typeof SB_TIMER !== 'undefined' && SB_TIMER[d.equip] ? (sbGet(d.equip).panel || {}).tdrSec || SB_TIMER[d.equip] : 0;
   if (!sec) return 0;
-  if (!told) { d.t0 = 0; return 0; }
-  if (d.t0 === undefined) d.t0 = -1;
-  if (!d.t0) { d.t0 = Date.now(); clearTimeout(d.tdr); d.tdr = setTimeout(() => draw(), sec * 1000 + 60); }
+  if (!told) { if (d.t0) sbTimerClear(d.equip); d.t0 = 0; return 0; }
+  if (d.t0 === undefined) d.t0 = sbTimerAt(d.equip, sec) || -1;
+  if (!d.t0) d.t0 = sbTimerStart(d.equip, sec);
+  if (d.t0 > 0 && d.tdrFor !== d.t0 + sec) { d.tdrFor = d.t0 + sec; clearTimeout(d.tdr); d.tdr = setTimeout(() => draw(), Math.max(0, d.t0 + sec * 1000 - Date.now()) + 60); }
   return d.t0 < 0 ? 0 : Math.max(0, Math.ceil(sec - (Date.now() - d.t0) / 1000));
 }
 function vfdHz(d) {
@@ -837,9 +844,10 @@ function cabOnlyReason(d) {
   if (c && !c.ok) return lc(c.why) + ' in its cabinet';
   if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command isn\'t reaching the drive in its cabinet';
   if (c && d.mode === 'HAND' && c.handCmd === false) return 'the HAND command isn\'t reaching the drive in its cabinet';
-  if (d.mode !== 'OFF' && startWait(d, true)) return 'start timer TR1 is counting down';
   return '';
 }
+// Seconds left on the start timer. It's a normal start, not a fault.
+const starting = d => (d.mode === 'OFF' || cabReason(d) ? 0 : startWait(d, true));
 function cabLine(d) {
   if (!d.equip || typeof SB_EQUIPMENT === 'undefined') return '';
   const c = cabOf(d), why = cabOnlyReason(d);
@@ -876,7 +884,7 @@ function vfdCard(d) {
   const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : ['STOP', 'idle'];
   const row = (l, val) => `<div><span>${l}</span><b>${val}</b></div>`;
   const open = KP_OPEN.has(d.id), hand = d.mode === 'HAND';
-  const stopped = d.mode === 'OFF' ? '' : cabOnlyReason(d) ? `⛔ It can't run: ${cabOnlyReason(d)}. <a href="${sbCabinetUrl(d.equip)}" onclick="return openCab('${d.equip}')">Open its cabinet</a>` : driveReason(d) ? '⛔ Drive fault. Press More to see why.' : '';
+  const stopped = d.mode === 'OFF' ? '' : cabOnlyReason(d) ? `⛔ It can't run: ${cabOnlyReason(d)}. <a href="${sbCabinetUrl(d.equip)}" onclick="return openCab('${d.equip}')">Open its cabinet</a>` : driveReason(d) ? '⛔ Drive fault. Press More to see why.' : starting(d) ? '⏱️ Starting. Timer TR1 is counting down.' : '';
   const step = (by, label, sign) => hand ? `<button class="vfd-step" onclick="vfdNudge('${d.id}', ${by})" aria-label="${label}" title="${label}, now set to ${d.handHz} Hz">${sign}</button>` : '';
   return `<div class="vfd" data-drive="${d.id}">
     <div class="vfd-top">
@@ -889,7 +897,7 @@ function vfdCard(d) {
     ${open ? `<div class="vfd-more-body"><div class="vfd-lcd"><div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
     ${cabLine(d)}
     <div class="vfd-keys"><button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
-    <div class="vfd-note">${cabOnlyReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabOnlyReason(d)}. Open the cabinet to see what's stopping it.` : driveReason(d) ? `FAULT: ${driveReason(d).replace(/^its drive tripped on /, '')}. Set 99.06 to the nameplate ${d.fla} A in Parameters, then press OFF to reset it.${PRM(d)['31.12'] === 'All faults' && d.fault.tries < PRM(d)['31.14'] ? ' Autoreset will try again on its own.' : ''}` : d.note(v)}</div>
+    <div class="vfd-note">${cabOnlyReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabOnlyReason(d)}. Open the cabinet to see what's stopping it.` : driveReason(d) ? `FAULT: ${driveReason(d).replace(/^its drive tripped on /, '')}. Set 99.06 to the nameplate ${d.fla} A in Parameters, then press OFF to reset it.${PRM(d)['31.12'] === 'All faults' && d.fault.tries < PRM(d)['31.14'] ? ' Autoreset will try again on its own.' : ''}` : starting(d) ? 'Starting. Start timer TR1 is counting down in its cabinet. The fan runs when it finishes.' : d.note(v)}</div>
     <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div></div>` : ''}
   </div>`;
 }

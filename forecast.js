@@ -328,6 +328,7 @@ const WX = (() => {
       <p class="wx-small">${lim.bay ? 'The Bay Area isn\'t used to heat, so warnings start low. San Francisco counts any day over 85°F as extreme heat.' : 'High heat here means 95°F or more, or a day that feels like 103°F.'}</p>` : ''}
       <h3>${K.list} <small id="wx-total"></small></h3>
       <p class="wx-small">Typical checks for a plant like this one. Your site's procedure and the equipment manuals come first. Lock out before hands-on work.</p>
+      <p class="wx-small">${SB_START}</p>
       <div id="wx-list">${systems(k).map(s => { const m = modeOf(p, s);
         return `<details data-sys="${s.id}"><summary><span>${s.icon} ${s.name}</span><small></small></summary>
           ${s.down ? `<div class="wx-seg" role="group" aria-label="Plan for ${s.name}"><button class="${m === 'run' ? 'on' : ''}" aria-pressed="${m === 'run'}" onclick="WX.mode('${s.id}','run')">Keep it running</button><button class="${m === 'down' ? 'on' : ''}" aria-pressed="${m === 'down'}" onclick="WX.mode('${s.id}','down')">Shut it down</button></div>` : ''}

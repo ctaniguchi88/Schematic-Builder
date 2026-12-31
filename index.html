@@ -319,7 +319,8 @@
   #wire-note b { color: #ffcc66; }
   #wire-note .x { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #fff; font-size: 0.85rem; cursor: pointer; }
   #wire-note .x:hover { background: rgba(255,255,255,0.15); }
-  html.embed #wire-note { font-size: 0.7rem; line-height: 1.3; padding: 6px 28px 6px 10px; }
+  html.embed #wire-note { z-index: 96; font-size: 0.7rem; line-height: 1.3; padding: 6px 28px 6px 10px; }
+  html.embed body.sheet-open #wire-note { display: none; }
   #part-tip .tip-sum { color: #d7d7e0; margin-top: 2px; }
   #part-tip.show { display: block; }
   #part-tip b { color: #ffcc66; }
@@ -453,6 +454,7 @@
   html.embed body.front .circ-group { display: none !important; }
   #front-btn { display: none; }
   body.relays #front-btn { display: inline-flex; }
+  body.wiring .hint-trace, body.amp-mode .hint-trace { display: none; }
   body.no-timer #btn-tr1 { display: none !important; }
   .lug-pin.sm { width: 14px; height: 14px; margin-left: -7px; margin-top: -7px; border-width: 1.5px; }
   .lug-pin:hover { z-index: 25; }
@@ -721,8 +723,8 @@
 <body>
 
 <!-- The plant equipment list, shared with the chiller and boiler pages -->
-<script src="equipment.js?v=30"></script>
-<script src="forecast.js?v=3"></script>
+<script src="equipment.js?v=31"></script>
+<script src="forecast.js?v=4"></script>
 
 <!-- ========== Left: component library ========== -->
 <div id="sidebar">
@@ -824,7 +826,7 @@
   </div>
 
   <div id="view-bar">
-    <span id="view-hint">Point at any part for a quick summary. Click it for a close-up, or click a wire to follow it.</span>
+    <span id="view-hint">Point at any part for a quick summary. Click it for a close-up<span class="hint-trace">, or click a wire to follow it</span>.</span>
     <div class="circ-group">
       <span>Highlight:</span>
       <button class="circ-btn active" onclick="setCircuit('all', this)">All wiring</button>
@@ -1360,7 +1362,7 @@ const PARTS = {
       { pin: '11', x: 16, y: 14, side: 'top', label: 'CR1-11 (common)', desc: 'Contact common. The drive\'s own +24V comes in here.' },
       { pin: '14', x: 42, y: 14, side: 'top', label: 'CR1-14 (N.O.)', desc: 'Normally open contact. It closes when the coil pulls in, and sends 24V to the drive\'s run input DI1.' },
       { pin: '12', x: 68, y: 14, side: 'none', label: 'CR1-12 (N.C.)', desc: 'Normally closed contact, a spare. It\'s closed to 11 when the coil has no power.', inside: 'spare contact, no wire' },
-      { pin: 'A1', x: 24, y: 138, side: 'bottom', label: 'CR1-A1 (coil +)', desc: 'Coil positive. It gets 24VDC when BMS output DO1 closes.' },
+      { pin: 'A1', x: 24, y: 138, side: 'bottom', label: 'CR1-A1 (coil +)', desc: 'Coil positive. It gets 24VDC from the door switch in HAND, or from the BMS in AUTO. On the air handlers it comes through start timer TR1.' },
       { pin: 'A2', x: 60, y: 138, side: 'bottom', label: 'CR1-A2 (coil −)', desc: 'Coil negative, to 0V.' }
     ],
     zones: [{ x: 10, y: 34, w: 64, h: 84, title: 'CR1: burn out its coil as a practice fault, or replace it', action: 'rly-cr1' }],
@@ -1448,14 +1450,15 @@ const RELAYS = ['cr1', 'cr2', 'cr3'];
 const tdrLeft = () => S.tdr.t0 > 0 ? Math.max(0, Math.ceil(S.tdr.sec - (Date.now() - S.tdr.t0) / 1000)) : 0;
 const tdrState = () => !S.tdr.t0 ? 'off' : tdrLeft() > 0 ? 'timing' : 'on';
 let tdrTick = null;
+function stopTdrTick() { if (tdrTick) { clearInterval(tdrTick); tdrTick = null; } }
 function runTimer(powered) {
   const D = S.tdr;
-  if (!powered) D.t0 = 0;
-  else if (!D.t0) D.t0 = D.fresh ? -1 : Date.now();
+  if (!powered) { if (D.t0 && S.equip) sbTimerClear(S.equip); D.t0 = 0; }
+  else if (!D.t0) D.t0 = D.fresh ? -1 : S.equip ? sbTimerStart(S.equip, D.sec) : Date.now();   // the plant page may have started this count already
   D.fresh = false;
   const timing = tdrState() === 'timing';
   if (timing && !tdrTick) tdrTick = setInterval(refresh, 500);
-  if (!timing && tdrTick) { clearInterval(tdrTick); tdrTick = null; }
+  if (!timing) stopTdrTick();
 }
 function drawRelay(S, k, name, volts) {
   const w = PARTS[k].slot.w, big = w > 100, mid = w / 2, on = S.rly[k], L = PARTS[k].lugs;
@@ -1477,7 +1480,7 @@ const WITH_RELAYS = {
     : l.pin === 'DI1' ? { ...l, x: 103, sm: true, desc: 'Digital input 1, the run command. The drive runs when run relay CR1 closes and puts 24V on this terminal.' } : l).concat([
     { pin: 'DI2', x: 117, y: 14, sm: true, side: 'top', label: 'VFD DI2 (fault reset)', desc: 'Digital input 2, set up here to reset a drive fault. It gets 24V while you press RESET on the door.' },
     { pin: 'DI3', x: 131, y: 14, sm: true, side: 'top', label: 'VFD DI3 (hand speed)', desc: 'Digital input 3, a constant speed. With 24V here the drive runs at the hand speed instead of the BMS speed.' },
-    { pin: 'DI4', x: 145, y: 14, sm: true, side: 'top', label: 'VFD DI4 (start interlock)', get desc() { return 'Digital input 4, set up here as the start interlock. Without 24V on it, the drive won\'t run in HAND or AUTO. ' + (S.safety.none ? 'It\'s jumpered here, because no safety is allowed to stop this exhaust fan.' : 'Safety relay CR3 feeds it.'); } },
+    { pin: 'DI4', x: 145, y: 14, sm: true, side: 'top', label: 'VFD DI4 (start interlock)', get desc() { return 'Digital input 4, set up here as the start interlock. Without 24V on it, the drive won\'t run in HAND or AUTO. ' + (S.safety.none ? 'It\'s jumpered here, because in this design no outside safety switch stops this fan.' : 'Safety relay CR3 feeds it.'); } },
     { pin: 'ROC', x: 159, y: 14, sm: true, side: 'top', label: 'VFD RO common', desc: 'Common of the drive\'s running and fault outputs, fed with +24V from the 24V supply. On a real drive each output has its own common, and these two are jumpered.' },
     { pin: 'FLT', x: 187, y: 14, sm: true, side: 'top', label: 'VFD RO (fault)', desc: 'A second relay output, set up here to close when the drive trips on a fault. It lights the red light on the door.' },
     { pin: 'RO', x: 173, y: 14, sm: true, side: 'top', label: 'VFD RO (running)', desc: 'The drive\'s relay output, set up here to close while the drive is running. It powers the coil of CR2.' }]),
@@ -1491,6 +1494,7 @@ function setRelays(on, id) {
   S.relayed = on;
   S.safety = SAFETIES[id] || PUMP_HPS;
   S.timed = on && !!TIMED[id];
+  stopTdrTick();
   Object.assign(S.tdr, { t0: 0, fresh: false, sec: 10 });
   document.body.classList.toggle('no-timer', !S.timed);
   showFront(false);
@@ -1667,11 +1671,11 @@ function relayWires(has, add) {
   if (door) {
     if (cpu) add('plc.24V', 'door.1', DC_BLUE, 'rly24', '+24');
     else if (has('psu')) add('psu.+V', 'door.1', DC_BLUE, 'rly24', '+24');
-    if (start) add('door.2', start, DC_BLUE, 'rly24', '3');
+    if (start) add('door.2', start, DC_BLUE, 'rly24', '3');   // one number per electrical point: DO1 lands on the same terminal
     if (has('plc')) add('door.3', 'plc.DOC', DC_BLUE, 'rly24', '4');
     if (has('psu')) add(has('plc') ? 'plc.0V' : 'psu.-V', 'door.6', DC_BLUE, 'rly24', '0V', { dash: true });
   }
-  if (has('plc') && start) add('plc.DO1', start, DC_BLUE, 'rly24', '5');
+  if (has('plc') && start) add('plc.DO1', start, DC_BLUE, 'rly24', '3');
   // TR1: its contact holds CR1 off until the time is up
   if (timer) {
     if (door) { add('door.1', 'tr1.15', DC_BLUE, 'rly24', '+24'); add('door.6', 'tr1.A2', DC_BLUE, 'rly24', '0V', { dash: true }); }
@@ -1691,7 +1695,7 @@ function relayWires(has, add) {
   }
   // CR2: the drive's running output -> coil. Its contact tells the BMS and lights the running light.
   if (has('cr2')) {
-    if (has('psu')) { add('psu.+V', 'cr2.11', DC_BLUE, 'rly24', '+24'); add('cr2.11', 'vfd.ROC', DC_BLUE, 'rly24', '24'); }
+    if (has('psu')) { add('psu.+V', 'cr2.11', DC_BLUE, 'rly24', '+24'); add('cr2.11', 'vfd.ROC', DC_BLUE, 'rly24', '+24'); }
     add('vfd.RO', 'cr2.A1', DC_BLUE, 'rly24', '6');
     if (has('cr1')) add('cr1.A2', 'cr2.A2', DC_BLUE, 'rly24', '0V', { dash: true });
     else if (has('psu')) add('psu.-V', 'cr2.A2', DC_BLUE, 'rly24', '0V', { dash: true });
@@ -1736,7 +1740,7 @@ function codeCheck() {
     if (has('starter') && has('plc')) ok('BMS output DO1 starts the motor when the selector is in AUTO');
   }
   if (has('cpt')) {
-    ok('Control transformer primary is fused. With one 2-wire 120V secondary, primary fuses alone can protect it (430.72(C)(4))');
+    ok('Control transformer primary is fused. With one 2-wire 120V secondary, primary fuses alone can protect it and its secondary wires (430.72(B) and (C)(4))');
     has('gnd') ? ok('CPT X2 bonded to ground; X2 is the white grounded conductor') : warn('Add the ground bus so X2 can be bonded');
   }
   if (has('psu') && !has('cpt')) warn('The 24VDC supply needs 120VAC from the control transformer');
@@ -1823,7 +1827,7 @@ function showFront(on) {
   const b = document.getElementById('front-btn');
   b.innerHTML = on ? '🧰 Open the door' : '🚪 Cabinet front';
   b.setAttribute('aria-pressed', on);
-  if (on) { zoomOut(); hideTip(); S.trace = null; resetProbes(); drawWires(); drawDoor(); }
+  if (on) { zoomOut(); hideTip(); S.trace = null; S.clamp = null; resetProbes(); drawWires(); drawDoor(); }
 }
 function drawDoor() {
   if (!S.front) return;
@@ -1853,12 +1857,13 @@ function drawDoor() {
   // what's happening right now
   const st = tdrState(), o = S.vfd.out || {}, noun = S.safety.noun;
   const say = !wired ? 'The door devices are unplugged inside, so nothing here works.'
+    : L.fault ? 'Tripped. Find the cause, turn to OFF, then press RESET.'
     : st === 'timing' && m !== 'OFF' ? `Start timer TR1: the ${noun} starts in ${tdrLeft()} s`
-    : L.fault ? 'The drive tripped. Find the cause, then press RESET.'
     : !L.power ? 'No control power.'
     : !S.hpsOk && !S.safety.none ? `Stopped by the ${S.safety.name}, ${S.safety.tag}`
     : o.run ? `Running at ${o.hz.toFixed(1)} Hz in ${m}`
-    : m === 'OFF' ? 'The switch is OFF. This is not a lockout.' : `Not running. Open the door to see why.`;
+    : m === 'OFF' ? 'The switch is OFF. This is not a lockout.'
+    : E && !equipChecklist().some(x => x.block && !x.ok) ? 'Standing by, waiting for the plant.' : 'Not running. Open the door to see why.';
   g += box(152, 660, 440, 40, '#263238', 8, 2.5) + txt(372, 686, say, 15, st === 'timing' ? '#ffb74d' : '#fff', 700);
   // warning label
   g += box(192, 726, 360, 88, '#fff', 5, 2.5) + box(192, 726, 360, 28, '#ff6d00', 5, 2.5) + txt(372, 746, '⚠ WARNING', 16, '#15151d') + txt(372, 775, 'Arc flash and shock hazard inside', 13, '#15151d') + txt(372, 796, 'Lock out and test before you work in here', 12.5, '#15151d', 700);
@@ -1871,7 +1876,7 @@ function drawDoor() {
 }
 const DOOR_SAYS = {
   HAND: () => `You're telling it to run, without the BMS. The switch sends 24V straight to ${S.timed ? 'start timer TR1, then ' : ''}run relay CR1, and a second contact picks the hand speed, ${S.vfd.handHz} Hz.${S.safety.none ? '' : ` The ${S.safety.name} can still stop it.`}`,
-  OFF: () => 'The switch opens the start circuit, so the drive stops. The cabinet still has 480V inside. To work on it, lock out the disconnect.',
+  OFF: () => 'The switch opens the start circuit, so the drive stops. The cabinet still has 480V inside. To work on it, lock out the disconnect. Its top terminals stay live. Wait for the drive to discharge, then test.',
   AUTO: () => `The BMS decides. The switch sends 24V to BMS output DO1, which passes it on ${S.timed ? 'to start timer TR1 ' : 'to run relay CR1 '}when it wants the ${S.safety.noun} on.`
 };
 function doorAct(a) {
@@ -2042,7 +2047,10 @@ function solve() {
     rly = pull; driveRuns = runs; driveFault = flt;
   }
   if (S.relayed) {
-    if (S.timed) runTimer(!!res.volts.tr1);
+    if (S.timed) {
+      runTimer(!!res.volts.tr1);
+      if (res.volts.tr1 && !res.pull.tr1 && tdrState() === 'on') setTimeout(refresh, 0);   // it timed out while this was being worked out
+    }
     const v = id => { const a = res.dc.get(res.net(id)), z = res.dc.get(res.net('door.6')); return !!(S.present.has('door') && a && z && a.g === z.g && a.v - z.v >= 18); };
     S.lamps = { power: v('door.1'), run: v('door.4'), fault: v('door.5') };
   }
@@ -2182,7 +2190,7 @@ function renderParts() {
     if (!fp) { fp = document.createElement('div'); fp.id = 'feed-pins'; host.appendChild(fp); }
     fp.innerHTML = ['L1', 'L2', 'L3', 'G'].map(pin => {
       const q = lugPos('feed.' + pin);
-      return `<div class="lug-pin feed-pin" data-lug="feed.${pin}" style="left:${q.x}px; top:${q.y}px;" onclick="hintForLug('feed.${pin}')"><span class="lug-tag"><span class="lt-full">${lugDef('feed.' + pin).label}</span><span class="lt-short">${pin}</span></span></div>`;
+      return `<div class="lug-pin feed-pin" data-lug="feed.${pin}" style="left:${q.x}px; top:${q.y + 20}px;" onclick="hintForLug('feed.${pin}')"><span class="lug-tag"><span class="lt-full">${lugDef('feed.' + pin).label}</span><span class="lt-short">${pin}</span></span></div>`;
     }).join('');
   } else if (fp) fp.remove();
   Object.keys(PARTS).forEach(k => {
@@ -2345,17 +2353,17 @@ function wireNote(w) {
   if (w.a === 'door.3') return ['Feeds 24V from the switch\'s AUTO side to the BMS output.', 'Output DO1 is just a switch. It only has 24V to pass on when the door switch is in AUTO.', `The ${m} won't run in AUTO. HAND still works.`];
   if (w.a === 'plc.DO1' && S.relayed) return [`Carries the BMS's run command to ${go}.`, `When the BMS wants the ${m} on, DO1 closes and sends 24V down this wire.` + (S.timed ? ' The timer counts down first.' : ' CR1 pulls in and tells the drive to run.'), `The ${m} won't run in AUTO, even though the BMS is calling for it. HAND still works.`];
   if (w.b === 'tr1.15') return ['Brings +24V to the start timer\'s contact.', 'The timer holds this 24V back until the time is up, then lets it through to CR1.', `The timer counts down, but the ${m} never starts.`];
-  if (w.a === 'tr1.18') return ['Carries 24V from the timer to run relay CR1.', `It only has power after the delay. That gives ${TIMED[S.equip] || 'the damper'} time to open, and keeps motors from all starting at once after a power outage.`, `The timer counts down, but the ${m} never starts.`];
+  if (w.a === 'tr1.18') return ['Carries 24V from the timer to run relay CR1.', `It only has power after the delay. That gives ${TIMED[S.equip] || 'the damper'} time to open. Set each timer to a different time and it also spreads out starts after an outage.`, `The timer counts down, but the ${m} never starts.`];
   if (w.b === 'tr1.A2') return ['Takes the start timer\'s current back to 0V.', 'The timer needs power in and a way back out before it can count.', `The timer goes dead. ${both}`];
   if (w.b === 'door.6') return ['The 0V return for the lights on the door.' + (S.timed ? ' The start timer shares it.' : ''), 'A light needs power on one side and a way back on the other.', S.timed ? `The lights go out and the timer goes dead. ${both}` : `The lights go out, but the ${m} still runs.`];
   if (w.b === 'door.7') return ['Brings the drive\'s own 24V to the door.', 'It feeds the switch\'s second contact and the RESET button. The drive only knows its own 24V.', 'HAND runs at the BMS speed instead of the hand speed, and RESET does nothing.'];
   if (w.a === 'door.8') return ['Tells the drive to use the hand speed.', 'In HAND there\'s no speed signal to trust from the BMS, so this input picks a set speed.', 'HAND still runs, but at the BMS speed.'];
-  if (w.a === 'door.9') return ['Carries the RESET button\'s signal to the drive.', 'A drive holds its fault until someone resets it, so you can do that without opening the door.', 'The RESET button does nothing.'];
+  if (w.a === 'door.9') return ['Carries the RESET button\'s signal to the drive.', 'A drive holds its fault until someone resets it, so you can do that without opening the door. In HAND or AUTO the motor can start as soon as the fault clears.', 'The RESET button does nothing.'];
   if (w.b === 'door.4') return ['Lights the green RUNNING light.', 'It comes from CR2, so it shows the drive is really running, not just told to run.', `The light stays out, but the ${m} still runs.`];
   if (w.b === 'door.5') return ['Lights the red DRIVE FAULT light.', 'The drive closes this output when it trips, so you can see it from across the room.', 'The drive can trip and the light stays out.'];
   if (w.b === 'cr1.A1') return ['Carries the BMS\'s run command to relay CR1\'s coil.', `When the BMS wants the ${m} on, DO1 sends 24V down this wire and CR1 pulls in. The relay keeps the BMS and drive circuits separate.`, `The ${m} won't run in AUTO, even though the BMS is calling for it.`];
   if (w.b === 'cr1.A2') return ['Takes CR1\'s coil current back to 0V.', 'A coil needs a way in and a way out. Without both, no current flows.' + (has('cr2') ? ' CR2 shares this return.' : ''), has('cr2') ? `CR1 and CR2 both drop out. ${both}` : `CR1 drops out. ${both}`];
-  if (w.b === 'cr2.A2') return ['Takes CR2\'s coil current back to 0V.', pa === 'cr1' ? 'It jumps from CR1\'s return, which saves running another wire to the power supply.' : 'A coil needs a way in and a way out.', `CR2 drops out. The ${m} still runs, but the BMS thinks it's off.`];
+  if (w.b === 'cr2.A2') return ['Takes CR2\'s coil current back to 0V.', pa === 'cr1' ? 'It jumps from CR1\'s return, which saves running another wire to the power supply.' : 'A coil needs a way in and a way out.', `CR2 drops out. The ${m} still runs, but the BMS thinks it's off. The RUNNING light goes out.`];
   if (w.b === 'cr1.11') return ['Brings the drive\'s own 24V to CR1\'s contact.', 'The drive watches for its own 24V to come back. CR1 is the switch that sends it.', `The drive never sees a run command. ${both}`];
   if (w.b === 'vfd.DI1' && S.relayed) return ['Carries the run command into the drive, at DI1.', '24V here tells the drive to run. It comes through CR1\'s contact, in HAND and in AUTO.', both];
   if (w.b === 'vfd.DI1' ) return ['Carries the run command into the drive, at DI1.', `24V here tells the drive to run in AUTO. It comes through ${pa === 'cr1' ? 'CR1\'s contact' : 'BMS output DO1'}.`, `The ${m} won't run in AUTO. HAND still works.`];
@@ -2366,9 +2374,9 @@ function wireNote(w) {
   if (w.b === 'hps.C') return [`Sends 120V out to ${sw}.`, 'Power goes through the switch first, so the switch can cut it.', `CR3 drops out and the ${m} stops, just as if the switch had tripped.`];
   if (w.b === 'cr3.A1') return [`Brings 120V back from ${sw} to CR3's coil.`, `The switch is normally closed, so CR3 stays pulled in. If the switch trips, or a wire breaks, CR3 drops out and the ${m} stops. That's called fail-safe.`, `CR3 drops out and the ${m} stops, in HAND or AUTO.`];
   if (w.b === 'cr3.A2') return ['Takes CR3\'s coil current back to X2, the white side.', 'A coil needs a way in and a way out. Without both, no current flows.', `CR3 drops out and the ${m} stops, in HAND or AUTO.`];
-  if (w.b === 'cr2.11') return ['Brings 24V to CR2\'s contact.', 'CR2 passes it on to the BMS as proof that the drive is running. It also feeds the drive\'s running output.', `The ${m} still runs, but the BMS thinks it's off.`];
-  if (w.b === 'vfd.ROC') return ['Brings 24V to the drive\'s running output.', 'The drive closes this output while it runs, which sends the 24V on to CR2.', `The ${m} still runs, but the BMS thinks it's off.`];
-  if (w.b === 'cr2.A1') return ['Carries the drive\'s running signal to CR2\'s coil.', 'The drive sends 24V only while it\'s running, so CR2 pulls in to show that.', `The ${m} still runs, but the BMS thinks it's off.`];
+  if (w.b === 'cr2.11') return ['Brings 24V to CR2\'s contact.', 'CR2 passes it on to the BMS as proof that the drive is running. It also feeds the drive\'s running and fault outputs.', `The ${m} still runs, but the BMS thinks it's off. The RUNNING light goes out and the DRIVE FAULT light can't come on.`];
+  if (w.b === 'vfd.ROC') return ['Brings 24V to the drive\'s running and fault outputs.', 'The drive closes one while it runs, which sends the 24V on to CR2. It closes the other when it trips.', `The ${m} still runs, but the BMS thinks it's off. The RUNNING light goes out and the DRIVE FAULT light can't come on.`];
+  if (w.b === 'cr2.A1') return ['Carries the drive\'s running signal to CR2\'s coil.', 'The drive sends 24V only while it\'s running, so CR2 pulls in to show that.', `The ${m} still runs, but the BMS thinks it's off. The RUNNING light goes out.`];
   if (w.b === 'plc.DI1') return ['Tells the BMS that the drive is running.', 'The BMS compares this with its own command. If they don\'t match, it can send an alarm.', `The ${m} still runs, but the BMS thinks it's off.`];
   // control power
   if (w.b === 'plc.DOC') return ['Jumps 24V over to the BMS output\'s common.', 'Output DO1 is just a switch. It needs 24V on one side to send out the other.', `DO1 has nothing to send, so CR1 won't pull in and the ${m} won't run in AUTO.`];
@@ -2388,7 +2396,7 @@ function showWireNote(w) {
   if (el.dataset.key !== html) { el.innerHTML = html; el.dataset.key = html; }
   placeWireNote();
 }
-// Under the meter when there's room, or else over the buttons above the cabinet. Never over the wiring.
+// Under the meter when there's room, or else over the meter's message box. Never over the wiring or the buttons.
 function placeWireNote() {
   const el = document.getElementById('wire-note');
   if (!el.classList.contains('show')) return;
@@ -2401,8 +2409,19 @@ function placeWireNote() {
       if (m.bottom + 12 + el.offsetHeight <= innerHeight - 6 && m.bottom > 0) { Object.assign(el.style, { left: m.left + 'px', top: m.bottom + 12 + 'px' }); return; }
     }
   }
+  const g = document.getElementById('probe-guide-box').getBoundingClientRect();
+  if (g.width > 200 && g.top > 0 && g.top + 60 < innerHeight && !(g.left < f.right && g.right > f.left && g.top < f.bottom && g.bottom > f.top)) {
+    const wide = m.left >= f.right - 4 ? m : g;
+    el.style.width = wide.width + 'px';
+    for (const size of ['0.86rem', '0.78rem', '0.7rem']) { el.style.fontSize = size; if (el.offsetHeight <= g.height + 10) break; }
+    Object.assign(el.style, { left: wide.left + 'px', top: Math.min(g.top, innerHeight - el.offsetHeight - 6) + 'px' });
+    return;
+  }
   el.style.fontSize = '';
   el.style.width = Math.min(f.width, innerWidth - 12, 760) + 'px';
+  // On a plant page: along the bottom edge of the cabinet, where there are no parts
+  const y = Math.min(f.bottom + 6, innerHeight - el.offsetHeight - 4);
+  if (y > 0 && f.bottom - y < f.height * 0.14) { Object.assign(el.style, { left: Math.max(6, f.left) + 'px', top: y + 'px' }); return; }
   Object.assign(el.style, { left: Math.max(6, f.left) + 'px', top: Math.max(4, f.top - el.offsetHeight - 4) + 'px' });
 }
 addEventListener('resize', () => requestAnimationFrame(placeWireNote));
@@ -2576,6 +2595,7 @@ function openCabParams() {
 function zoneAction(a) {
   if (wireLockout() && a === 'disc') { wmMessage('info', 'The feeder stays locked out until every wire is in. Finish the wiring, then switch the disconnect on to test it.'); return; }
   if (!lessonAllowsZone(a)) return;
+  heldNote = null;
   const fu = !T.lesson && /^(cpt)?fuse(\d)$/.exec(a);
   if (fu) {
     const list = fu[1] ? S.cptFuseOk : S.fuseOk, i = +fu[2], name = (fu[1] ? 'primary fuse ' : 'fuse ') + 'FU' + (i + (fu[1] ? 4 : 1));
@@ -2602,7 +2622,8 @@ function zoneAction(a) {
   }
   else if (a === 'doorReset') {
     const had = S.vfd.latched;
-    if (had) { S.vfd.latched = null; S.vfd.tripTries = 0; S.vfd.resets = (S.vfd.resets || 0) + 1; }
+    if (had) { S.vfd.latched = null; S.vfd.tripTries = 0; }
+    S.vfd.resets = (S.vfd.resets || 0) + 1;   // always sent: the plant page may be holding a trip this cabinet hasn't seen
     refresh();
     showNote('RESET', !had ? `The drive has no fault to clear. This button only resets the drive.${S.safety.none || S.safety.auto ? '' : ` The ${S.safety.name} has its own reset, out at the switch.`}`
       : S.vfd.latched ? `The drive tripped again on <b>${S.vfd.latched.toLowerCase()}</b>. Fix the cause first.` : 'The drive fault is cleared.', had && S.vfd.latched ? 'invalid' : '');
@@ -2619,7 +2640,7 @@ function zoneAction(a) {
   else if (a === 'vfdHand') S.vfd.mode = 'HAND';
   else if (a === 'vfdOff') { S.vfd.mode = 'OFF'; S.vfd.latched = null; S.vfd.tripTries = 0; }   // OFF also resets a fault
   else if (a === 'vfdAuto') S.vfd.mode = 'AUTO';
-  if (S.relayed && !S.front && ['vfdHand', 'vfdOff', 'vfdAuto'].includes(a)) showNote('DOOR SWITCH', 'In this cabinet, HAND, OFF and AUTO come from the switch on the door. This key turned it for you. Press <b>Cabinet front</b> to see it.', '');
+  if (S.relayed && !S.front && ['vfdHand', 'vfdOff', 'vfdAuto'].includes(a)) showNote('DOOR SWITCH', 'In this cabinet, HAND, OFF and AUTO come from the switch on the door. This key turned it for you. A real drive doesn\'t do that. Leave its keypad in AUTO, or the door switch won\'t control it. Keypad HAND can run the motor with the door switch OFF.', '');
   if (a === 'vfdUp' || a === 'vfdDown') {
     if (S.vfd.mode !== 'HAND') { showNote('VFD SPEED', 'The speed keys work in HAND. In AUTO the BMS sets the speed.', ''); return; }
     const P = cabParams();
@@ -2820,7 +2841,12 @@ function setMeterMode(mode, btn) {
   evaluateProbes();
 }
 
+// A message about something you did stays until you do something else. The meter re-reads often,
+// and would otherwise write over it at once.
+let heldNote = null, metering = false;
+const noteKey = () => [meterMode, probes.red.lug, probes.black.lug, zoomKey, S.equip, S.clamp && S.clamp.wire, WM.on, WM.panel].join('|');
 function showNote(title, html, cls) {
+  if (!metering) heldNote = { title, html, cls, key: noteKey() };
   document.getElementById('probe-guide-box').className = 'guide-box ' + (cls || '');
   document.getElementById('guide-status-title').innerText = title;
   document.getElementById('guide-badge').innerText = cls === 'valid' ? 'OK' : cls === 'invalid' ? 'CHECK' : 'TIP';
@@ -2894,7 +2920,11 @@ function describeAC(r, b, v, nr, nb) {
 }
 
 function evaluateProbes() {
-  evaluateMeter();
+  metering = true;
+  try {
+    evaluateMeter();
+    if (heldNote && heldNote.key === noteKey()) showNote(heldNote.title, heldNote.html, heldNote.cls); else heldNote = null;
+  } finally { metering = false; }
   lessonTick();
 }
 function evaluateMeter() {
@@ -3195,7 +3225,7 @@ const LESSONS = [
           { label: 'The power supply is failing and needs replacing.', wrong: ['Misread the 24V readings', 'You picked the power supply as the problem.', 'Replacing a good supply costs money and time, and the controller keeps dropping offline.', 'A failing supply reads low or drops out. 24.0 V is healthy.'] },
           { label: 'There\'s a loose wire between the supply and the controller.', wrong: ['Misread the 24V readings', 'You picked the wiring as the problem.', 'Chasing a wiring fault that isn\'t there wastes the call.', 'A bad connection shows less voltage at the controller than at the supply. Both read the same.'] }
         ] },
-      { title: 'Switch to V~ AC and check the 120V input', text: 'The supply runs on 120VAC from the control transformer. Turn the dial to V~ AC <b>before</b> the leads go on the AC terminals, then measure PS1 L to PS1 N.',
+      { title: 'Switch to V~ AC and check the 120V input', text: 'The supply runs on 120VAC from the control transformer. Lift the leads off the 24V terminals, turn the dial to V~ AC, <b>then</b> put the leads on PS1 L and PS1 N.',
         mode: 'VAC', targets: ['psu.L', 'psu.N'], expect: 'about 120 V',
         tick: rd => !!rd && rd.mode === 'VAC' && pairIs(rd, 'psu.L', 'psu.N') && rd.vac > 110 && rd.vac < 130 },
       { title: 'Check the grounded conductor', text: 'X2 of the control transformer is bonded to ground, so the white wire should read about 0 V to ground. Measure PS1 N to the ground bus.',
@@ -3266,11 +3296,12 @@ function raise(level, key, whatOverride) {
    keypads are made to be used live, so they don't come through here. */
 let lwChoice = null;
 function handsOn(what, go, o = {}) {
+  heldNote = null;
   if (S.present.has('disc') && S.discOn) {
     const drive = S.present.has('vfd');
     liveWarn('THIS CABINET IS LIVE', '480 volts. Touching the wrong thing in here can kill you.', `<p>You were about to <b>${what}</b> with the disconnect ON. Nothing has been changed.</p>
       <h4>What it could cost you</h4><p>Bare metal in here is at 480V. A touch can stop your heart, and a slip of a tool can set off an arc flash.</p>
-      <h4>Do this first</h4><ol><li>Stop the motor with its normal control: ${drive ? 'OFF on the drive keypad' : 'the selector to OFF'}.</li><li>Turn the <b>disconnect OFF</b>.</li><li>Put your own lock and tag on it.</li>${drive ? '<li>Wait at least 5 minutes, or the time on the drive\'s label, for its capacitors to drain.</li>' : ''}<li>Prove it dead: test your meter on a known live source, test every phase to phase and phase to ground${drive ? ', and the drive\'s DC+ to DC− and each to ground on V⎓ DC' : ''}, then test the meter again.</li></ol>
+      <h4>Do this first</h4><ol><li>Stop the motor with its normal control: ${S.relayed ? 'the door switch to OFF' : drive ? 'OFF on the drive keypad' : 'the selector to OFF'}.</li><li>Turn the <b>disconnect OFF</b>.</li><li>Put your own lock and tag on it.</li>${drive ? '<li>Wait at least 5 minutes, or the time on the drive\'s label, for its capacitors to drain.</li>' : ''}<li>Prove it dead: test your meter on a known live source, test every phase to phase and phase to ground${drive ? ', and the drive\'s DC+ to DC− and each to ground on V⎓ DC' : ''}, then test the meter again.</li></ol>
       <h4>Remember</h4><p>The top of the disconnect stays live even when the handle is OFF.</p>`,
       [['Take me to the disconnect', () => showDisconnect()], o.fault]);
     return;
@@ -3347,7 +3378,11 @@ function globalDangers(rd) {
     return true;
   }
   if (rd.mode === 'VAC' && rd.vdc !== null && Math.abs(rd.vdc) > 20) {
-    retractLeads(); raise('caution', 'acOnDc'); return true;
+    retractLeads();
+    // The step asked for this setting, so the leads were only left on from the last step
+    if ((curStep() || {}).mode === 'VAC') T.feedback = 'The leads were still on 24V DC, where V~ AC reads about 0. They\'re off now. Put them on the AC terminals.';
+    else raise('caution', 'acOnDc');
+    return true;
   }
   return false;
 }
@@ -3478,8 +3513,12 @@ function toggleTraining() {
   const b = document.getElementById('train-toggle');
   b.querySelector('.st').innerText = T.on ? 'ON' : 'OFF';
   b.classList.toggle('on', T.on);
-  if (T.on) { T.savedDim = S.dimDead; T.lesson = null; renderTraining(); }
-  else leaveLesson();
+  if (T.on) { T.from = S.equip; T.savedDim = S.dimDead; T.lesson = null; renderTraining(); }
+  else {
+    const from = T.from; T.from = null;
+    leaveLesson();
+    if (from) openEquipment(from);   // back to the cabinet you came from
+  }
 }
 function toggleHints(on) { T.hints = on; renderTraining(); }
 
@@ -3742,15 +3781,17 @@ Object.assign(PART_INFO, {
       ['The second contact', 'In HAND the switch also joins <b>7</b> to <b>8</b>. That tells the drive to run at the hand speed.'],
       ['The lights', '<b>4</b> running, <b>5</b> drive fault, and power from <b>1</b>. They all return on <b>6</b>. Light colors vary between sites, so read the label, not the color.'],
       ['How to test it', 'Meter on V⎓ DC, black on 6. You should read 24 V on 1. In HAND, 2 has 24 V. In AUTO, 3 has it. If 1 has 24 V and 2 doesn\'t in HAND, the switch or its wire is bad.'],
-      ['Other cabinets', 'Many drives have no door switch and use the drive\'s own keypad. In this cabinet the keypad\'s HAND, OFF and AUTO keys turn the door switch for you, so the two always agree.'],
-      ['Safety', 'OFF is not a lockout. The cabinet still has 480V inside.']
+      ['Other cabinets', 'Many drives have no door switch and use the drive\'s own keypad. In this cabinet the keypad\'s HAND, OFF and AUTO keys turn the door switch for you. This trainer keeps the two matched. A real drive doesn\'t. Leave its keypad in AUTO, or the door switch won\'t control it. Keypad HAND can run the motor with the door switch OFF.'],
+      ['Before you press RESET', 'Find the cause and turn the switch to OFF first. In HAND or AUTO, the motor can start as soon as the fault clears.'],
+      ['Safety', 'OFF is not a lockout. The cabinet still has 480V inside. Lock out the disconnect to work on it. The disconnect\'s top terminals stay live. Wait for the drive to discharge, then test.']
     ]
   },
   tr1: {
     get summary() { return `Waits ${S.tdr.sec} seconds after a start command before it lets the ${S.safety.noun} run. Click its dial to change the delay.`; },
     get learn() { return [
       ['What it does', 'It\'s an on-delay timer. Give it power on A1 and A2 and it starts counting. When the time is up, contact 15 to 18 closes and powers run relay CR1. Take the power away and the contact opens at once.'],
-      ['Why it\'s there', `It gives ${TIMED[S.equip] || 'the damper'} time to open before the fan pulls on it. It also spreads out the starts after a power outage, so the motors don\'t all start together.`],
+      ['Why it\'s there', `It gives ${TIMED[S.equip] || 'the damper'} time to open before the fan pulls on it. Set each timer to a different time and it also spreads out starts after an outage.`],
+      ['Setting it', 'The start command must open the damper too. Set the delay longer than the damper\'s travel time, often 30 to 150 seconds. The delays here are shortened.'],
       ['A timer only waits', 'It doesn\'t know if the damper really opened. Many air handlers use an end switch on the damper to prove it, in place of the timer or along with it.'],
       ['On delay or off delay', 'On delay waits before it turns on. Off delay turns on right away, then waits before it turns off, such as to cool a heater after the burner stops.'],
       ['It doesn\'t delay a stop', `OFF stops the ${S.safety.noun} right away, and so does the ${S.safety.name}. Safety relay CR3 isn\'t wired through the timer.`],
@@ -3776,7 +3817,7 @@ Object.assign(PART_INFO, {
       ['Why it\'s there', 'A command isn\'t proof. The BMS compares what it asked for with this status, and alarms when they don\'t match.'],
       ['What it can\'t tell you', 'It proves the drive is running, not that water or air is moving. A broken coupling or belt still shows running. That\'s what a flow, pressure or air switch is for.'],
       ['Terminals', '<b>A1, A2</b>: the coil. <b>11</b>: common, +24V. <b>14</b>: normally open, to BMS DI1. <b>12</b>: a spare.'],
-      ['How to test it', 'With the drive running: 24 VDC from A1 to A2, and 24 VDC from BMS DI1 to BMS 0V. If the coil has 24V but DI1 doesn\'t, the relay is bad.']
+      ['How to test it', 'With the drive running: 24 VDC from A1 to A2, and 24 VDC from BMS DI1 to BMS 0V. If the coil has 24V but DI1 doesn\'t, check for 24V on 11, then 14. If 11 has it and 14 doesn\'t, the relay is bad. If both have it, look at the wire to DI1.']
     ]
   },
   cr3: {
@@ -3797,7 +3838,7 @@ Object.assign(PART_INFO, {
       ['What it does', `Its contact is closed in normal operation. ${s.does} it opens${s.auto ? '. It closes again by itself when the motor cools, so the motor can start without warning' : ' and stays open until someone presses its reset'}.`],
       ...(s.more || []),
       ['Try it', `Put the drive in HAND, then click the switch to trip it. The ${s.noun} stops anyway. Press OFF on the drive, then click the switch again to ${s.auto ? 'let it cool' : 'press its reset'}. In HAND the ${s.noun} would start the moment it closed.`],
-      ['How to test it', 'Meter on V~ AC across C and N.C.: about 0 V means it\'s closed, 120 V means it\'s open.'],
+      ['How to test it', 'Meter on V~ AC. First check for 120 V from C to X2, so you know the power is there. Then N.C. to X2: 120 V means the switch is closed, 0 V means it\'s open.'],
       ['In the field', `Before you ${s.auto ? 'run it again' : 'reset it'}, find out why it opened. ${s.look}.`]
     ]; }
   }
@@ -4404,6 +4445,8 @@ function toggleWireMode() {
   b.classList.toggle('on', WM.on);
   traceWire(null);   // stop following a wire
   if (WM.on) {
+    WM.from = S.equip;
+    if (S.equip) loadCabinet('chiller');   // leave the plant's cabinet as it is, and come back to it after
     WM.savedDim = S.dimDead;
     Object.assign(WM, { panel: null, pick: null, show: null, fb: null });
     renderWiring();
@@ -4412,7 +4455,8 @@ function toggleWireMode() {
     Object.assign(WM, { panel: null, pick: null, show: null, fb: null, done: false });
     S.dimDead = WM.savedDim;
     syncDimButton();
-    loadCabinet('chiller');
+    const from = WM.from; WM.from = null;
+    from ? openEquipment(from) : loadCabinet('chiller');
     renderWiring();
   }
 }
@@ -4463,7 +4507,7 @@ function renderWiring() {
     let prog = {};
     try { prog = JSON.parse(localStorage.getItem('sb-wiring') || '{}'); } catch (e) { /* none saved */ }
     v.innerHTML = `<div class="section-label">Wire it yourself</div>
-      <div class="scenario">Every part is mounted, but no wires are in. Land each wire from start to finish: pick a color, then click the two terminals it connects. A wrong wire gets a simple reason why, with an in-depth breakdown if you want it. The feeder stays locked out until you're done.</div>` +
+      <div class="scenario">Pick a panel below. Every part is mounted, but no wires are in. Land each wire from start to finish: pick a color, then click the two terminals it connects. A wrong wire gets a simple reason why, with an in-depth breakdown if you want it. The feeder stays locked out until you're done.</div>` +
       WIRE_PANELS.map(P => {
         const p = prog[P.id];
         const badge = p ? `<span class="badge passed">WIRED · ${p.mistakes} mistake${p.mistakes === 1 ? '' : 's'}</span>` : '<span class="badge new">NEW</span>';
@@ -4528,8 +4572,9 @@ function renderWiring() {
    checklist says what's stopping it and why, the way a tech would walk it.
    ===================================================================== */
 const hasEquipment = () => typeof SB_EQUIPMENT !== 'undefined';
-function openEquipment(id, fromButton) {
+function openEquipment(id, fromButton, restart) {
   if (!hasEquipment() || !SB_EQUIPMENT[id]) return;
+  WM.from = T.from = null;
   if (WM.on) toggleWireMode();
   if (T.on) toggleTraining();
   const E = SB_EQUIPMENT[id], r = sbGet(id);
@@ -4548,7 +4593,10 @@ function openEquipment(id, fromButton) {
   S.vfd.handHz = r.handHz || 45;
   S.vfd.autoHz = r.autoHz !== undefined ? r.autoHz : 48;
   S.vfd.resets = r.resets || 0;
-  Object.assign(S.tdr, { t0: 0, fresh: true, sec: panel.tdrSec || 10 });   // it was running before you opened the door
+  S.vfd.prm = JSON.stringify(r.params || {});
+  // A count already going carries on. Otherwise the motor was running before you opened the door.
+  const sec = panel.tdrSec || 10, at = sbTimerAt(id, sec);
+  Object.assign(S.tdr, { t0: at, fresh: !at && !restart, sec });
   try { history.replaceState(null, '', '?equip=' + id + (EMBED ? '&embed=1' : '')); } catch (e) { /* not on a web page */ }
   refresh();
   renderEquipment();
@@ -4564,9 +4612,10 @@ function leaveEquipment() {
 function resetEquipment() {
   const id = S.equip;
   if (!id) return;
+  const restart = S.timed && tdrState() !== 'on';   // it was stopped, so its timer counts again
   S.vfd.latched = null; S.vfd.tripTries = 0;
   sbSave(id, { panel: { discOn: true, mccbOn: true, fuseOk: [true, true, true], cptFuseOk: [true, true], bmsRun: true, ...(RELAY_CABINETS.includes(id) ? { rlyOk: { cr1: true, cr2: true, cr3: true }, hpsOk: true } : {}) }, mode: 'AUTO', handHz: 45 });
-  openEquipment(id);
+  openEquipment(id, false, restart);
 }
 
 /* What has to be true for this motor to run, in the order a tech would check it.
@@ -4638,10 +4687,9 @@ function equipChecklist() {
         : S.relayed && !has('cr1') ? ['Put run relay CR1 back. Its contact carries the run command to the drive.', 'If HAND works and AUTO doesn\'t, look at the run relay and the BMS output.']
         : S.relayed && !S.rlyOk.cr1 ? ['Replace run relay CR1. The BMS is sending 24V to its coil, but it isn\'t pulling in.', 'If HAND works and AUTO doesn\'t, measure the run relay: 24V on the coil and 24V across the contact means it\'s bad.']
         : !o.runCmd && (!S.relayed || (V.mode === 'AUTO' && !waiting)) ? ['The run command isn\'t reaching DI1. Check the wiring from the drive\'s +24V through the BMS relay back to DI1.', 'Measure 24VDC at DI1 to COM with the BMS calling. No voltage means the relay or the wiring.']
-        : V.autoHz <= 0 ? [`The plant isn't asking for any speed right now. ${E.downstream}`, 'A drive in AUTO at 0 Hz is often just waiting for the sequence. Look at what the plant is doing before you change anything.']
         : null;
       // Worked out in every mode, so the plant page knows it when someone presses AUTO. Waiting for a speed isn't a missing command.
-      L.runCmd = !why || (!!o.runCmd && S.bmsRun && V.autoHz <= 0);
+      L.runCmd = !why;
       L.handCmd = !S.relayed || (!startWhy && S.psuOn);
       if (S.relayed && V.mode === 'HAND') add(L.handCmd, 'The HAND command reaches the drive', startWhy ? startWhy[0] : 'The door switch has no 24V to send. Check the control transformer, its fuses and the 24V supply.', startWhy ? startWhy[1] : 'If HAND and AUTO are both dead, check control power first.', true, 'The HAND command isn\'t reaching the drive');
       if (waiting) add(false, 'Start timer TR1 has finished', `TR1 is counting down. The ${S.safety.noun} starts in ${tdrLeft()} s.`, 'A fan that sits still after a start command may just be waiting on its timer.', false);
@@ -4684,11 +4732,12 @@ function renderEquipment() {
   h += stops.length
     ? `<div class="equip-state bad"><b>⛔ The ${midName(E.name)} can't run.</b> ${stops.length === 1 ? 'One thing is' : stops.length + ' things are'} stopping it. Start with the first one:</div>`
     : S.motorRunning ? `<div class="equip-state ok"><b>✅ The ${midName(E.name)} is running</b> at ${S.vfd.out ? S.vfd.out.hz.toFixed(1) : '60.0'} Hz.</div>`
-    : `<div class="equip-state ok"><b>✅ Ready to run.</b> Nothing in the cabinet is stopping it.</div>`;
+    : `<div class="equip-state ok"><b>✅ Ready to run.</b> Nothing in the cabinet is stopping it.${S.vfd.mode === 'AUTO' && S.vfd.autoHz <= 0 ? ' It\'s standing by until the plant calls for it.' : ''}</div>`;
   const first = stops[0] || recs[0];
-  if (first) h += `<div class="equip-fix"><b>${first.block ? 'What to fix' : 'Recommended'}:</b> ${first.why}<div class="equip-field"><b>In the field:</b> ${first.field}</div></div>`;
+  if (first) h += `<div class="equip-fix"><b>${first.block ? 'What to fix' : 'Recommended'}:</b> ${first.why}<div class="equip-field"><b>In the field:</b> ${first.field}</div>${first.block ? `<div class="equip-field">${SB_START}</div>` : ''}</div>`;
   h += '<ol class="step-list equip-list">' + L.map(x => `<li class="${x.ok ? 'done' : x === first ? 'now' : ''}${!x.ok && !x.block ? ' rec' : ''}">${x.label}${!x.ok && !x.block ? ' <i>(recommended)</i>' : ''}</li>`).join('') + '</ol>';
-  if (plant && plant.status) h += `<div class="equip-plant ${plant.cls || ''}"><b>On the ${E.plantName}:</b> ${plant.status}</div>`;
+  // On its own, this page can't tell if the plant page is open, so a stopped motor hides what the plant last said
+  if (plant && plant.status && (EMBED || !stops.length)) h += `<div class="equip-plant ${plant.cls || ''}"><b>${EMBED ? 'On the' : 'Last seen on the'} ${E.plantName}:</b> ${plant.status}</div>`;
   h += `<div class="equip-field">${E.downstream}</div>`;
   h += `<div class="lesson-tools"><button onclick="openCabParams()">⚙️ Drive parameters</button><button onclick="resetEquipment()">↺ Put it back to normal</button><button class="no-embed" onclick="leaveEquipment()">✕ Leave this cabinet</button></div>`;
   v.innerHTML = h;
@@ -4709,6 +4758,8 @@ addEventListener('storage', e => {
   let changed = false;
   if (S.vfd.latched && sbOffPressed(e, S.equip)) { S.vfd.latched = null; S.vfd.tripTries = 0; changed = true; }   // OFF on the plant page resets a fault here too
   if ((r.resets || 0) !== (S.vfd.resets || 0)) { S.vfd.resets = r.resets || 0; S.vfd.latched = null; S.vfd.tripTries = 0; changed = true; }
+  const prm = JSON.stringify(r.params || {});
+  if (prm !== S.vfd.prm) { S.vfd.prm = prm; changed = true; }   // a drive setting changed on the plant page
   const ts = S.timed && (r.panel || {}).tdrSec;
   if (ts && ts !== S.tdr.sec) { S.tdr.sec = ts; changed = true; }
   if (r.mode && r.mode !== S.vfd.mode) { S.vfd.mode = r.mode; changed = true; }

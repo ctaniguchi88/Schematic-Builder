@@ -6,13 +6,15 @@ An interactive HVAC/electrical trainer: a 480V control cabinet with a multimeter
 
 ## Running
 
-Plain HTML, CSS and JavaScript. There is no build step, package manager, linter or test suite. Open a page directly, or serve the folder:
+Plain HTML, CSS and JavaScript. There is no build step, package manager or linter. The saved checks are in `checks/`. Open a page directly, or serve the folder:
 
 ```bash
 python3 -m http.server 8000
 ```
 
 The site is published on GitHub Pages, so keep paths relative.
+
+Run the saved checks before every merge: serve the folder and open `/checks/?run=all`. It takes about 40 seconds and prints what failed. The parts run side by side on their own `*.localhost` addresses, so saved work is left alone. Every bug found in a review or in use gets a check there, so it can't come back.
 
 To check a change, drive the pages in a browser. The plant pages expose hooks for this on `window`: `_S`, `_DRIVE`, `_W` (weather), `_LIVE`, `_vfdRead`, `_ALARMS`, `settle(seconds)` (run the plant ahead), `_plant()` and `_DYN` (chiller) or `_sim()` and `_dyn()` (boiler). `index.html` runs at top-level script scope, so `S`, `solved`, `refresh()`, `loadCabinet()` etc. can be used directly from the console.
 
@@ -30,6 +32,8 @@ Classic scripts, no modules, so load order matters: `equipment.js`, then `live.j
 
 ### Cabinet (`index.html`)
 
+Messages about something the learner did go through `showNote()`, which holds them until the next action.
+
 Handlers change the state object `S`, then call `refresh()`, which rebuilds everything: `buildWires()` → `solve()` → render → meter evaluation.
 
 - `PARTS` defines each part's slot, terminals (`lugs`), clickable zones and SVG `draw(S)`. Terminals are addressed as `part.pin`, such as `mccb.T1`; `feed.*` is the incoming feeder.
@@ -37,14 +41,14 @@ Handlers change the state object `S`, then call `refresh()`, which rebuilds ever
 - `solve()` joins terminals into nets with union-find, assigns AC phasors and DC volts, and iterates because the coil and PLC states feed back into the nets. Loads backfeed open sides on purpose, so a meter across an open fuse reads voltage. Meter readings come from `solved`, never from hard-coded values.
 - A new part needs a `PARTS` entry, its wires in `buildWires()`, any internal switching in `buildNets()`, and its text in `PART_INFO`. The starter and VFD share one slot and exclude each other.
 - Hands-on work (fuses, parts, wires) goes through `handsOn()`, which stops it while the disconnect is ON. Send any new hands-on action through it. Handles, selectors and keypads don't need it, and lessons keep their own rules.
-- Every plant cabinet has a door (`showFront()`, `drawDoor()`). The HAND-OFF-AUTO switch is `S.vfd.mode`, and the solver works out what it powers through strip `door` (TB-D), so in these cabinets HAND needs control power and CR1 too. `cab.handCmd` tells the plant pages. `TIMED` cabinets have start timer `tr1`. The plant pages time the same delay in `startWait()`, with the default in `SB_TIMER`. RESET on the door is shared as `resets`.
+- Every plant cabinet has a door (`showFront()`, `drawDoor()`). The HAND-OFF-AUTO switch is `S.vfd.mode`, and the solver works out what it powers through strip `door` (TB-D), so in these cabinets HAND needs control power and CR1 too. `cab.handCmd` tells the plant pages. `TIMED` cabinets have start timer `tr1`. The plant pages time the same delay in `startWait()`, with the default in `SB_TIMER`. Both read one shared start time, `tdrAt` (`sbTimerStart()`), written once per start. A count in progress is `starting(d)`, a normal start and never a fault. `cab.runCmd` is false only for a real wiring, power or BMS cause, never because the plant is asking for 0 Hz. RESET on the door is shared as `resets`.
 - Every plant cabinet has control relays, and `SAFETIES` says which safety switch each one has (`none` for the lab exhaust fan, which has no CR3). The templates have no relays. Inside the code the switch is always the part `hps`. `setRelays()` swaps in the extra drive and BMS terminals and the shorter ground bus, so call it with the cabinet empty. `S.rlyOk` and `S.hpsOk` are saved in `panel`.
 - Clicking a wire follows it: `S.trace` holds its two terminals (`wireKey()`), and `drawWires()` dims the rest. `wireNote()` explains it, so a new wire in `buildWires()` needs its text there. It is off in clamp mode and in Wire it yourself.
 - `LESSONS` steps advance when their `tick` passes; `globalDangers()` raises the safety mistakes defined in `CONSEQ`.
 
 ### Plant pages
 
-`step(dt)` moves the plant forward in time and keeps its state in `DYN` (temperatures, flows, trips). `plant()` (chiller) or `sim()` (boiler) turns that into status and readings, and `draw()` rebuilds the SVG and panels. Between redraws `simTick()` updates the numbers wrapped in `lv()`/`lvt()`. `alarmDefs()` lists the alarms. A trip stays latched until `resetBlock()` returns nothing and the learner resets it, and `keepTrip()` holds it in `sessionStorage` through a refresh. On the chiller, AUTO pumps and the fan run only while `calls(id)` is true: the call drops `POST_RUN` seconds after the chiller stops, at once for a pump whose lost flow caused the trip, and never for the chilled water pump on a freeze trip. So `resetBlock()` checks whether the pump is able to run, not whether flow is proven. Reset sits on the drawing (`showReset()`), never in the alarm list.
+`step(dt)` moves the plant forward in time and keeps its state in `DYN` (temperatures, flows, trips). `plant()` (chiller) or `sim()` (boiler) turns that into status and readings, and `draw()` rebuilds the SVG and panels. Between redraws `simTick()` updates the numbers wrapped in `lv()`/`lvt()`. `alarmDefs()` lists the alarms. `withAlarm()` keeps the status line from saying all is well while one is active. A trip stays latched until `resetBlock()` returns nothing and the learner resets it, and `keepTrip()` holds it in `sessionStorage` through a refresh. On the chiller, AUTO pumps and the fan run only while `calls(id)` is true: the call drops `POST_RUN` seconds after the chiller stops, at once for a pump whose lost flow caused the trip, and never for the chilled water pump on a freeze trip. So `resetBlock()` checks whether the pump is able to run, not whether flow is proven. Reset sits on the drawing (`showReset()`), never in the alarm list.
 
 ### How cabinets and plants connect
 
@@ -81,6 +85,7 @@ On the building page, a trip and the safety switch in that fan's cabinet are the
 - On a full-size screen, use the empty space: the plant drawing is big enough to read at a glance. The cabinet starts folded to a tab on the left edge on every plant page (`cabStart()` in `live.js`), at the owner's request. The tab bounces briefly when the page opens, then stays still. Drive keypads are one compact row each. On a phone, the drawing comes first.
 - Every cabinet is wired to and runs the equipment it serves. Pulling a device shows its effect on the plant.
 - When a learner is stuck, say what's missing and why it matters on the job.
+- Lists of things to check carry the `SB_START` line: start with these, and real equipment can have other problems.
 - Parameter names and numbers follow ABB's ACH580 manual, but the defaults are this trainer's own typical values. Plant numbers are for generic equipment, not one maker's.
 - Update `README.md` when a feature changes.
 

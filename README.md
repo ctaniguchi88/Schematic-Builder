@@ -102,7 +102,7 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 Each plant cabinet has relays, and a safety switch that fits its equipment.
 - **Cabinet front:** press **🚪 Cabinet front** above the cabinet to see the closed door. It has a HAND-OFF-AUTO switch, POWER, RUNNING and DRIVE FAULT lights, and a RESET button, all wired to strip TB-D inside. The switch and the drive keypads always agree.
 - **CR1, run relay (24VDC coil):** the door switch powers it in HAND and BMS output DO1 powers it in AUTO. Its contact gives the drive its run command.
-- **TR1, start timer (AHU-1 and the lab supply fan):** an on-delay timer ahead of CR1. It waits 10 seconds after a start command, in HAND or AUTO, so the outdoor air damper has time to open. Click its dial to change the delay. It never delays a stop or a safety.
+- **TR1, start timer (AHU-1 and the lab supply fan):** an on-delay timer ahead of CR1. It waits 10 seconds after a start command, in HAND or AUTO, so the outdoor air damper has time to open. The delay is shortened here: a real damper often takes 30 to 150 seconds to open. The plant page shows the fan as STARTING while it counts. Click its dial to change the delay. It never delays a stop or a safety.
 - **CR2, running relay (24VDC coil):** the drive powers it while it runs, and its contact tells BMS input DI1.
 - **CR3, safety shutdown relay (120VAC coil):** held in through the safety switch. If it drops out, the drive stops, even in HAND.
 
@@ -166,6 +166,9 @@ The chiller, boiler and building pages work the same way.
 - Temperatures and pressures are typical values (180/160°F hot water, about 2 psi steam) for an existing building with a non-condensing boiler. New California systems run much cooler.
 - **Outdoor temperature:** use your local weather or set your own. The heating load falls as it warms up. The hot water supply follows an outdoor reset schedule, 180°F on a 35°F design morning down to 155°F at 60°F. The firing rate and blower speed follow the load, the burner fires at 25% and cycles below that (4:1 turndown), and above 65°F the BMS holds the boiler off (warm weather shutdown).
 - **Live readings:** firing rate, gas input and heat output (MBH), stack temperature, flow and steam flow move the same way as on the chiller page. The numbers are for a generic 3,000 MBH boiler.
+
+## Saved checks
+`checks/` drives every page and compares what the motors do with what the trainer says. Serve the folder and open `/checks/?run=all`. Run it before publishing a change.
 
 ## Copyright
 © 2026 Carlo Taniguchi. All rights reserved. This is not open source. See [LICENSE](LICENSE).

@@ -63,8 +63,15 @@ function sbSave(id, patch) {
   }
   return all[id];
 }
+// Goes with every list of things to check
+const SB_START = '<b>Start with these.</b> They\'re the common causes. Real equipment can have other problems this trainer doesn\'t show, so keep testing until you find the cause.';
 // Cabinets with a start timer, TR1, and its usual delay in seconds
 const SB_TIMER = { ahufan: 10, labsf: 10 };
+// When that timer started counting. The cabinet and the plant page share it, so both show the same count.
+// It's saved once per start and cleared when the start command drops.
+function sbTimerAt(id, sec) { const at = sbGet(id).tdrAt || 0, gone = Date.now() - at; return at && gone >= 0 && gone < sec * 1000 ? at : 0; }
+function sbTimerStart(id, sec) { let at = sbTimerAt(id, sec); if (!at) { at = Date.now(); sbSave(id, { tdrAt: at }); } return at; }
+function sbTimerClear(id) { if (sbGet(id).tdrAt) sbSave(id, { tdrAt: 0 }); }
 // A drive's HAND, OFF or AUTO pressed on a plant page. OFF also resets the drive's fault. Its cabinet may not
 // be open to do that itself, so clear here what the keypad clears. An open cabinet checks again and saves what it finds.
 function sbDriveMode(id, mode, handHz) {
