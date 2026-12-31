@@ -25,7 +25,7 @@ Classic scripts, no modules, so load order matters: `equipment.js`, then `live.j
 - `equipment.js`: `SB_EQUIPMENT`, drive parameters (`SB_PARAMS`, ABB ACH580 numbering) and their menu, and the shared `localStorage` helpers.
 - `live.js`: easing readings, the weather panel, tooltip placement and the embedded cabinet frame.
 - `windows.js`: `sbWindows()`, the movable windows on the plant pages.
-- `forecast.js`: `WX`, the local weather, freeze strip and checklist on all three pages. A plant page sets `WX.plant` in `weatherBar()` and calls `WX.manual()` when the learner sets the weather. Nothing shows in an embedded cabinet. `WX.practice(true)` tries it with a made-up freeze. Old or missing weather must never look like an all-clear.
+- `forecast.js`: `WX`, the local weather, freeze and heat strips, and checklists (`WX_KINDS`) on all three pages. A plant page sets `WX.plant` in `weatherBar()` and calls `WX.manual()` when the learner sets the weather. Nothing shows in an embedded cabinet. `WX.practice('freeze')` and `WX.practice('heat')` try it with made-up weather. Old or missing weather must never look like an all-clear.
 
 ### Cabinet (`index.html`)
 

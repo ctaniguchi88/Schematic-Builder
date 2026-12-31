@@ -1,8 +1,8 @@
 /* =====================================================================
-   LOCAL WEATHER AND FREEZE REMINDERS (shared by every page)
+   LOCAL WEATHER, FREEZE AND HEAT REMINDERS (shared by every page)
    Set a location once and all three pages show its weather. The plants
-   can run on it, and when freezing weather is forecast a strip across
-   the top says when, how cold, and which systems to check.
+   can run on it, and when freezing weather or high heat is forecast a
+   strip across the top says when, how bad, and which systems to check.
 
    Weather comes from Open-Meteo (open-meteo.com, CC BY 4.0). It's free
    for non-commercial use and needs no account. Only the search text and
@@ -12,7 +12,9 @@
    A plant page sets WX.plant = { page, min, max, apply(oat, wb), note }.
    The cabinet page has no plant, and an embedded cabinet shows nothing.
    ===================================================================== */
-const WX_FREEZE = 32, WX_NEAR = 36, WX_FRESH = 15 * 60e3, WX_OLD = 6 * 3600e3, WX_KEEP = 14 * 864e5;
+/* High heat starts at 95°F, where California's high-heat rules begin and the chiller page's design day sits,
+   or at a heat index of 103°F, where the National Weather Service chart turns to Danger. */
+const WX_FREEZE = 32, WX_NEAR = 36, WX_HOT = 95, WX_FEELS = 103, WX_WARM = 90, WX_FRESH = 15 * 60e3, WX_OLD = 6 * 3600e3, WX_KEEP = 14 * 864e5;
 
 /* What to check. run: keeping it in service through the freeze. down: taking it out of service.
    Typical checks from manufacturer cold-weather guidance; the site's own procedure comes first. */
@@ -69,6 +71,60 @@ const WX_SYSTEMS = [
   ], down: null }
 ];
 
+/* Getting ready for high heat. Same layout, with nothing to shut down. */
+const WX_HEAT = [
+  { id: 'h-tower', icon: '💦', name: 'Cooling tower and condenser water', run: [
+    ['Compare the forecast wet bulb with the tower\'s design wet bulb', 'Above design, the water comes back warmer and the chiller\'s head pressure climbs.'],
+    ['Clean the strainers and check the spray nozzles for clogs', 'Lost flow shows up first on the hottest day.'],
+    ['Check that every tower fan reaches full speed', 'Check belts, gearbox oil and vibration while you\'re there.'],
+    ['Check the makeup water, float and bleed', 'The tower evaporates more water in the heat.'],
+    ['Check the water treatment and biocide with your treatment company', 'Warm water grows bacteria faster, Legionella included.']
+  ] },
+  { id: 'h-chiller', icon: '❄️', name: 'Chillers and chilled water', run: [
+    ['Compare head pressure and condenser approach with the clean-tube log', 'If they\'re creeping up, look for dirty tubes, low flow or a tower that can\'t keep up.'],
+    ['Prove the standby chiller and pumps start', 'Find out before the hottest afternoon.'],
+    ['Check refrigerant and oil levels, and clear up open alarms', ''],
+    ['Know which loads to shed first if you run out of cooling', 'Labs and critical rooms usually go last.'],
+    ['If it trips on high pressure, find out why before you reset it', 'Never raise or jumper the cutout.']
+  ] },
+  { id: 'h-air', icon: '💨', name: 'Air handlers and room cooling', run: [
+    ['Change dirty filters and check that the cooling coils are clean', ''],
+    ['Check that the outdoor air dampers go to minimum in the heat', 'A stuck economizer brings in the hottest air of the day.'],
+    ['Check that the chilled water valves open all the way', ''],
+    ['Check belts and clear the condensate drains', 'A plugged drain floods when the coil runs hard.'],
+    ['Start cooling earlier in the day if your schedule allows', 'It\'s easier to hold a cool building than to catch up.']
+  ] },
+  { id: 'h-elec', icon: '⚡', name: 'Drives and electrical rooms', run: [
+    ['Clean the drive cabinet filters and check the cooling fans', 'Turn off and lock out before you open a cabinet.'],
+    ['Keep the air around the drives at 104°F (40°C) or cooler', 'Above that, many drives can\'t carry their full current. Check the manual for yours.'],
+    ['Check the cooling in the electrical and server rooms', ''],
+    ['Check for hot connections under load', 'An infrared scan, by a qualified person in the right PPE.']
+  ] },
+  { id: 'h-boiler', icon: '🔥', name: 'Boilers and hot water', run: [
+    ['Check that warm weather shutdown is holding the heating boiler off', 'Unless the building needs reheat or hot water.'],
+    ['Check boiler room ventilation', 'Never cover the combustion air openings.']
+  ] },
+  { id: 'h-crew', icon: '🧑‍🔧', name: 'Your crew', run: [
+    ['Do roof and boiler room work early in the morning', ''],
+    ['Set up drinking water, shade and cool-down breaks', 'California requires shade above 80°F outdoors and has indoor heat rules from 82°F. Check the rules where you work.'],
+    ['Pair people up, and ease in anyone new to the heat', 'Most trouble comes in the first days on a hot job.'],
+    ['Know the signs of heat stroke: confusion, passing out, very hot skin', 'Call 911, move them somewhere cool and cool them with water right away.']
+  ] }
+];
+const WX_KINDS = {
+  freeze: { icon: '❄️', tab: 'Freeze', list: 'Freeze checklist', systems: WX_SYSTEMS, prep: 'FREEZE PREP', demo: 'Practice a freeze', top: { chiller: ['tower', 'coils', 'chiller'], boiler: ['boiler'] } },
+  heat: { icon: '🌡️', tab: 'Heat', list: 'Heat checklist', systems: WX_HEAT, prep: 'HEAT PREP', demo: 'Practice a heat wave', top: { boiler: ['h-boiler', 'h-elec'] } }
+};
+// National Weather Service heat index, from °F and % relative humidity
+function wxHeatIndex(T, R) {
+  const simple = 0.5 * (T + 61 + (T - 68) * 1.2 + R * 0.094);
+  if ((simple + T) / 2 < 80) return Math.round((simple + T) / 2);
+  let h = -42.379 + 2.04901523 * T + 10.14333127 * R - 0.22475541 * T * R - 0.00683783 * T * T - 0.05481717 * R * R + 0.00122874 * T * T * R + 0.00085282 * T * R * R - 0.00000199 * T * T * R * R;
+  if (R < 13 && T >= 80 && T <= 112) h -= (13 - R) / 4 * Math.sqrt((17 - Math.abs(T - 95)) / 17);
+  else if (R > 85 && T >= 80 && T <= 87) h += (R - 85) / 10 * (87 - T) / 5;
+  return Math.round(h);
+}
+
 const WX = (() => {
   const KEY = 'sb-local-weather', FOLLOW = 'sb-wx-follow', PREP = 'sb-freeze-prep', DEMO = 'sb-freeze-practice';
   const read = (k, d, s = localStorage) => { try { return JSON.parse(s.getItem(k)) || d; } catch (e) { return d; } };
@@ -76,19 +132,22 @@ const WX = (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const embedded = new URLSearchParams(location.search).get('embed') === '1';
   let L = read(KEY, {}), busy = false, failed = false, view = 'main', found = null, msg = '', dlg = null, chip = null, strip = null;
-  const practice = () => !!read(DEMO, null, sessionStorage);
+  let kind = null, drawn = null;   // which checklist is open: 'freeze' or 'heat'
+  const practice = () => { const p = read(DEMO, null, sessionStorage); return p ? (p === 'heat' ? 'heat' : 'freeze') : ''; };
 
   /* ---------- Data ---------- */
-  // A made-up week for practice: mild today, then two hard nights
+  // A made-up week for practice: mild today, then two hard nights, or three hot afternoons
   function practiceData() {
     const at = Date.now(), t0 = Math.floor(at / 3600e3) * 3600e3, off = -new Date().getTimezoneOffset() * 60e3;
-    const lows = [44, 36, 24, 19, 29, 38, 42], highs = [55, 47, 38, 31, 40, 50, 54];
+    const hot = practice() === 'heat';
+    const lows = hot ? [66, 70, 75, 79, 77, 70, 66] : [44, 36, 24, 19, 29, 38, 42], highs = hot ? [84, 91, 99, 106, 103, 92, 86] : [55, 47, 38, 31, 40, 50, 54];
     const d0 = Math.floor((t0 + off) / 864e5), temp = [];
     for (let i = 0; i < 168; i++) {
       const l = t0 + off + i * 3600e3, d = Math.min(6, Math.floor(l / 864e5) - d0), h = (l % 864e5) / 3600e3;
       temp.push(Math.round((lows[d] + highs[d]) / 2 + (highs[d] - lows[d]) / 2 * Math.cos((h - 16) / 24 * 2 * Math.PI)));   // coldest at 4 AM
     }
-    return { at, off, t0, temp, now: { oat: temp[0], wb: temp[0] - 4, wind: 8 } };
+    const feels = temp.map(f => hot ? wxHeatIndex(f, Math.max(24, 150 - f * 1.2)) : f), wbs = temp.map(f => hot ? Math.round(62 + (f - 66) * 0.35) : f - 4);
+    return { at, off, t0, temp, feels, wbs, now: { oat: temp[0], feels: feels[0], wb: wbs[0], wind: 8 } };
   }
   const data = () => practice() ? practiceData() : L.data || null;
   const place = () => practice() ? 'Practice forecast' : L.place ? L.place.name : '';
@@ -96,15 +155,16 @@ const WX = (() => {
 
   async function refresh(force) {
     if (!L.place || busy || embedded) return;
-    if (!force && L.data && Date.now() - L.data.at < WX_FRESH) return;
+    if (!force && L.data && L.data.feels && Date.now() - L.data.at < WX_FRESH) return;
     busy = true;
     const p = L.place;
     try {
-      const j = await get(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,wet_bulb_temperature_2m,wind_speed_10m&hourly=temperature_2m&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=auto&forecast_days=7`);
+      const j = await get(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,relative_humidity_2m,wet_bulb_temperature_2m,wind_speed_10m&hourly=temperature_2m,relative_humidity_2m,wet_bulb_temperature_2m&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=auto&forecast_days=7`);
       const temp = j.hourly.temperature_2m, c = j.current;
       if (typeof c.temperature_2m !== 'number' || !temp || temp.length < 48) throw new Error('no data');
+      const rh = j.hourly.relative_humidity_2m || [], feel = (f, r) => typeof f === 'number' && typeof r === 'number' ? wxHeatIndex(f, r) : f;
       if (L.place === p) {
-        L.data = { at: Date.now(), off: j.utc_offset_seconds * 1000, t0: j.hourly.time[0] * 1000, temp, now: { oat: Math.round(c.temperature_2m), wb: Math.round(typeof c.wet_bulb_temperature_2m === 'number' ? c.wet_bulb_temperature_2m : c.temperature_2m), wind: Math.round(c.wind_speed_10m || 0) } };
+        L.data = { at: Date.now(), off: j.utc_offset_seconds * 1000, t0: j.hourly.time[0] * 1000, temp, feels: temp.map((f, i) => feel(f, rh[i])), wbs: j.hourly.wet_bulb_temperature_2m || [], now: { oat: Math.round(c.temperature_2m), feels: Math.round(feel(c.temperature_2m, c.relative_humidity_2m)), wb: Math.round(typeof c.wet_bulb_temperature_2m === 'number' ? c.wet_bulb_temperature_2m : c.temperature_2m), wind: Math.round(c.wind_speed_10m || 0) } };
         write(KEY, L);
       }
       failed = false;
@@ -118,8 +178,10 @@ const WX = (() => {
   const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const hour = (d, t) => { const h = local(d, t).getUTCHours(); return (h % 12 || 12) + (h < 12 ? ' AM' : ' PM'); };
   const when = (d, t) => DAY[local(d, t).getUTCDay()] + ' ' + hour(d, t);
-  function outlook(d = data()) {
+  const isHot = (f, feels) => f >= WX_HOT || feels >= WX_FEELS;
+  function outlook(k = 'freeze', d = data()) {
     if (!d) return null;
+    if (k === 'heat') return heatOutlook(d);
     const now = Date.now(), from = Math.max(0, Math.floor((now - d.t0) / 3600e3)), hrs = [];
     for (let i = from; i < d.temp.length; i++) if (typeof d.temp[i] === 'number') hrs.push({ t: d.t0 + i * 3600e3, f: d.temp[i] });
     const old = now - d.at > WX_OLD || hrs.length < 24;
@@ -130,9 +192,32 @@ const WX = (() => {
     const lead = first.t - now, hours = hrs.filter(h => h.f <= WX_FREEZE).length;
     return { old, low, first, hours, lead, stage: lead <= 3600e3 ? 'now' : lead <= 48 * 3600e3 ? 'soon' : 'ahead' };
   }
+  function heatOutlook(d) {
+    const now = Date.now(), from = Math.max(0, Math.floor((now - d.t0) / 3600e3)), F = d.feels || [], B = d.wbs || [], hrs = [];
+    for (let i = from; i < d.temp.length; i++) if (typeof d.temp[i] === 'number') hrs.push({ t: d.t0 + i * 3600e3, f: d.temp[i], feels: typeof F[i] === 'number' ? F[i] : d.temp[i], wb: typeof B[i] === 'number' ? B[i] : -99 });
+    const old = now - d.at > WX_OLD || hrs.length < 24;
+    if (!hrs.length) return { old: true, stage: 'none' };
+    if (!old) hrs[0] = { ...hrs[0], f: Math.max(hrs[0].f, d.now.oat), feels: Math.max(hrs[0].feels, d.now.feels || d.now.oat) };
+    const top = key => hrs.reduce((a, b) => b[key] > a[key] ? b : a), high = top('f'), feels = top('feels'), wet = top('wb');
+    const hot = hrs.filter(h => isHot(h.f, h.feels)), first = hot[0], base = { old, high, feels, wet: wet.wb > -99 ? wet : null };
+    if (!first) return { ...base, stage: high.f >= WX_WARM ? 'near' : 'none' };
+    const lead = first.t - now;
+    return { ...base, first, hours: hot.length, lead, stage: lead <= 3600e3 ? 'now' : lead <= 48 * 3600e3 ? 'soon' : 'ahead' };
+  }
   const lead = o => o.lead <= 3600e3 ? 'now' : o.lead < 36 * 3600e3 ? `in about ${Math.round(o.lead / 3600e3)} hours` : `in about ${Math.round(o.lead / 864e5)} days`;
-  const isFreeze = o => !!o && ['now', 'soon', 'ahead'].includes(o.stage);
+  const isOn = o => !!o && ['now', 'soon', 'ahead'].includes(o.stage);
+  // What's coming, soonest first. A mountain or desert week can have both.
+  const active = () => ['freeze', 'heat'].map(k => ({ k, o: outlook(k) })).filter(x => isOn(x.o)).sort((a, b) => a.o.lead - b.o.lead);
+  function mainKind() {
+    const a = active()[0], d = data();
+    return practice() || (a ? a.k : d && d.now.oat >= 65 ? 'heat' : 'freeze');
+  }
+  const showing = () => kind || mainKind();
   function headline(d, o) {
+    if (o.high) {
+      const h = Math.round(o.high.f), f = Math.round(o.feels.feels), top = `High of ${h}°F ${when(d, o.high.t)}${f >= h + 3 ? `. Feels as hot as ${f}°F` : ''}`;
+      return o.stage === 'now' ? `High heat is here. ${top}` : `High heat ${lead(o)}, ${when(d, o.first.t)}. ${top}`;
+    }
     const low = `${Math.round(o.low.f)}°F`;
     if (o.stage === 'now') return `Freezing weather is here. Low of ${low} ${when(d, o.low.t)}`;
     return `Freezing weather ${lead(o)}, ${when(d, o.first.t)}. Low of ${low} ${when(d, o.low.t)}`;
@@ -150,16 +235,16 @@ const WX = (() => {
   const savePrep = p => write(pkey(), p, store());
   const modeOf = (p, s) => s.down && p.mode[s.id] === 'down' ? 'down' : 'run';
   const progress = (p, s) => { const m = modeOf(p, s), n = s[m].length; return { n, done: s[m].filter((x, i) => p.done[`${s.id}.${m}.${i}`]).length }; };
-  const total = p => WX_SYSTEMS.reduce((a, s) => { const g = progress(p, s); return { n: a.n + g.n, done: a.done + g.done, left: a.left + (g.done < g.n ? 1 : 0) }; }, { n: 0, done: 0, left: 0 });
+  const total = (p, k) => WX_KINDS[k].systems.reduce((a, s) => { const g = progress(p, s); return { n: a.n + g.n, done: a.done + g.done, left: a.left + (g.done < g.n ? 1 : 0) }; }, { n: 0, done: 0, left: 0 });
   // The page you're on comes first
-  const systems = () => { const top = { chiller: ['tower', 'coils', 'chiller'], boiler: ['boiler'] }[WX.plant && WX.plant.page] || []; return [...WX_SYSTEMS].sort((a, b) => top.includes(b.id) - top.includes(a.id)); };
+  const systems = k => { const top = WX_KINDS[k].top[WX.plant && WX.plant.page] || []; return [...WX_KINDS[k].systems].sort((a, b) => top.includes(b.id) - top.includes(a.id)); };
 
   /* ---------- Running the plants on it ---------- */
   const following = () => !!(WX.plant && L.place && !practice() && read(FOLLOW, {})[WX.plant.page] !== false);
   function setFollow(on) { if (!WX.plant) return; const f = read(FOLLOW, {}); f[WX.plant.page] = on; write(FOLLOW, f); }
   const clamp = v => Math.min(WX.plant.max, Math.max(WX.plant.min, v));
   function follow() {
-    if (following() && L.data && !outlook(L.data).old) WX.plant.apply(clamp(L.data.now.oat), Math.min(L.data.now.wb, clamp(L.data.now.oat)));
+    if (following() && L.data && !outlook('freeze', L.data).old) WX.plant.apply(clamp(L.data.now.oat), Math.min(L.data.now.wb, clamp(L.data.now.oat)));
     liveButton();
   }
   function liveButton() {
@@ -174,17 +259,16 @@ const WX = (() => {
   /* ---------- Chip and strip ---------- */
   function render() {
     if (embedded || !chip) return;
-    const d = data(), o = outlook(d), p = prep(), t = total(p), fz = isFreeze(o);
-    chip.className = 'wx-chip' + (fz ? ' ' + o.stage : '');
-    const lost = L.place && !practice() && (d ? o.old : failed);   // never let old weather pass for an all-clear
-    chip.innerHTML = lost ? '⚠️ <span>Weather not updating</span>' : !d ? (L.place ? '📍 Weather…' : '📍 <span>Set local weather</span>') : `${fz ? '❄️' : '📍'} <b>${d.now.oat}°F</b> <span>${esc(place())}</span>`;
-    chip.title = d ? 'Local weather and freeze checklist' : 'Set your location for local weather and freeze reminders';
-    const snoozed = L.hide && L.hide.stage === (o && o.stage) && Date.now() < L.hide.until && !practice();
-    const show = fz && !snoozed, was = strip.innerHTML;
+    const d = data(), on = active(), p = prep(), first = on[0];
+    chip.className = 'wx-chip' + (first ? ` ${first.k} ${first.o.stage}` : '');
+    const lost = L.place && !practice() && (d ? outlook().old : failed);   // never let old weather pass for an all-clear
+    chip.innerHTML = lost ? '⚠️ <span>Weather not updating</span>' : !d ? (L.place ? '📍 Weather…' : '📍 <span>Set local weather</span>') : `${first ? WX_KINDS[first.k].icon : '📍'} <b>${d.now.oat}°F</b> <span>${esc(place())}</span>`;
+    chip.title = d ? 'Local weather, freeze and heat checklists' : 'Set your location for local weather, freeze and heat reminders';
+    const hidden = ({ k, o }) => { const h = L[k === 'heat' ? 'hideHeat' : 'hide']; return h && h.stage === o.stage && Date.now() < h.until && !practice(); };
+    const rows = on.filter(x => !hidden(x)), show = rows.length > 0, was = strip.innerHTML;
     strip.hidden = !show;
-    strip.className = 'wx-strip ' + (fz ? o.stage : '');
-    strip.innerHTML = !show ? '' : `<span class="wx-say">❄️ ${practice() ? '<b class="wx-prac">PRACTICE</b> ' : ''}<b>${headline(d, o)}.</b> ${o.old ? 'This forecast is old. ' : ''}${t.left ? `${t.left} of ${WX_SYSTEMS.length} systems still need checking.` : 'Every system is checked.'}</span>
-      <span class="wx-acts"><button onclick="WX.open()">${t.left ? 'What to check' : 'See the list'}</button>${practice() ? '<button onclick="WX.practice(false)">End practice</button>' : '<button onclick="WX.snooze()" title="Comes back in 12 hours, or sooner if the freeze gets closer">Hide for now</button>'}</span>`;
+    strip.innerHTML = rows.map(({ k, o }) => { const t = total(p, k); return `<div class="wx-strip ${k} ${o.stage}"><span class="wx-say">${WX_KINDS[k].icon} ${practice() ? '<b class="wx-prac">PRACTICE</b> ' : ''}<b>${headline(d, o)}.</b> ${o.old ? 'This forecast is old. ' : ''}${t.left ? `${t.left} of ${WX_KINDS[k].systems.length} areas still need checking.` : 'Everything is checked.'}</span>
+      <span class="wx-acts"><button onclick="WX.open('main','${k}')">${t.left ? 'What to check' : 'See the list'}</button>${practice() ? '<button onclick="WX.practice(false)">End practice</button>' : `<button onclick="WX.snooze('${k}')" title="Comes back in 12 hours, or sooner as it gets closer">Hide for now</button>`}</span></div>`; }).join('');
     if (!!was !== show || strip.offsetHeight !== render.h) { render.h = strip.offsetHeight; dispatchEvent(new Event('resize')); }   // the page fits its windows under the strip
     if (dlg && dlg.open && !dlg.contains(document.activeElement && document.activeElement.matches('input') ? document.activeElement : null)) body();
     liveButton();
@@ -193,7 +277,7 @@ const WX = (() => {
   /* ---------- Window ---------- */
   function days(d) {
     const by = [];
-    d.temp.forEach((f, i) => { if (typeof f !== 'number') return; const t = d.t0 + i * 3600e3, k = Math.floor((t + d.off) / 864e5); const x = by.find(y => y.k === k) || (by.push({ k, t, lo: f, hi: f }), by[by.length - 1]); x.lo = Math.min(x.lo, f); x.hi = Math.max(x.hi, f); });
+    d.temp.forEach((f, i) => { if (typeof f !== 'number') return; const t = d.t0 + i * 3600e3, k = Math.floor((t + d.off) / 864e5); const x = by.find(y => y.k === k) || (by.push({ k, t, lo: f, hi: f }), by[by.length - 1]); x.lo = Math.min(x.lo, f); x.hi = Math.max(x.hi, f); if (isHot(f, (d.feels || [])[i])) x.hot = true; });
     return by.filter(x => x.k >= Math.floor((Date.now() + d.off) / 864e5)).slice(0, 7);
   }
   const ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 2 ? 'just now' : m < 90 ? m + ' min ago' : Math.round(m / 60) + ' hours ago'; };
@@ -203,42 +287,46 @@ const WX = (() => {
       ${msg ? `<p class="wx-msg" role="status">${esc(msg)}</p>` : ''}
       ${found ? `<div class="wx-hits">${found.map((r, i) => `<button onclick="WX.pick(${i})">${esc(r.label)}</button>`).join('')}</div>` : ''}
       <p class="wx-small">Your location is saved in this browser. It's sent only to Open-Meteo, the weather service, and rounded to about a kilometer.</p>
-      ${L.place ? '<div class="wx-row2"><button onclick="WX.show(\'main\')">← Back</button><button onclick="WX.forget()">Remove my location</button></div>' : '<p class="wx-small">No location yet? <button class="wx-link" onclick="WX.practice(true)">Practice with a made-up freeze</button></p>'}`;
+      ${L.place ? '<div class="wx-row2"><button onclick="WX.show(\'main\')">← Back</button><button onclick="WX.forget()">Remove my location</button></div>' : '<p class="wx-small">No location yet? <button class="wx-link" onclick="WX.practice(true)">Practice a freeze</button> or <button class="wx-link" onclick="WX.practice(\'heat\')">practice a heat wave</button></p>'}`;
   }
   function mainHTML() {
     const d = data();
-    if (!d) return `<p class="wx-msg">${failed ? 'Couldn\'t reach the weather service, so there\'s no forecast and no freeze reminder. Check the internet connection.' : 'Getting the weather…'}</p><div class="wx-row2"><button onclick="WX.refresh(true)">Try again</button><button onclick="WX.show('setup')">Change location</button></div>`;
-    const o = outlook(d), p = prep(), fz = isFreeze(o);
-    const verdict = fz ? `<b>${headline(d, o)}.</b> About ${o.hours} hours at or below freezing in the next 7 days.${o.stage === 'ahead' ? ' It\'s a few days out, so check the forecast again before you commit people.' : ''}`
-      : o.old ? '<b>This forecast is too old to trust.</b> Check another source for freezing weather.'
+    if (!d) return `<p class="wx-msg">${failed ? 'Couldn\'t reach the weather service, so there\'s no forecast and no freeze or heat reminder. Check the internet connection.' : 'Getting the weather…'}</p><div class="wx-row2"><button onclick="WX.refresh(true)">Try again</button><button onclick="WX.show('setup')">Change location</button></div>`;
+    const k = showing(), K = WX_KINDS[k], hot = k === 'heat', o = outlook(k, d), p = prep(), fz = isOn(o);
+    const wet = hot && o.wet ? ` Highest wet bulb: ${Math.round(o.wet.wb)}°F ${when(d, o.wet.t)}.` : '';
+    const verdict = fz ? `<b>${headline(d, o)}.</b> About ${o.hours} hour${o.hours === 1 ? '' : 's'} ${hot ? 'of high heat' : 'at or below freezing'} in the next 7 days.${wet}${o.old ? " This forecast is old, so check another source." : ""}${o.stage === 'ahead' ? ' It\'s a few days out, so check the forecast again before you commit people.' : ''}`
+      : o.old ? '<b>This forecast is too old to trust.</b> Check another source for freezing weather or high heat.'
+      : hot ? `<b>No high heat in the next 7 days${o.stage === 'near' ? ', but it\'s warm' : ''}.</b> The high is ${Math.round(o.high.f)}°F ${when(d, o.high.t)}.${wet}`
       : o.stage === 'near' ? `<b>No freeze forecast, but it's close:</b> a low of ${Math.round(o.low.f)}°F ${when(d, o.low.t)}. Roofs and open areas can run colder than the forecast.`
       : `<b>No freezing weather in the next 7 days.</b> The low is ${Math.round(o.low.f)}°F ${when(d, o.low.t)}.`;
     return `<div class="wx-now"><b>${d.now.oat}°F</b><span>Wet bulb ${d.now.wb}°F<br>Wind ${d.now.wind} mph</span><span class="wx-when">${practice() ? 'Made up for practice' : `Updated ${ago(d.at)}${failed ? '. Couldn\'t reach the weather service just now' : ''}`}</span></div>
-      <div class="wx-week">${days(d).map((x, i) => `<div class="${x.lo <= WX_FREEZE ? 'cold' : ''}"><small>${i ? DAY[local(d, x.t).getUTCDay()] : 'Today'}</small><b>${Math.round(x.lo)}°</b><span>${Math.round(x.hi)}°</span></div>`).join('')}</div>
-      <p class="wx-verdict ${fz ? o.stage : o.old ? 'old' : o.stage}">${verdict}</p>
-      <h3>Freeze checklist <small id="wx-total"></small></h3>
+      <div class="wx-week">${days(d).map((x, i) => `<div class="${x.hot ? 'hot' : x.lo <= WX_FREEZE ? 'cold' : ''}"><small>${i ? DAY[local(d, x.t).getUTCDay()] : 'Today'}</small><b title="High">${Math.round(x.hi)}°</b><span title="Low">${Math.round(x.lo)}°</span></div>`).join('')}</div>
+      <div class="wx-seg" role="group" aria-label="Checklist">${Object.keys(WX_KINDS).map(x => `<button class="${x === k ? 'on' : ''}" aria-pressed="${x === k}" onclick="WX.kind('${x}')">${WX_KINDS[x].icon} ${WX_KINDS[x].tab}</button>`).join('')}</div>
+      <p class="wx-verdict ${k} ${fz ? o.stage : o.old ? 'old' : o.stage}">${verdict}</p>
+      <h3>${K.list} <small id="wx-total"></small></h3>
       <p class="wx-small">Typical checks for a plant like this one. Your site's procedure and the equipment manuals come first. Lock out before hands-on work.</p>
-      <div id="wx-list">${systems().map(s => { const m = modeOf(p, s), g = progress(p, s);
+      <div id="wx-list">${systems(k).map(s => { const m = modeOf(p, s);
         return `<details data-sys="${s.id}"><summary><span>${s.icon} ${s.name}</span><small></small></summary>
           ${s.down ? `<div class="wx-seg" role="group" aria-label="Plan for ${s.name}"><button class="${m === 'run' ? 'on' : ''}" aria-pressed="${m === 'run'}" onclick="WX.mode('${s.id}','run')">Keep it running</button><button class="${m === 'down' ? 'on' : ''}" aria-pressed="${m === 'down'}" onclick="WX.mode('${s.id}','down')">Shut it down</button></div>` : ''}
           ${s[m].map(([what, why], i) => { const k = `${s.id}.${m}.${i}`; return `<label class="wx-item"><input type="checkbox" data-k="${k}" ${p.done[k] ? 'checked' : ''}><span>${what}${why ? `<small>${why}</small>` : ''}</span></label>`; }).join('')}
           <label class="wx-who">Assigned to <input data-who="${s.id}" maxlength="60" value="${esc(p.who[s.id] || '')}" placeholder="Name or crew"></label></details>`; }).join('')}</div>
       <div class="wx-row2"><button class="go" onclick="WX.copy(this)">📋 Copy list to send out</button><button onclick="WX.clear()">Uncheck all</button></div>
-      <div class="wx-row2">${practice() ? '<button onclick="WX.practice(false)">End practice</button>' : '<button onclick="WX.show(\'setup\')">Change location</button><button onclick="WX.practice(true)">Practice a freeze</button>'}</div>
-      <p class="wx-small">The reminder shows while one of these pages is open. It doesn't send texts or emails. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Don't rely on it alone to protect a building.</p>`;
+      <div class="wx-row2">${practice() ? '<button onclick="WX.practice(false)">End practice</button>' : '<button onclick="WX.show(\'setup\')">Change location</button><button onclick="WX.practice(\'' + k + '\')">' + K.demo + '</button>'}</div>
+      <p class="wx-small">The reminder shows while one of these pages is open. It doesn't send texts or emails. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Don't rely on it alone to protect a building or a crew.</p>`;
   }
   function counts() {
-    const p = prep(), t = total(p), el = dlg.querySelector('#wx-total');
+    const p = prep(), k = showing(), t = total(p, k), el = dlg.querySelector('#wx-total');
     if (el) el.textContent = `${t.done} of ${t.n} done`;
-    dlg.querySelectorAll('details[data-sys]').forEach(x => { const g = progress(p, WX_SYSTEMS.find(s => s.id === x.dataset.sys)); x.querySelector('summary small').textContent = g.done === g.n ? '✅ Done' : `${g.done} of ${g.n}`; });
+    dlg.querySelectorAll('details[data-sys]').forEach(x => { const g = progress(p, WX_KINDS[k].systems.find(s => s.id === x.dataset.sys)); x.querySelector('summary small').textContent = g.done === g.n ? '✅ Done' : `${g.done} of ${g.n}`; });
   }
   function body() {
-    const b = dlg.querySelector('.wx-b'), top = b.scrollTop, open = [...b.querySelectorAll('details[open]')].map(x => x.dataset.sys), had = !!b.querySelector('#wx-list');
+    const b = dlg.querySelector('.wx-b'), top = b.scrollTop, open = [...b.querySelectorAll('details[open]')].map(x => x.dataset.sys), had = !!b.querySelector('#wx-list') && drawn === showing();
     const setup = view === 'setup' || (!L.place && !practice());
     dlg.querySelector('.wx-t').textContent = setup ? '📍 Set your location' : `${practice() ? '🎓' : '📍'} ${place()}`;
     b.innerHTML = setup ? setupHTML() : mainHTML();
     if (!setup && b.querySelector('#wx-list')) {
-      b.querySelectorAll('details').forEach((x, i) => { x.open = had ? open.includes(x.dataset.sys) : isFreeze(outlook()) && i === 0; });
+      drawn = showing();
+      b.querySelectorAll('details').forEach((x, i) => { x.open = had ? open.includes(x.dataset.sys) : isOn(outlook(drawn)) && i === 0; });
       counts();
     }
     b.scrollTop = top;
@@ -246,7 +334,8 @@ const WX = (() => {
 
   const api = {
     plant: null, refresh, outlook, following,
-    open(v) { view = v || 'main'; msg = ''; found = null; if (!dlg.open) dlg.showModal(); body(); dlg.querySelector('.wx-b').scrollTop = 0; refresh(); },
+    kind(k) { kind = k; body(); const b = dlg.querySelector('.wx-seg .on'); if (b) b.focus({ preventScroll: true }); },
+    open(v, k) { kind = k || null; view = v || 'main'; msg = ''; found = null; if (!dlg.open) dlg.showModal(); body(); dlg.querySelector('.wx-b').scrollTop = 0; refresh(); },
     show(v) { view = v; msg = ''; found = null; body(); dlg.querySelector('.wx-b').scrollTop = 0; },
     async search(e) {
       e.preventDefault();
@@ -272,17 +361,18 @@ const WX = (() => {
         () => { msg = 'No location shared. Type a ZIP code or city instead.'; body(); }, { timeout: 15000, maximumAge: 36e5 });
     },
     forget() { L = {}; write(KEY, L); try { localStorage.removeItem(FOLLOW); } catch (e) { /* nothing saved */ } view = 'setup'; failed = false; render(); body(); liveButton(); },
-    snooze() { const o = outlook(); L.hide = { stage: o.stage, until: Date.now() + 12 * 3600e3 }; write(KEY, L); render(); },
+    snooze(k = 'freeze') { const o = outlook(k); L[k === 'heat' ? 'hideHeat' : 'hide'] = { stage: o.stage, until: Date.now() + 12 * 3600e3 }; write(KEY, L); render(); },
     mode(id, m) { const p = prep(); p.mode[id] = m; savePrep(p); body(); render(); const b = dlg.querySelector(`details[data-sys="${id}"] .wx-seg .on`); if (b) b.focus(); },
     clear() { const p = prep(); p.done = {}; savePrep(p); body(); render(); },
-    practice(on) { if (on) write(DEMO, 1, sessionStorage); else try { sessionStorage.removeItem(DEMO); sessionStorage.removeItem(PREP + '-practice'); } catch (e) { /* nothing saved */ } view = 'main'; if (!on && !L.place) dlg.close(); render(); if (dlg.open) { body(); dlg.querySelector('.wx-b').scrollTop = 0; } follow(); },
+    practice(on) { kind = null; if (on) write(DEMO, on === 'heat' ? 'heat' : 'freeze', sessionStorage); else try { sessionStorage.removeItem(DEMO); sessionStorage.removeItem(PREP + '-practice'); } catch (e) { /* nothing saved */ } view = 'main'; if (!on && !L.place) dlg.close(); render(); if (dlg.open) { body(); dlg.querySelector('.wx-b').scrollTop = 0; } follow(); },
     // The plant pages' button, and what happens when a learner sets the weather by hand
     toggle() { if (practice()) { api.open(); return; } if (!L.place) { api.open('setup'); return; } setFollow(!following()); follow(); },
     manual() { if (following()) { setFollow(false); liveButton(); } },
     text() {
-      const d = data(), o = outlook(d), p = prep(), out = [];
-      out.push((practice() ? 'PRACTICE - NOT A REAL FORECAST\n' : '') + `FREEZE PREP: ${place()}`, isFreeze(o) ? headline(d, o) + '.' : 'No freeze in the forecast right now.', `Forecast from ${new Date(d.at).toLocaleString()}. Check it again before you go.`);
-      systems().forEach(s => { const m = modeOf(p, s); out.push('', s.name.toUpperCase() + (s.down ? (m === 'down' ? ' (shut down)' : ' (keep running)') : ''), 'Assigned to: ' + (p.who[s.id] || '________')); s[m].forEach(([w], i) => out.push(`[${p.done[`${s.id}.${m}.${i}`] ? 'x' : ' '}] ${w}`)); });
+      const d = data(), k = showing(), o = outlook(k, d), p = prep(), out = [];
+      out.push((practice() ? 'PRACTICE - NOT A REAL FORECAST\n' : '') + `${WX_KINDS[k].prep}: ${place()}`, isOn(o) ? headline(d, o) + '.' : `No ${k === 'heat' ? 'high heat' : 'freeze'} in the forecast right now.`, `Forecast from ${new Date(d.at).toLocaleString()}. Check it again before you go.`);
+      if (k === 'heat' && o.wet) out.push(`Highest wet bulb: ${Math.round(o.wet.wb)}°F ${when(d, o.wet.t)}.`);
+      systems(k).forEach(s => { const m = modeOf(p, s); out.push('', s.name.toUpperCase() + (s.down ? (m === 'down' ? ' (shut down)' : ' (keep running)') : ''), 'Assigned to: ' + (p.who[s.id] || '________')); s[m].forEach(([w], i) => out.push(`[${p.done[`${s.id}.${m}.${i}`] ? 'x' : ' '}] ${w}`)); });
       out.push('', 'Site procedure and equipment manuals come first. Lock out before hands-on work.');
       return out.join('\n');
     },
@@ -308,8 +398,10 @@ const WX = (() => {
 .wx-chip.soon,.wx-chip.now{border-color:#4fc3f7;background:#01579b}
 html[data-theme=light] .wx-chip{background:#eef0f4;color:#1b1d24;border-color:#c9ccd6}
 html[data-theme=light] .wx-chip.soon,html[data-theme=light] .wx-chip.now{background:#01579b;color:#fff}
-.wx-strip{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:7px 12px;border-radius:8px;background:#0d3c61;color:#fff;font:.82rem/1.35 'Segoe UI',Tahoma,sans-serif;box-sizing:border-box}
-.wx-strip[hidden]{display:none}.wx-strip.soon{background:#01579b}.wx-strip.now{background:#b71c1c}
+.wx-chip.heat.soon,html[data-theme=light] .wx-chip.heat.soon{border-color:#ffb74d;background:#a84300;color:#fff}.wx-chip.heat.now,html[data-theme=light] .wx-chip.heat.now{border-color:#ff8a80;background:#b71c1c;color:#fff}
+.wx-strips{flex:1 0 100%;display:grid;gap:5px}.wx-strips[hidden]{display:none}
+.wx-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:7px 12px;border-radius:8px;background:#0d3c61;color:#fff;font:.82rem/1.35 'Segoe UI',Tahoma,sans-serif;box-sizing:border-box}
+.wx-strip.soon{background:#01579b}.wx-strip.heat.ahead{background:#7a3d00}.wx-strip.heat.soon{background:#a84300}.wx-strip.now{background:#b71c1c}.wx-strip.heat button:first-child{color:#7a3d00}
 .wx-say{flex:1 1 260px}.wx-acts{display:flex;gap:6px}
 .wx-strip button{width:auto;margin:0;padding:6px 12px;min-height:32px;border-radius:7px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.12);color:#fff;font:700 .78rem 'Segoe UI',Tahoma,sans-serif;cursor:pointer;white-space:nowrap}
 .wx-strip button:first-child{background:#fff;color:#0d3c61}
@@ -334,8 +426,8 @@ html[data-theme=light] #wx-dlg{--w-bg:#fff;--w-2:#f1f3f7;--w-t:#1b1d24;--w-t2:#5
 .wx-now{display:flex;align-items:center;gap:14px}.wx-now>b{font-size:2rem;line-height:1}.wx-now span{font-size:.78rem;color:var(--w-t2)}.wx-now .wx-when{margin-left:auto;text-align:right}
 .wx-week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0}
 .wx-week div{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:8px;background:var(--w-2);border:2px solid transparent}
-.wx-week small,.wx-week span{font-size:.7rem;color:var(--w-t2)}.wx-week .cold{background:#01579b;border-color:#4fc3f7}.wx-week .cold *{color:#fff}
-.wx-verdict{padding:9px 12px;border-radius:8px;background:var(--w-2);border-left:4px solid #66bb6a}.wx-verdict.near,.wx-verdict.old{border-color:#ffb300}.wx-verdict.ahead,.wx-verdict.soon{border-color:#29b6f6}.wx-verdict.now{border-color:#e53935}
+.wx-week small,.wx-week span{font-size:.7rem;color:var(--w-t2)}.wx-week .cold{background:#01579b;border-color:#4fc3f7}.wx-week .cold *{color:#fff}.wx-week .hot{background:#a84300;border-color:#ffb74d}.wx-week .hot *{color:#fff}
+.wx-verdict{padding:9px 12px;border-radius:8px;background:var(--w-2);border-left:4px solid #66bb6a}.wx-verdict.near,.wx-verdict.old{border-color:#ffb300}.wx-verdict.ahead,.wx-verdict.soon{border-color:#29b6f6}.wx-verdict.heat.ahead,.wx-verdict.heat.soon{border-color:#fb8c00}.wx-verdict.now{border-color:#e53935}
 #wx-list details{border:1px solid var(--w-l);border-radius:9px;margin:7px 0;padding:0 11px}
 #wx-list summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:42px;cursor:pointer;font-weight:700;list-style:none}#wx-list summary::-webkit-details-marker{display:none}#wx-list summary>span::before{content:'▸ '}#wx-list details[open] summary>span::before{content:'▾ '}#wx-list summary small{white-space:nowrap}
 .wx-seg{display:flex;gap:6px;margin:2px 0 6px}#wx-dlg .wx-seg button{flex:1;min-height:34px;padding:5px}
@@ -345,7 +437,7 @@ html[data-theme=light] #wx-dlg{--w-bg:#fff;--w-2:#f1f3f7;--w-t:#1b1d24;--w-t2:#5
 @media (max-width:860px){.wx-chip span{max-width:110px}.wx-acts{width:100%}.wx-acts button{flex:1}}`;
     document.head.append(css);
     chip = document.createElement('button'); chip.type = 'button'; chip.addEventListener('click', () => api.open());
-    strip = document.createElement('div'); strip.setAttribute('role', 'status'); strip.hidden = true;
+    strip = document.createElement('div'); strip.className = 'wx-strips'; strip.setAttribute('role', 'status'); strip.hidden = true;
     const right = document.getElementById('top-right'), left = document.querySelector('#toolbar .tb-left');
     if (right) { right.prepend(chip); document.getElementById('topnav').append(strip); }
     else if (left) { left.append(chip); document.getElementById('toolbar').append(strip); }

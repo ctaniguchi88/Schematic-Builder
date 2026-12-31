@@ -10,12 +10,14 @@ An interactive 480V control cabinet for practicing safe multimeter checks. Open 
 - Flip the disconnect and breaker, turn the HAND/OFF selector, blow fuses or trip the overload to create faults.
 - Go to pull a fuse, take out a part or move a wire while the disconnect is ON and a **STOP warning** comes up before anything changes. It says what 480V can do, how to make the cabinet safe, and takes you to the disconnect. It also warns when a drive's capacitors are still charged, and that the top of the disconnect stays live. You can still blow a fuse from the warning as a practice fault.
 
-## Local weather and freeze reminders
+## Local weather, freeze and heat reminders
 Press **📍 Set local weather** at the top of any page and enter a ZIP code or city, or use your current location. It's saved in your browser and shared by all three pages.
 - The chiller and boiler plants run on your local weather. Move a slider or pick a typical day to set your own, and press **📍 Use local weather** to go back. The chiller model stops at 40°F.
 - When 32°F or colder is in the 7-day forecast, a strip across the top says when it starts and how cold it gets.
-- **What to check** opens a checklist for the cooling tower, air handlers and coils, chiller, boilers and building piping. Choose **Keep it running** or **Shut it down** for each system, put a name on it, check items off and copy the list to send out. Checks clear after 14 days.
-- **Practice a freeze** uses a made-up forecast, so you can try it in warm weather. It's marked PRACTICE and doesn't change your plant.
+- The same strip comes up for high heat: 95°F or hotter, or a heat index of 103°F or higher (where the National Weather Service chart turns to Danger). It shows the high, what it feels like and, in the window, the highest wet bulb to compare with your cooling tower's design. If a week has both, each gets its own strip.
+- The **heat** checklist covers the cooling tower, chillers, air handlers, drives and electrical rooms, boilers and your crew. Switch between **Freeze** and **Heat** in the window.
+- **What to check** opens the checklist. For a freeze, that's the cooling tower, air handlers and coils, chiller, boilers and building piping. Choose **Keep it running** or **Shut it down** for each system, put a name on it, check items off and copy the list to send out. Checks clear after 14 days.
+- **Practice a freeze** and **Practice a heat wave** use a made-up forecast, so you can try them any time. It's marked PRACTICE and doesn't change your plant.
 - The reminder shows only while a page is open. It doesn't send texts or emails. If the weather can't be updated, the page says so.
 - The checks are typical ones. Your site's procedure and the equipment manuals come first.
 - Weather is from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), free for non-commercial use. It gets your search text and a location rounded to about a kilometer.
