@@ -207,6 +207,7 @@
     .sb-nav a { flex: 1 1 0; padding: 8px 4px; min-height: 42px; font-size: 0.78rem; gap: 4px; }
   }
   #toolbar { position: relative; z-index: 20; }
+  #toolbar, #view-bar { flex-shrink: 0; }
   /* Inside the chiller or boiler page: just this cabinet, its meter and its parts */
   html.embed .circ-group { flex-wrap: wrap !important; overflow: visible !important; }
   html.embed #view-hint { display: none; }
@@ -601,6 +602,8 @@
   @keyframes target-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,171,0,0.9); } 50% { box-shadow: 0 0 0 7px rgba(255,171,0,0); } }
   .lug-pin.target { border-color: #ffab00; background: rgba(255,171,0,0.35); animation: target-pulse 1.3s infinite; }
   .lug-pin.target.probed-red { border-color: #ff1744; }
+  .show-disc .zone[onclick*="'disc'"] { outline: 5px solid #ff1744; outline-offset: 3px; animation: show-disc 0.8s infinite; }
+  @keyframes show-disc { 50% { outline-color: rgba(255,23,68,0.35); } }
   .zone.target { box-shadow: 0 0 0 3px #ffab00; animation: target-pulse 1.3s infinite; }
   .mode-btn.target { animation: target-pulse 1.3s infinite; border-color: #ffab00; }
 
@@ -625,6 +628,12 @@
     background: rgba(0,0,0,0.6); align-items: center; justify-content: center; padding: 16px;
   }
   #consequence.show { display: flex; }
+  #live-warn { display: none; position: fixed; inset: 0; z-index: 101; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; padding: 12px; }
+  #live-warn.show { display: flex; }
+  #live-warn .cons-head { background: #b71c1c; }
+  #live-warn ol { margin: 0; padding-left: 20px; } #live-warn li { margin: 3px 0; }
+  #live-warn .cons-body button { width: 100%; }
+  #live-warn .cons-body button.quiet { margin-top: 8px; background: #eceff1; color: #263238; border: 1px solid #90a4ae; }
   .cons-card.critical .cons-head { background: #b71c1c; }
   .cons-card.caution .cons-head { background: #e65100; }
 
@@ -683,6 +692,7 @@
 
 <!-- The plant equipment list, shared with the chiller and boiler pages -->
 <script src="equipment.js?v=27"></script>
+<script src="forecast.js?v=1"></script>
 
 <!-- ========== Left: component library ========== -->
 <div id="sidebar">
@@ -771,7 +781,7 @@
       <button id="theme-toggle" aria-label="Dark mode"></button>
       <button id="zoom-back" class="solid" onclick="zoomOut()">← <span class="t-long">Full Cabinet</span><span class="t-short">Full</span></button>
       <button class="solid" onclick="resetProbes()" style="background-color:#37474f;" title="Put both meter leads back">↩ <span class="t-long">Retract Leads</span><span class="t-short">Leads</span></button>
-      <button class="solid builder-only" onclick="clearEnclosure()" style="background-color:#c62828;" title="Take every part out of the cabinet">🗑 <span class="t-long">Clear Cabinet</span><span class="t-short">Clear</span></button>
+      <button class="solid builder-only" onclick="handsOn('take every part out', clearEnclosure, { bus: S.present.has('vfd'), feeder: S.present.has('disc') })" style="background-color:#c62828;" title="Take every part out of the cabinet">🗑 <span class="t-long">Clear Cabinet</span><span class="t-short">Clear</span></button>
     </div>
   </div>
 
@@ -860,6 +870,11 @@
     <div class="cons-head" id="learn-title"></div>
     <div class="cons-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div>
   </div>
+</div>
+
+<!-- Shown before any hands-on work in a live cabinet. Nothing changes until it's safe. -->
+<div id="live-warn" role="alertdialog" aria-modal="true" aria-labelledby="lw-title" aria-describedby="lw-body">
+  <div class="cons-card"><div class="cons-head" id="lw-title"></div><div class="cons-body" id="lw-body"></div></div>
 </div>
 
 <!-- Shown when a learner makes a dangerous mistake in a lesson -->
@@ -1930,7 +1945,12 @@ window.addEventListener('keydown', e => {
 /* =====================================================================
    USER ACTIONS
    ===================================================================== */
+const PART_NAMES = { disc: 'the disconnect', mccb: 'the main breaker', fuse: 'the branch fuses', cpt: 'the control transformer', starter: 'the motor starter', vfd: 'the VFD', psu: 'the 24V supply', plc: 'the BMS controller', tb: 'the motor terminals', gnd: 'the ground bus' };
 function toggleComponent(k) {
+  const out = S.present.has(k), swap = k === 'starter' && S.present.has('vfd');
+  handsOn((out ? 'take out ' : 'put in ') + PART_NAMES[k], () => swapComponent(k), { bus: swap || k === 'vfd' || k === 'tb', feeder: out && k === 'disc' });
+}
+function swapComponent(k) {
   if (S.present.has(k)) {
     S.present.delete(k);
     ['red', 'black'].forEach(c => { if (probes[c].lug && probes[c].lug.startsWith(k + '.')) parkSingleProbe(c); });
@@ -1967,6 +1987,13 @@ function openCabParams() {
 function zoneAction(a) {
   if (wireLockout() && a === 'disc') { wmMessage('info', 'The feeder stays locked out until every wire is in. Finish the wiring, then switch the disconnect on to test it.'); return; }
   if (!lessonAllowsZone(a)) return;
+  const fu = !T.lesson && /^(cpt)?fuse(\d)$/.exec(a);
+  if (fu) {
+    const list = fu[1] ? S.cptFuseOk : S.fuseOk, i = +fu[2], name = (fu[1] ? 'primary fuse ' : 'fuse ') + 'FU' + (i + (fu[1] ? 4 : 1));
+    const flip = () => { list[i] = !list[i]; refresh(); };
+    handsOn(list[i] ? `pull ${name}` : `replace ${name}`, flip, { fault: list[i] ? [`⚡ Blow ${name} as a practice fault (no hands inside)`, flip] : null });
+    return;
+  }
   if (a === 'disc') S.discOn = !S.discOn;
   else if (a === 'mccb') S.mccbOn = !S.mccbOn;
   else if (a.startsWith('cptfuse')) { const i = +a.slice(7); S.cptFuseOk[i] = !S.cptFuseOk[i]; }
@@ -2011,6 +2038,9 @@ function loadCabinet(type, fromButton) {
 }
 
 function toggleCoilV() {
+  handsOn('rewire the starter coil', swapCoilV);
+}
+function swapCoilV() {
   S.coilV = S.coilV === '24' ? '120' : '24';
   if (S.coilV === '24') ['cpt', 'psu'].forEach(k => S.present.add(k));   // a 24V coil runs from PS1, which runs from the CPT
   syncCoilButton();
@@ -2603,7 +2633,67 @@ function raise(level, key, whatOverride) {
   document.querySelector('#consequence button').focus();
   renderTraining();
 }
-const consequenceOpen = () => document.getElementById('consequence').classList.contains('show');
+/* ---------- Work in a live cabinet ----------
+   Hands-on work (a fuse, a part, a wire) goes through handsOn(). While the disconnect
+   is ON it stops the work and says how to make the cabinet safe. Handles, selectors and
+   keypads are made to be used live, so they don't come through here. */
+let lwChoice = null;
+function handsOn(what, go, o = {}) {
+  if (S.present.has('disc') && S.discOn) {
+    const drive = S.present.has('vfd');
+    liveWarn('THIS CABINET IS LIVE', '480 volts. Touching the wrong thing in here can kill you.', `<p>You were about to <b>${what}</b> with the disconnect ON. Nothing has been changed.</p>
+      <h4>What it could cost you</h4><p>Bare metal in here is at 480V. A touch can stop your heart, and a slip of a tool can set off an arc flash.</p>
+      <h4>Do this first</h4><ol><li>Stop the motor with its normal control: ${drive ? 'OFF on the drive keypad' : 'the selector to OFF'}.</li><li>Turn the <b>disconnect OFF</b>.</li><li>Put your own lock and tag on it.</li>${drive ? '<li>Wait at least 5 minutes, or the time on the drive\'s label, for its capacitors to drain.</li>' : ''}<li>Prove it dead: test your meter on a known live source, test every phase to phase and phase to ground, then test the meter again.</li></ol>
+      <h4>Remember</h4><p>The top of the disconnect stays live even when the handle is OFF.</p>`,
+      [['Take me to the disconnect', () => showDisconnect()], o.fault]);
+    return;
+  }
+  if (o.bus && S.vfd.bus > 50) {
+    liveWarn('THE DRIVE IS STILL CHARGED', 'The power is off, but its capacitors aren\'t empty.', `<p>You were about to <b>${what}</b>. The drive's DC bus is still at <b>${Math.round(S.vfd.bus)} V</b>. Nothing has been changed.</p>
+      <h4>Do this first</h4><p>Wait for it to drain, then measure DC+ to DC− with the meter on V⎓ DC. It drains in seconds here. On a real drive, wait at least 5 minutes or the time on its label.</p>`, [['I\'ll wait and test it']]);
+    return;
+  }
+  if (o.feeder) {
+    liveWarn('THE FEEDER IS STILL LIVE', 'The disconnect can\'t turn off its own incoming wires.', `<p>You were about to <b>${what}</b>. With the handle OFF, its top terminals are still at 480V. Nothing has been changed.</p>
+      <h4>Do this first</h4><p>Open and lock the feeder breaker upstream, then prove the top terminals dead with your meter.</p>`,
+      [['Leave it in'], ['The feeder is locked out and proven dead: ' + what, go]]);
+    return;
+  }
+  go();
+}
+function liveWarn(title, sub, body, choices) {
+  hideTip();
+  lwChoice = choices.filter(Boolean);
+  document.getElementById('lw-title').innerHTML = `⚠ STOP: ${title}<small>${sub}</small>`;
+  document.getElementById('lw-body').innerHTML = body + lwChoice.map((c, i) => `<button ${i ? 'class="quiet" ' : ''}onclick="lwPick(${i})">${c[0]}</button>`).join('');
+  const el = document.getElementById('live-warn');
+  el.classList.add('show'); el.firstElementChild.scrollTop = 0;
+  el.querySelector('button').focus({ preventScroll: true });
+}
+function lwPick(i) {
+  const go = lwChoice && lwChoice[i] && lwChoice[i][1];
+  document.getElementById('live-warn').classList.remove('show'); lwChoice = null;
+  if (go) go();
+}
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('live-warn').classList.contains('show')) return;
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); lwPick(-1); return; }
+  if (e.key !== 'Tab') return;   // keep the keyboard inside the warning
+  const b = [...document.querySelectorAll('#live-warn button')], i = b.indexOf(document.activeElement);
+  e.preventDefault(); b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus();
+}, true);
+// Bring the disconnect into view with its handle flashing
+function showDisconnect() {
+  if (isSheet()) toggleSheet(false);
+  zoomOut();
+  const z = document.querySelector('.zone[onclick*="\'disc\'"]');
+  if (!z) return;
+  z.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  document.body.classList.add('show-disc');
+  clearTimeout(showDisconnect.timer);
+  showDisconnect.timer = setTimeout(() => document.body.classList.remove('show-disc'), 6000);
+}
+const consequenceOpen = () => document.getElementById('consequence').classList.contains('show') || document.getElementById('live-warn').classList.contains('show');
 function ackConsequence() {
   document.getElementById('consequence').classList.remove('show');
   document.getElementById('lcd-alarm').className = 'lcd-alarm';
@@ -3563,6 +3653,10 @@ function mistake(m) {
 }
 function wmMessage(kind, simple) { WM.fb = { kind, simple }; renderWiring(); }
 function undoWire() {
+  if (!WM.placed.length) return;
+  handsOn('take out a wire', pullLastWire);
+}
+function pullLastWire() {
   const p = WM.placed.pop();
   if (!p) return;
   WM.done = false;
@@ -3924,7 +4018,7 @@ function fit() {
   const canvas = document.getElementById('canvas');
   const inner = canvas.clientWidth - 32;
   const sideBySide = inner >= 600 + 324;
-  const avail = sideBySide ? inner - 324 : inner;
+  const avail = sideBySide ? inner - 326 : inner;   // a hair under, so rounding never drops the meter to a second row
   baseScale = Math.max(0.3, Math.min(1, avail / OUTER_W));
   const wrap = document.getElementById('frame-wrap');
   wrap.style.width = (OUTER_W * baseScale) + 'px';

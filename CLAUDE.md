@@ -18,13 +18,14 @@ To check a change, drive the pages in a browser. The plant pages expose hooks fo
 
 ## Architecture
 
-Classic scripts, no modules, so load order matters: `equipment.js`, then `live.js` and `windows.js` (plant pages only), then the page's inline script. Names in the shared files are globals. The plant pages wrap their script in a `{ }` block, so their `const`s aren't global; anything needed outside goes in the `Object.assign(window, …)` near the end.
+Classic scripts, no modules, so load order matters: `equipment.js`, then `live.js` and `windows.js` (plant pages only), then `forecast.js`, then the page's inline script. Names in the shared files are globals. The plant pages wrap their script in a `{ }` block, so their `const`s aren't global; anything needed outside goes in the `Object.assign(window, …)` near the end.
 
 - `index.html`: the cabinet, meter, lessons and wiring mode.
 - `chiller.html`, `boiler.html`: plant simulations.
 - `equipment.js`: `SB_EQUIPMENT`, drive parameters (`SB_PARAMS`, ABB ACH580 numbering) and their menu, and the shared `localStorage` helpers.
 - `live.js`: easing readings, the weather panel, tooltip placement and the embedded cabinet frame.
 - `windows.js`: `sbWindows()`, the movable windows on the plant pages.
+- `forecast.js`: `WX`, the local weather, freeze strip and checklist on all three pages. A plant page sets `WX.plant` in `weatherBar()` and calls `WX.manual()` when the learner sets the weather. Nothing shows in an embedded cabinet. `WX.practice(true)` tries it with a made-up freeze. Old or missing weather must never look like an all-clear.
 
 ### Cabinet (`index.html`)
 
@@ -34,6 +35,7 @@ Handlers change the state object `S`, then call `refresh()`, which rebuilds ever
 - `buildWires()` derives the wiring from the installed parts (`S.present`). It is also the answer key for "Wire it yourself", where `wires` holds only what the learner has landed (`WM.placed`).
 - `solve()` joins terminals into nets with union-find, assigns AC phasors and DC volts, and iterates because the coil and PLC states feed back into the nets. Loads backfeed open sides on purpose, so a meter across an open fuse reads voltage. Meter readings come from `solved`, never from hard-coded values.
 - A new part needs a `PARTS` entry, its wires in `buildWires()`, any internal switching in `buildNets()`, and its text in `PART_INFO`. The starter and VFD share one slot and exclude each other.
+- Hands-on work (fuses, parts, wires) goes through `handsOn()`, which stops it while the disconnect is ON. Send any new hands-on action through it. Handles, selectors and keypads don't need it, and lessons keep their own rules.
 - `LESSONS` steps advance when their `tick` passes; `globalDangers()` raises the safety mistakes defined in `CONSEQ`.
 
 ### Plant pages
