@@ -8,6 +8,17 @@ An interactive 480V control cabinet for practicing safe multimeter checks. Open 
 - Drag the **red and black leads** (mouse or touch) onto terminals to read AC volts, DC volts or ohms.
 - Switch to **clamp** mode and click a wire to read its current.
 - Flip the disconnect and breaker, turn the HAND/OFF selector, blow fuses or trip the overload to create faults.
+- Go to pull a fuse, take out a part or move a wire while the disconnect is ON and a **STOP warning** comes up before anything changes. It says what 480V can do, how to make the cabinet safe, and takes you to the disconnect. It also warns when a drive's capacitors are still charged, and that the top of the disconnect stays live. You can still blow a fuse from the warning as a practice fault.
+
+## Local weather and freeze reminders
+Press **📍 Set local weather** at the top of any page and enter a ZIP code or city, or use your current location. It's saved in your browser and shared by all three pages.
+- The chiller and boiler plants run on your local weather. Move a slider or pick a typical day to set your own, and press **📍 Use local weather** to go back. The chiller model stops at 40°F.
+- When 32°F or colder is in the 7-day forecast, a strip across the top says when it starts and how cold it gets.
+- **What to check** opens a checklist for the cooling tower, air handlers and coils, chiller, boilers and building piping. Choose **Keep it running** or **Shut it down** for each system, put a name on it, check items off and copy the list to send out. Checks clear after 14 days.
+- **Practice a freeze** uses a made-up forecast, so you can try it in warm weather. It's marked PRACTICE and doesn't change your plant.
+- The reminder shows only while a page is open. It doesn't send texts or emails. If the weather can't be updated, the page says so.
+- The checks are typical ones. Your site's procedure and the equipment manuals come first.
+- Weather is from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), free for non-commercial use. It gets your search text and a location rounded to about a kilometer.
 
 ## Training mode
 Press **🎓 Training** in the toolbar to turn guided lessons on. Pick a lesson, and each step tells you which meter setting to use and which terminals to test (the targets pulse on the cabinet). Lessons:
@@ -79,7 +90,7 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 - Turn the chiller, both pumps and the tower fan on and off, and watch flow, temperatures and the chiller's status. With no chilled water or condenser water flow the chiller trips, the same way a real one protects itself.
 - Take the tour for the cycle step by step, or point at (or tap) any part for a summary and Learn more.
 - **Live readings:** flows, temperatures, R-134a pressures (psig), tower approach, tons and compressor kW per ton move and wobble a little, like a real BMS screen. **⏸ Pause** holds them so you can write them down.
-- **Outdoor conditions:** set the outdoor air and wet bulb, or pick a design day, a warm day, a mild day or a heat wave. Outdoor air sets the building's load (about a quarter of it is lights and people all year). The wet bulb sets how cold the tower can make the water, so a hot, humid day pushes up head pressure and can trip the chiller on high pressure. On a cool day the tower fan cycles off and the bypass valve holds 65°F.
+- **Outdoor conditions:** use your local weather, set the outdoor air and wet bulb, or pick a design day, a warm day, a mild day or a heat wave. Outdoor air sets the building's load (about a quarter of it is lights and people all year). The wet bulb sets how cold the tower can make the water, so a hot, humid day pushes up head pressure and can trip the chiller on high pressure. On a cool day the tower fan cycles off and the bypass valve holds 65°F.
 - Pump speed sets the flow, so running the chilled water pump fast in HAND shows low delta T.
 - The numbers are for a generic 300-ton chiller (720 gpm chilled water, 900 gpm condenser water), not one maker's equipment.
 
@@ -117,5 +128,5 @@ The chiller and boiler pages work the same way.
 - Fire the burner, stop the pump and test the low water cutoff. The burner purges, lights and then heats, and it never fires harder than the blower's air allows. With no circulation a hot water boiler trips on its high limit, and with no feed water a steam boiler's level falls until the low water cutoff shuts the burner off.
 - Take the tour, or point at (or tap) any part for a summary and Learn more.
 - Temperatures and pressures are typical values (180/160°F hot water, about 2 psi steam), not settings for a real boiler.
-- **Outdoor temperature:** the heating load falls as it warms up. The hot water supply follows an outdoor reset schedule, 180°F at 10°F outdoors down to 140°F at 60°F. The firing rate and blower speed follow the load, the burner fires at 25% and cycles below that (4:1 turndown), and above 65°F the BMS holds the boiler off (warm weather shutdown).
+- **Outdoor temperature:** use your local weather or set your own. The heating load falls as it warms up. The hot water supply follows an outdoor reset schedule, 180°F at 10°F outdoors down to 140°F at 60°F. The firing rate and blower speed follow the load, the burner fires at 25% and cycles below that (4:1 turndown), and above 65°F the BMS holds the boiler off (warm weather shutdown).
 - **Live readings:** firing rate, gas input and heat output (MBH), stack temperature, flow and steam flow move the same way as on the chiller page. The numbers are for a generic 3,000 MBH boiler.

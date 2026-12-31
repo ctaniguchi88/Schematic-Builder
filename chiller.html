@@ -436,6 +436,7 @@
 <script src="equipment.js?v=27"></script>
 <script src="live.js?v=25"></script>
 <script src="windows.js?v=24"></script>
+<script src="forecast.js?v=1"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -1282,12 +1283,14 @@ function weatherBar() {
   const el = document.getElementById('weather');
   el.innerHTML = `<label>Outdoor <input type="range" id="wx-oat" min="40" max="110" value="${W.oat}" aria-label="Outdoor air temperature"><b id="wx-oat-v">${W.oat}°F</b></label>
     <label>Wet bulb <input type="range" id="wx-wb" min="35" max="95" value="${W.wb}" aria-label="Outdoor wet bulb temperature"><b id="wx-wb-v">${W.wb}°F</b></label>
-    <select id="wx-day" aria-label="Pick a typical day"><option value="">Typical day…</option>${DAYS.map((d, i) => `<option value="${i}">${d.name}</option>`).join('')}</select>`;
+    <select id="wx-day" aria-label="Pick a typical day"><option value="">Typical day…</option>${DAYS.map((d, i) => `<option value="${i}">${d.name}</option>`).join('')}</select>
+    <button id="wx-live" onclick="WX.toggle()"></button>`;
   const oat = document.getElementById('wx-oat'), wb = document.getElementById('wx-wb');
   const upd = () => { if (W.wb > W.oat) W.wb = W.oat; oat.value = W.oat; wb.value = W.wb; document.getElementById('wx-oat-v').textContent = W.oat + '°F'; document.getElementById('wx-wb-v').textContent = W.wb + '°F'; sbWeatherSave(W); draw(); };
-  oat.addEventListener('input', () => { W.oat = +oat.value; upd(); });
-  wb.addEventListener('input', () => { W.wb = Math.min(+wb.value, W.oat); upd(); });
-  document.getElementById('wx-day').addEventListener('change', e => { const d = DAYS[+e.target.value]; if (d) { W.oat = d.oat; W.wb = d.wb; upd(); } e.target.value = ''; });
+  oat.addEventListener('input', () => { WX.manual(); W.oat = +oat.value; upd(); });
+  wb.addEventListener('input', () => { WX.manual(); W.wb = Math.min(+wb.value, W.oat); upd(); });
+  document.getElementById('wx-day').addEventListener('change', e => { const d = DAYS[+e.target.value]; if (d) { WX.manual(); W.oat = d.oat; W.wb = d.wb; upd(); } e.target.value = ''; });
+  WX.plant = { page: 'chiller', min: 40, max: 110, note: 'This chiller model doesn\'t run below 40°F outdoors.', apply: (o, w) => { w = Math.max(35, Math.min(w, o)); if (o === W.oat && w === W.wb) return; W.oat = o; W.wb = w; upd(); } };
 }
 
 Object.assign(window, { toggle, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, startTour, tourStep, endTour, openLearn, closeLearn, _plant: plant, _S: S, _COMPS: COMPS, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, resetChiller, chillerOn, _DYN: DYN, _ALARMS: ALARMS, _SIM: SIM, step });
