@@ -100,7 +100,7 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 
 ### Control relays and safety switches (all eight plant cabinets)
 Each plant cabinet has relays, and a safety switch that fits its equipment.
-- **Cabinet front:** press **🚪 Cabinet front** above the cabinet to see the closed door. It has a HAND-OFF-AUTO switch, POWER, RUNNING and DRIVE FAULT lights, and a RESET button, all wired to strip TB-D inside. The switch and the drive keypads always agree.
+- **Cabinet front:** press **🚪 Cabinet front** above the cabinet to see the closed door. It has a HAND-OFF-AUTO switch, POWER, RUNNING and DRIVE FAULT lights, and a RESET button, all wired to strip TB-D inside. The trainer keeps the switch and the drive keypads matched, which a real drive does not do.
 - **CR1, run relay (24VDC coil):** the door switch powers it in HAND and BMS output DO1 powers it in AUTO. Its contact gives the drive its run command.
 - **TR1, start timer (AHU-1 and the lab supply fan):** an on-delay timer ahead of CR1. It waits 10 seconds after a start command, in HAND or AUTO, so the outdoor air damper has time to open. The delay is shortened here: a real damper often takes 30 to 150 seconds to open. The plant page shows the fan as STARTING while it counts. Click its dial to change the delay. It never delays a stop or a safety.
 - **CR2, running relay (24VDC coil):** the drive powers it while it runs, and its contact tells BMS input DI1.
@@ -151,7 +151,7 @@ On a screen 1200 px wide or more, the chiller, boiler and building pages are mad
 The chiller, boiler and building pages work the same way.
 - **Windows:** drag a window by its title bar to move it, or drag the cabinet or the plant to the other side to swap the two. Drag the bar between the columns to share out the width, and fold a window with its arrow. Everything always fits the screen, and the arrangement is saved in your browser. **↺ Reset windows** puts it back.
 - **Motor cabinet:** it starts folded away so the drawing gets the room. Click the orange tab on the left edge to open it, and ✕ to fold it back. The tab bounces a few times when the page opens, then stays still.
-- **Drive keypads:** each one is a single row with the status, speed and **HAND**, **OFF** and **AUTO**. ▼ and ▲ appear in HAND. **More** opens its readings, parameters and cabinet, one drive at a time.
+- **Drive keypads:** each one is a single row with the status, speed and **HAND**, **OFF** and **AUTO**. ▼ and ▲ appear in HAND. **More** opens its readings, parameters and cabinet. It stays open, at the same size, until you press **Less**.
 - **Plant time:** temperatures, pressures and levels change over time, as they do in a real plant. Run it at 1× to 60×, skip ahead 10 minutes, or pause it.
 - **Alarms:** each one says what happened, how to clear it and what to check. It stays on the list until you acknowledge it. Trips carry a 🔒 LATCHED tag. Open one, or the Learn window, to read what a latched alarm is.
 - **Trips:** the chiller, the boiler's high limit, low water cutoff and flame safeguard, and the building's freezestat and high static switch stay off after a trip until the cause is fixed and you press **Reset** on the drawing, even if you refresh the page. Many real chillers restart on their own when lost flow comes back; this one holds the trip so you find the cause first.

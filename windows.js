@@ -19,6 +19,8 @@
      min:  the least height in pixels a big window needs to be readable
      keep: stays open on a short screen, where the others fold to their titles.
            Can be a function of the window opened last, to give way to that one
+     hold: a function that says what's open inside it. While that stays the same, the window keeps
+           its height and never folds by itself. The others give way
      shut: starts folded
    ===================================================================== */
 function sbWindows(opts) {
@@ -75,9 +77,9 @@ function sbWindows(opts) {
       w.el.append(w.sizer);
       w.sizer.addEventListener('pointerdown', e => {
         const h0 = w.el.offsetHeight, y0 = e.clientY;
-        track(e, w.sizer, ev => { L.h[w.id] = Math.min(0.95, Math.max(0.1, (h0 + ev.clientY - y0) / room())); place(); }, save);
+        track(e, w.sizer, ev => { L.h[w.id] = Math.min(0.95, Math.max(0.1, (h0 + ev.clientY - y0) / room())); letGo(); place(); }, save);
       });
-      w.sizer.addEventListener('dblclick', () => { delete L.h[w.id]; save(); place(); });
+      w.sizer.addEventListener('dblclick', () => { letGo(); delete L.h[w.id]; save(); place(); });
     }
   });
 
@@ -100,10 +102,12 @@ function sbWindows(opts) {
     w.fold.setAttribute('aria-expanded', !shut);
   }
 
+  const letGo = () => opts.wins.forEach(w => { w.heldFor = ''; });
   // One column's windows as rows with heights that together fit in H. Folded small windows share a row.
   function fit(ws, H, width) {
     const open = ws.filter(w => !L.shut[w.id]), want = new Map(open.map(w => [w, w.fill ? Math.max(w.fill * H, Math.min(w.min || 0, H * 0.65)) : need(w)]));
-    const full = w => want.get(w), least = w => w.fill ? full(w) : Math.min(full(w), SMALL), sum = (a, f) => a.reduce((n, w) => n + f(w), 0);
+    const held = w => !!(w.hold && w.hold()), key = w => w.hold() + '|' + H, kept = w => held(w) && w.heldFor === key(w) ? w.heldH : 0, tight = open.some(kept);
+    const full = w => want.get(w), least = w => w.fill ? (tight ? Math.min(full(w), 240) : full(w)) : Math.min(full(w), Math.max(w.keep === true ? 134 : SMALL, kept(w))), sum = (a, f) => a.reduce((n, w) => n + f(w), 0);
     const perRow = Math.max(1, Math.min(3, Math.floor(width / 210)));
     const rows = () => ws.reduce((out, w) => {
       const bar = !open.includes(w), last = out[out.length - 1];
@@ -111,20 +115,27 @@ function sbWindows(opts) {
       return out;
     }, []);
     const left = () => { const r = rows(); return H - GAP * (r.length - 1) - sum(r.filter(x => !x.open), x => barH(x.ws[0])); };
-    const foldLast = ok => { const out = open.filter(w => !w.fill && ok(w)).pop(); if (out) { open.splice(open.indexOf(out), 1); setShut(out, true); } return !!out; };
+    const foldLast = ok => { const out = open.filter(w => !w.fill && !held(w) && ok(w)).pop(); if (out) { open.splice(open.indexOf(out), 1); setShut(out, true); } return !!out; };
     // Too many open for this screen: fold small ones from the bottom up, never the one just opened
     while (sum(open, full) > left() && foldLast(w => !(typeof w.keep === 'function' ? w.keep(recent) : w.keep) && w.id !== recent));
     while (sum(open, least) > left() && foldLast(w => w.id !== recent));
     const big = open.find(w => w.fill), small = open.filter(w => w !== big), all = left(), h = new Map();
     let rest = all;
     if (big) {
-      const min = full(big), most = Math.max(min, all - sum(small, least)), saved = L.h[big.id];
+      const min = full(big), most = Math.max(least(big), all - sum(small, least)), saved = L.h[big.id];
       h.set(big, Math.min(most, Math.max(saved > 0 && saved < 1 ? Math.min(min, 200) : min, saved > 0 && saved < 1 ? saved * H : all - sum(small, full))));
       if (!small.length) h.set(big, all);
       rest = all - h.get(big);
     }
+    // A held window gets its height first
+    small.filter(held).forEach(w => {
+      const v = Math.min(want.get(w), kept(w) || Infinity, Math.max(0, rest - sum(small.filter(x => x !== w && !h.has(x)), least)));
+      if (!kept(w)) { w.heldFor = key(w); w.heldH = v; }
+      h.set(w, v); rest -= v;
+    });
     // Short of room, the tallest small windows give way first and scroll inside
-    small.sort((a, b) => want.get(a) - want.get(b)).forEach((w, i) => { const v = Math.min(want.get(w), Math.max(0, rest) / (small.length - i)); h.set(w, v); rest -= v; });
+    small.filter(w => !h.has(w)).sort((a, b) => want.get(a) - want.get(b)).forEach((w, i, a) => { const v = Math.min(want.get(w), Math.max(0, rest) / (a.length - i)); h.set(w, v); rest -= v; });
+    if (big && rest > 0) h.set(big, h.get(big) + rest);
     return rows().map(r => ({ ws: r.ws, h: r.open ? Math.floor(h.get(r.ws[0])) : barH(r.ws[0]) }));
   }
 
@@ -273,6 +284,7 @@ function sbWindows(opts) {
   return {
     reset() { try { localStorage.removeItem(opts.key); } catch (e) { /* nothing saved */ } rearrange(() => { L = fresh(); recent = null; }); },
     open(id) { recent = id; if (byId[id].el.classList.contains('shut')) { L.shut[id] = false; save(); place(); } },
+    place,
     layout: () => JSON.parse(JSON.stringify(L))
   };
 }

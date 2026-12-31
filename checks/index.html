@@ -162,6 +162,17 @@ async function plant([url, fn]) {
     log(al && w.document.body.textContent.includes('Start with these.'), url + ': an open alarm says "Start with these"');
     save(d.equip, { cab: { ok: true, why: '', runCmd: true, handCmd: true } }); w.settle(5); await wait(1200); await reset(); await run(900);
     log(!w._ALARMS.some(a => !a.active) || ![...w.document.querySelectorAll('.al-row')].some(r => /NORMAL/.test(r.textContent) && /LATCHED/.test(r.textContent)), url + ': a cleared alarm isn\'t shown as latched');
+    // Keypads stay open, at the same size, until the learner closes them
+    await wait(200); const [k1, k2] = Object.keys(w._DRIVE), kp = w.document.getElementById('vfds-wrap'), opened = () => w.document.querySelectorAll('.vfd-more-body').length;
+    w.WINS.open('keypads'); w.vfdMore(k1); w.WINS.place(); const h0 = kp.offsetHeight;
+    save(d.equip, { cab: { ok: false, why: 'The disconnect is OFF', runCmd: false } }); w.settle(120); w.WINS.place();
+    log(w._ALARMS.some(x => x.active) && !kp.classList.contains('shut') && Math.abs(kp.offsetHeight - h0) < 3 && h0 > 150, url + ': an open keypad keeps its size when an alarm comes in', h0 + ' to ' + kp.offsetHeight);
+    w.WINS.open('readings'); w.WINS.open('learn'); w.WINS.place();
+    log(!kp.classList.contains('shut') && Math.abs(kp.offsetHeight - h0) < 3, url + ': opening other windows doesn\'t shrink it', h0 + ' to ' + kp.offsetHeight);
+    const box = [...w.document.querySelectorAll('.win')].map(e => e.getBoundingClientRect()).filter(r => r.width); 
+    log(box.every((a, i) => a.bottom <= w.innerHeight + 1 && box.every((b, j) => i === j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)), url + ': the windows still fit without overlapping');
+    w.vfdMore(k2); await wait(200); log(opened() === 2, url + ': opening a second keypad leaves the first one open', opened());
+    w.vfdMore(k1); w.vfdMore(k2); await wait(200); log(opened() === 0, url + ': they close when you close them');
     p.close();
   }
 }
@@ -201,7 +212,7 @@ async function together() {
 
 /* ---------- files that must match ---------- */
 async function files() {
-  const get = async u => (await fetch('../' + u, { cache: 'no-store' })).text(), pages = ['index.html', 'chiller.html', 'boiler.html', 'building.html'];
+  const get = async u => (await fetch('../' + u, { cache: 'no-store' })).text().then(t => t.replace(/\r/g, '')), pages = ['index.html', 'chiller.html', 'boiler.html', 'building.html'];
   const t = {}; for (const u of [...pages, 'concepts/chiller.html', 'concepts/cabinet.html', 'concepts/index.html', 'equipment.js', 'live.js', 'windows.js', 'forecast.js']) t[u] = await get(u);
   const part = u => { const a = t[u].indexOf('VARIABLE FREQUENCY DRIVES'), b = t[u].indexOf('function renderVFDs'); return a > 0 && b > a ? t[u].slice(a, b) : u; };
   log(part('chiller.html') === part('boiler.html') && part('boiler.html') === part('building.html'), 'The drive section is the same on all three plant pages');
