@@ -441,7 +441,7 @@
 <script src="equipment.js?v=28"></script>
 <script src="live.js?v=25"></script>
 <script src="windows.js?v=24"></script>
-<script src="forecast.js?v=2"></script>
+<script src="forecast.js?v=3"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -1129,7 +1129,7 @@ function setUpWindows() {
   app.prepend(win, al); win.append($('status-wrap'), $('stage')); al.append($('alarms'));
   window.WINS = sbWindows({ root: app, key: 'sb-windows-building', split: 41, minWidth: 1200, wins: [
     { id: 'cabinet', el: $('cab-panel'), title: 'Motor cabinet', col: 0, head: $('cab-head'), fill: 0.45 },
-    { id: 'plant', el: win, title: '🏢 Building', col: 1, fill: 0.56, min: 430 },
+    { id: 'plant', el: win, title: '🏢 Building', col: 1, fill: 0.62, min: 430 },
     { id: 'alarms', el: al, title: '🔔 Alarms', col: 1, keep: true },
     { id: 'readings', el: $('readings-wrap'), title: '📈 Rooms and readings', col: 1, keep: true },
     { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1 },
@@ -1168,7 +1168,7 @@ setUpWindows();   // before the cabinet's iframe loads, so nothing reloads it la
 draw();
 measureBars();
 SIM.last = performance.now(); SIM.timer = setInterval(() => { readPlants(); simTick(); }, 500);
-if (innerWidth >= 1200) openCab(drives()[0].equip, false); else cabTabs();
+cabTabs();   // this page is about the air side, so the cabinet stays closed until someone opens it
 }
 </script>
 </body>

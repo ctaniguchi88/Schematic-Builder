@@ -22,11 +22,11 @@ Classic scripts, no modules, so load order matters: `equipment.js`, then `live.j
 
 - `index.html`: the cabinet, meter, lessons and wiring mode.
 - `chiller.html`, `boiler.html`: plant simulations.
-- `building.html`: a cold room, a warm room and an open lab, with their air handlers, VAV boxes and lab exhaust. It's built like the plant pages (`sim()` is exposed as `_bldg()`, and `_ROOMS`, `_dyn()` and `_water()` help with checks).
+- `building.html`: a cold room, a warm room and an open lab, with their air handlers, VAV boxes and lab exhaust. It's built like the plant pages (`sim()` is exposed as `_bldg()`, and `_ROOMS`, `_dyn()` and `_water()` help with checks). Its cabinet window starts closed, at the owner's request; the other plant pages open theirs.
 - `equipment.js`: `SB_EQUIPMENT`, drive parameters (`SB_PARAMS`, ABB ACH580 numbering) and their menu, and the shared `localStorage` helpers.
 - `live.js`: easing readings, the weather panel, tooltip placement and the embedded cabinet frame.
 - `windows.js`: `sbWindows()`, the movable windows on the plant pages.
-- `forecast.js`: `WX`, the local weather, freeze and heat strips, and checklists (`WX_KINDS`) on all three pages. A plant page sets `WX.plant` in `weatherBar()` and calls `WX.manual()` when the learner sets the weather. Nothing shows in an embedded cabinet. `WX.practice('freeze')` and `WX.practice('heat')` try it with made-up weather. Old or missing weather must never look like an all-clear.
+- `forecast.js`: `WX`, the local weather, freeze and heat strips, and checklists (`WX_KINDS`) on every page. A plant page sets `WX.plant` in `weatherBar()` and calls `WX.manual()` when the learner sets the weather. Nothing shows in an embedded cabinet. `WX.practice('freeze')` and `WX.practice('heat')` try it with made-up weather. Heat limits depend on the location: `heatLimits()` starts at 75°F in the Bay Area (the owner's choice) and 95°F elsewhere. Old or missing weather must never look like an all-clear.
 
 ### Cabinet (`index.html`)
 
