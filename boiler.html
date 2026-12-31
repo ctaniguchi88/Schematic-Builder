@@ -469,7 +469,7 @@
 
 <script src="equipment.js?v=31"></script>
 <script src="live.js?v=26"></script>
-<script src="windows.js?v=26"></script>
+<script src="windows.js?v=31"></script>
 <script src="forecast.js?v=4"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
@@ -734,6 +734,9 @@ function showReset() {
   const m = svg.getScreenCTM(); if (b.hidden || !m) return;
   const p = new DOMPoint(334, 366).matrixTransform(m), r = st.getBoundingClientRect();
   b.style.left = Math.max(b.offsetWidth + 4, p.x - r.left + st.scrollLeft) + 'px'; b.style.top = Math.max(b.offsetHeight + 4, p.y - r.top + st.scrollTop) + 'px';
+  // On a small drawing it would cover the equipment, so it goes in the empty space beside it
+  const side = (st.clientWidth - svg.viewBox.baseVal.width * m.a) / 2;
+  if (m.a < 0.5 && side > b.offsetWidth + 60) { b.style.left = side - b.offsetWidth - 12 + b.offsetWidth + 'px'; b.style.top = (st.clientHeight + b.offsetHeight) / 2 + 'px'; }
 }
 new ResizeObserver(() => showReset()).observe(document.getElementById('stage'));
 // A trip is held until someone resets it, so refreshing the page doesn't clear it
