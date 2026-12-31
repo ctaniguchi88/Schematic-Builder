@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<!-- © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. -->
+<!-- Saved checks. Serve the folder and open /checks/. Run them before every merge, and add one for every bug found.
+       They drive the real pages in frames, then put this browser's saved work back the way it was. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Schematic-Builder - Checks</title>
+<style>
+  body { margin: 0; padding: 16px; font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f0f14; color: #e4e4ec; }
+  h1 { font-size: 1.2rem; color: #ff9900; margin: 0 0 8px; }
+  #out div { padding: 3px 0; border-bottom: 1px solid #2a2a35; font-size: 0.9rem; }
+  .bad { color: #ff8a80; } .ok { color: #a5d6a7; } #sum { font-weight: 700; margin: 8px 0; }
+  iframe { position: fixed; left: 0; top: 0; width: 1440px; height: 900px; border: 0; opacity: 0; pointer-events: none; z-index: -1; }
+</style>
+</head>
+<body>
+<h1>Checks</h1>
+<p>On a local server the parts run side by side and leave your saved work alone. On the live site they run one after another, so close other Schematic-Builder tabs first. Your saved work is put back at the end.</p>
+<button id="go" onclick="start()">Run the checks</button>
+<div id="sum" role="status"></div>
+<div id="out"></div>
+<footer class="sb-copy">© 2026 Carlo Taniguchi. All rights reserved.</footer>
+<script>
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const RESULTS = [];
+function log(ok, name, detail) {
+  RESULTS.push({ ok: !!ok, name, detail: ok ? '' : String(detail || '') });
+  const d = document.createElement('div'); d.className = ok ? 'ok' : 'bad'; d.textContent = (ok ? '✓ ' : '✗ ') + name + (ok || !detail ? '' : ': ' + detail);
+  document.getElementById('out').append(d);
+}
+const none = (list, name) => log(!list.length, name, list.slice(0, 8).join(' | ') + (list.length > 8 ? ` (+${list.length - 8} more)` : ''));
+const clean = () => { localStorage.clear(); sessionStorage.clear(); };
+const ERRORS = [];
+let writes = 0; const WROTE = [];
+async function open(url) {
+  const f = document.createElement('iframe'); f.src = '../' + url;
+  document.body.append(f);
+  await new Promise(r => { f.onload = r; });
+  const w = f.contentWindow;
+  w.addEventListener('error', e => ERRORS.push(url + ': ' + e.message));
+  const set = w.Storage.prototype.setItem;
+  w.Storage.prototype.setItem = function (k, v) { if (this === w.localStorage) { writes++; WROTE.push(url + ' ' + k); } return set.call(this, k, v); };
+  await wait(300);
+  return { w, ev: c => w.eval(c), close: () => f.remove() };
+}
+const saved = id => (JSON.parse(localStorage.getItem('sb-equipment') || '{}') || {})[id] || {};
+const save = (id, patch) => { const a = JSON.parse(localStorage.getItem('sb-equipment') || '{}'); a[id] = Object.assign({}, a[id], patch); localStorage.setItem('sb-equipment', JSON.stringify(a)); };
+
+/* ---------- every cabinet: wires, parts, numbers and words ---------- */
+// What a wire's "If it comes loose" text says will still run
+function textSays(t) {
+  if (/in HAND or AUTO|never starts|goes dead|go dead|should (stop|trip) on a fault|controls drop out|no 120V|as if the switch had tripped/.test(t)) return '';
+  if (/won't run in HAND\. AUTO/.test(t)) return 'AUTO';
+  if (/won't run in AUTO|only runs in HAND/.test(t)) return 'HAND';
+  return 'HAND AUTO';
+}
+async function cabinets() {
+  clean();
+  const c = await open('index.html'), { ev } = c;
+  ev(`window.__go = mode => { S.vfd.latched = null; S.vfd.tripTries = 0; S.vfd.mode = mode; S.vfd.autoHz = 48; if (S.timed) { S.tdr.t0 = -1; S.tdr.fresh = false; } refresh(); if (S.timed && solved && S.tdr.t0 > 0) S.tdr.t0 = -1; refresh(); return !!S.motorRunning; };
+    window.__runs = () => ['HAND', 'AUTO'].filter(m => { __go('OFF'); if (S.timed) S.tdr.t0 = -1; S.vfd.mode = m; S.vfd.latched = null; if (S.timed) S.tdr.fresh = true; refresh(); refresh(); return S.motorRunning; }).join(' ');
+    window.__build = buildWires;`);
+  for (const id of ev('RELAY_CABINETS')) {
+    ev(`openEquipment('${id}')`);
+    log(ev('__runs()') === 'HAND AUTO', id + ': runs in HAND and AUTO');
+    const n = ev('wires.length'), bad = [], quiet = [], over = [];
+    for (let i = 0; i < n; i++) {
+      const r = ev(`(() => { window.buildWires = __build; __go('AUTO'); const w = wires[${i}], n = wireNote(w), k = w.a + '|' + w.b;
+        window.buildWires = () => __build().filter(x => x.a + '|' + x.b !== k);
+        const runs = __runs(), lamp = !!S.lamps.run; window.buildWires = __build; refresh(); return JSON.stringify({ k, n, runs, lamp }); })()`);
+      const { k, n: note, runs, lamp } = JSON.parse(r);
+      if (!note || note.length !== 3) { quiet.push(k); continue; }
+      if (textSays(note[2]) !== runs) bad.push(`${k} says "${textSays(note[2])}" but runs "${runs}"`);
+      if (runs === 'HAND AUTO' && (!lamp) !== /RUNNING light goes out|light stays out|lights go out/.test(note[2]) && !/drive can trip/.test(note[2])) over.push(k);
+    }
+    none(quiet, id + ': every wire has an explanation');
+    none(bad, id + ': pulling each wire does what its text says');
+    none(over, id + ': text says when the RUNNING light goes out');
+    none(JSON.parse(ev(`(() => { const p = {}, f = x => p[x] === undefined || p[x] === x ? x : f(p[x]), by = {}, out = [];
+      wires.forEach(w => { p[f(w.a)] = f(w.b); });
+      wires.filter(w => String(w.kind).startsWith('rly24') || w.kind === 'vfdctl').forEach(w => { const r = f(w.a); (by[r] = by[r] || new Set()).add(w.label); });
+      Object.values(by).forEach(s => { if (s.size > 1) out.push([...s].join(' and ')); }); return JSON.stringify(out); })()`)), id + ': one wire number for each electrical point');
+    // Each part out, and each device failed: what the plant page is told has to match what the motor does
+    const wrong = JSON.parse(ev(`(() => { const out = [], test = (name, undo) => ['HAND', 'AUTO'].forEach(m => {
+        __go('OFF'); S.vfd.mode = m; S.vfd.latched = null; if (S.timed) S.tdr.fresh = true; refresh(); refresh();
+        const c = equipCab(), told = c.ok && (m === 'HAND' ? c.handCmd : c.runCmd) !== false; if (told !== !!S.motorRunning) out.push(name + ' in ' + m + ': runs ' + S.motorRunning + ', tells the plant ' + told); }) || undo();
+      [...S.present].forEach(k => { S.present.delete(k); refresh(); test(k + ' out', () => { S.present.add(k); __go('AUTO'); }); });
+      [0, 1, 2].forEach(i => { S.fuseOk[i] = false; test('fuse ' + i, () => { S.fuseOk[i] = true; }); });
+      [0, 1].forEach(i => { S.cptFuseOk[i] = false; test('control fuse ' + i, () => { S.cptFuseOk[i] = true; }); });
+      RELAYS.forEach(k => { S.rlyOk[k] = false; test(k + ' burned', () => { S.rlyOk[k] = true; }); });
+      ['discOn', 'mccbOn', 'hpsOk', 'bmsRun'].forEach(k => { S[k] = false; test(k + ' off', () => { S[k] = true; }); });
+      __go('AUTO'); return JSON.stringify(out); })()`));
+    none(wrong, id + ': each part out or failed, the plant page is told the truth');
+    log(ev(`(() => { S.vfd.mode = 'OFF'; S.vfd.autoHz = 0; refresh(); const ok = equipCab().runCmd; S.vfd.autoHz = 48; __go('AUTO'); return ok; })()`), id + ': switched OFF while the plant is idle, AUTO still has its run command');
+    log(ev(`(() => { S.vfd.mode = 'AUTO'; S.vfd.autoHz = 0; if (S.timed) S.tdr.fresh = true; refresh(); showFront(true); const t = document.getElementById('door-view').textContent; showFront(false); __go('AUTO'); return t; })()`).includes('Standing by'), id + ': the door says it is standing by when nothing is wrong');
+  }
+
+  /* messages, lessons, wiring */
+  ev(`openEquipment('ahufan')`);
+  const note = () => ev(`document.getElementById('guide-status-title').innerText`);
+  ev(`zoneAction('tdr')`); log(note() === 'START TIMER TR1', 'Clicking the timer dial keeps its message up', note());
+  ev(`S.tdr.sec = 2; showFront(true); doorAct('OFF'); doorAct('HAND')`); await wait(1300);
+  log(/^DOOR SWITCH/.test(note()), 'The HAND message stays up while the timer counts', note());
+  ev(`doorAct('doorReset')`); await wait(700); log(note() === 'RESET', 'The RESET message stays up while the timer counts', note());
+  ev(`doorAct('AUTO'); showFront(false); setMode('AMP'); S.clamp = { wire: 3, x: 0, y: 0 }; refresh(); showFront(true)`);
+  log(ev('S.clamp') === null, 'Closing the door takes the clamp off'); ev(`showFront(false)`);
+  log(ev(`getComputedStyle(document.querySelector('.hint-trace')).display`) === 'none', 'The follow-a-wire hint is hidden in clamp mode'); ev(`setMode('VAC')`);
+  ev(`S.vfd.latched = null; const r0 = S.vfd.resets || 0; window.__r0 = r0; doorAct('doorReset')`); log(ev('S.vfd.resets') === ev('__r0') + 1, 'RESET always reaches the plant page');
+  ev(`doorAct('OFF'); S.tdr.sec = 60; doorAct('AUTO')`); log(ev('!!tdrTick'), 'The timer counts');
+  ev(`openEquipment('chwp')`); log(!ev('tdrTick'), 'The timer stops when you leave for another cabinet');
+  ev(`openEquipment('ahufan'); toggleWireMode()`);
+  log(ev('S.equip') === null && !ev('S.relayed'), 'Wire it yourself puts the plant cabinet away'); log(ev(`getComputedStyle(document.querySelector('.hint-trace')).display`) === 'none', 'The follow-a-wire hint is hidden in wiring mode');
+  ev(`startWiring(WIRE_PANELS[0].id)`);
+  log(ev(`(() => { const f = document.getElementById('frame-wrap').getBoundingClientRect(); return [...document.querySelectorAll('.feed-pin')].every(p => p.getBoundingClientRect().top >= f.top - 1); })()`), 'The feeder terminals are in full view');
+  ev(`toggleWireMode()`); log(ev('S.equip') === 'ahufan', 'Leaving Wire it yourself returns to the same cabinet', ev('S.equip'));
+  ev(`toggleTraining()`); ev(`toggleTraining()`); log(ev('S.equip') === 'ahufan', 'Leaving Training returns to the same cabinet', ev('S.equip'));
+  log(ev(`(() => { sbSave('ahufan', { plant: { status: 'All fine', cls: 'ok' } }); S.discOn = false; refresh(); const t = document.getElementById('equip-view').textContent; S.discOn = true; refresh(); return !t.includes('All fine') && t.includes('Start with these'); })()`), 'A stopped motor hides old plant news and says where to start');
+  ev(`openEquipment('chwp')`); log(ev(`(() => { const n = document.getElementById('wire-note'), hits = []; wires.forEach(w => { S.trace = null; traceWire(w); const a = n.getBoundingClientRect(); document.querySelectorAll('#front-btn, .circ-btn, #train-toggle, #wire-mode-toggle, .mode-btn').forEach(b => { const r = b.getBoundingClientRect(); if (r.width && a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top) hits.push(w.label); }); }); traceWire(null); return hits.length; })()`) === 0, 'The wire box never covers a button');
+  // 24V lesson: leads left on from the last step aren't a mistake
+  const les = ev(`(() => { const L = LESSONS.find(l => l.steps.some(s => /120V input/.test(s.title || ''))); if (!L) return 'no lesson'; toggleTraining(); startLesson(L.id); T.step = L.steps.findIndex(s => /120V input/.test(s.title)); T.flags.ppe = true;
+    setMode('VDC'); Object.assign(probes.red, { lug: 'plc.24V' }); Object.assign(probes.black, { lug: 'plc.0V' }); const m = JSON.stringify(T.mistakes || []); setMode('VAC'); const r = JSON.stringify(T.mistakes || []) === m && !probes.red.lug; toggleTraining(); return r ? 'ok' : 'penalized'; })()`);
+  log(les === 'ok', 'The 24V lesson doesn\'t mark you wrong for turning the dial', les);
+  c.close();
+}
+
+/* ---------- plant pages: a shift of OFF, ON, trips and resets ---------- */
+const PAGES = [['chiller.html', '_plant'], ['boiler.html', '_sim'], ['building.html', '_bldg']];
+const bannerLie = (w, fn) => { const p = w[fn](), a = w._ALARMS.filter(x => x.active); return p.cls === 'ok' && a.length ? `"${p.status}" with ${a.map(x => x.title).join(', ')}` : ''; };
+async function plant([url, fn]) {
+  {
+    clean(); ['ahufan', 'labsf'].forEach(id => save(id, { panel: { tdrSec: 1 } }));
+    const p = await open(url), w = p.w, lies = [], stuck = [], early = [];
+    const look = () => { const l = bannerLie(w, fn); if (l) lies.push(l); };
+    const run = async s => { w.settle(s); look(); await wait(20); };
+    const reset = async () => { for (let i = 0; i < 6; i++) { if (url === 'building.html') Object.keys(w._TRIPS).forEach(id => w.tryReset(id)); else w.tryReset(); await run(300); } };
+    await run(900);
+    for (const id of Object.keys(w._DRIVE)) {
+      const d = w._DRIVE[id]; if (!w._vfdRead(d).run) continue;
+      for (const [a, idle] of [['OFF', 30], ['OFF', 900], ['HAND', 60]]) {
+        w.vfdMode(id, a); await run(idle);
+        w.vfdMode(id, 'AUTO'); w.settle(1);
+        if (w._ALARMS.some(x => x.active && /failed/.test(x.title))) early.push(`${id} after ${a}`);
+        await wait(1200); await reset(); await run(900);
+        if (!w._vfdRead(d).run) stuck.push(`${id} after ${a} for ${idle} s: ${w[fn]().status}`);
+      }
+      // its cabinet loses the disconnect, then gets it back
+      save(d.equip, { cab: { ok: false, why: 'The disconnect is OFF', runCmd: false, handCmd: false } }); await run(120);
+      if (w[fn]().cls === 'ok') lies.push(`${id} can't run, banner: ${w[fn]().status}`);
+      save(d.equip, { cab: { ok: true, why: '', runCmd: true, handCmd: true } }); await run(5); await wait(1200); await reset(); await run(900);
+      if (!w._vfdRead(d).run) stuck.push(`${id} after its cabinet came back: ${w[fn]().status}`);
+    }
+    none([...new Set(lies)], url + ': the banner never says all is well during an alarm');
+    none(early, url + ': a normal start raises no "failed" alarm');
+    none(stuck, url + ': every motor comes back after OFF, HAND and a dead cabinet');
+    // an alarm that cleared isn't latched any more, and each open alarm says where to start
+    const k = Object.keys(w._DRIVE)[0], d = w._DRIVE[k];
+    save(d.equip, { cab: { ok: false, why: 'The disconnect is OFF', runCmd: false } }); w.settle(120);
+    const al = w._ALARMS.find(x => x.active); if (al) w.toggleAlarm(al.id);
+    log(al && w.document.body.textContent.includes('Start with these.'), url + ': an open alarm says "Start with these"');
+    save(d.equip, { cab: { ok: true, why: '', runCmd: true, handCmd: true } }); w.settle(5); await wait(1200); await reset(); await run(900);
+    log(!w._ALARMS.some(a => !a.active) || ![...w.document.querySelectorAll('.al-row')].some(r => /NORMAL/.test(r.textContent) && /LATCHED/.test(r.textContent)), url + ': a cleared alarm isn\'t shown as latched');
+    p.close();
+  }
+}
+
+/* ---------- a cabinet and its plant page open together ---------- */
+async function together() {
+  // The stuck motor: switched OFF at the cabinet while the plant was idle, then AUTO from the plant page
+  clean();
+  let p = await open('chiller.html'), w = p.w;
+  w.settle(600); w.vfdMode('chwPump', 'OFF'); w.settle(900);
+  let c = await open('index.html?equip=' + w._DRIVE.cwPump.equip); c.ev(`doorAct('OFF')`); await wait(300); c.close();
+  w.vfdMode('cwPump', 'AUTO'); w.vfdMode('chwPump', 'AUTO'); w.settle(60); w.tryReset(); w.settle(900);
+  log(w._vfdRead(w._DRIVE.cwPump).run, 'A pump switched OFF while idle starts again from the plant page', w._plant().status);
+  p.close();
+
+  clean(); save('ahufan', { panel: { tdrSec: 4 } });
+  p = await open('building.html'); w = p.w;
+  w.vfdMode('sf1', 'OFF'); w.vfdMode('sf1', 'AUTO');
+  log(/starting/i.test(w._bldg().status), 'Building says AHU-1 is starting', w._bldg().status);
+  await wait(600); c = await open('index.html?equip=ahufan&embed=1'); await wait(300);
+  log(c.ev('tdrState()') === 'timing' && !w._vfdRead(w._DRIVE.sf1).run, 'A cabinet opened during the count shows the same count', c.ev('tdrState()'));
+  await wait(3800); log(c.ev('S.motorRunning') && w._vfdRead(w._DRIVE.sf1).run, 'Both start together when the count ends');
+  c.ev(`S.discOn = false; refresh()`); await wait(300); c.ev(`resetEquipment()`); await wait(500);
+  log(c.ev('tdrState()') === 'timing' && !w._vfdRead(w._DRIVE.sf1).run, 'Put it back to normal counts again on both', c.ev('tdrState()'));
+  await wait(10300); log(c.ev('S.motorRunning') && w._vfdRead(w._DRIVE.sf1).run, 'Both start again, after the usual 10 seconds');
+  save('ahufan', { panel: Object.assign({}, saved('ahufan').panel, { tdrSec: 4 }) }); await wait(300);
+  c.ev(`doorAct('OFF')`); await wait(300); log(!w._vfdRead(w._DRIVE.sf1).run, 'OFF at the door stops the fan on the plant page');
+  c.ev(`doorAct('AUTO')`); await wait(4600); log(w._vfdRead(w._DRIVE.sf1).run, 'AUTO at the door starts it again');
+  // a drive setting that trips it, reset from the door
+  save('ahufan', { params: { '99.06': 2 } }); await wait(700);
+  log(c.ev('S.lamps.fault'), 'A bad drive setting lights the fault light right away');
+  save('ahufan', { params: {} }); await wait(300); c.ev(`doorAct('doorReset')`); await wait(4600); log(w._vfdRead(w._DRIVE.sf1).run, 'RESET at the door clears the trip on the plant page', w._bldg().status);
+  const q = await open('building.html'); await wait(6000); writes = 0; WROTE.length = 0; await wait(4000);
+  log(writes === 0, 'Pages left open together write nothing', WROTE.join(' ; '));
+  q.close(); c.close(); p.close();
+}
+
+/* ---------- files that must match ---------- */
+async function files() {
+  const get = async u => (await fetch('../' + u, { cache: 'no-store' })).text(), pages = ['index.html', 'chiller.html', 'boiler.html', 'building.html'];
+  const t = {}; for (const u of [...pages, 'concepts/chiller.html', 'concepts/cabinet.html', 'concepts/index.html', 'equipment.js', 'live.js', 'windows.js', 'forecast.js']) t[u] = await get(u);
+  const part = u => { const a = t[u].indexOf('VARIABLE FREQUENCY DRIVES'), b = t[u].indexOf('function renderVFDs'); return a > 0 && b > a ? t[u].slice(a, b) : u; };
+  log(part('chiller.html') === part('boiler.html') && part('boiler.html') === part('building.html'), 'The drive section is the same on all three plant pages');
+  ['equipment.js', 'forecast.js', 'windows.js', 'live.js'].forEach(s => { const v = new Set(pages.map(u => (t[u].match(new RegExp(s.replace('.', '\\.') + '\\?v=(\\d+)')) || [])[1]).filter(Boolean)); log(v.size === 1, s + ' has one version number', [...v].join()); });
+  none(Object.keys(t).filter(u => !t[u].slice(0, 400).includes('Carlo Taniguchi')), 'Every file has the copyright notice');
+}
+
+// The parts don't depend on each other. On a local server they run side by side, each on its own address
+// (cabinets.localhost and so on), so they can't touch each other's saved work, or yours.
+const PARTS = { files, cabinets, together, chiller: () => plant(PAGES[0]), boiler: () => plant(PAGES[1]), building: () => plant(PAGES[2]) };
+async function runAll(only) {
+  document.getElementById('go').disabled = true; document.getElementById('out').textContent = ''; RESULTS.length = ERRORS.length = 0;
+  const say = t => { document.getElementById('sum').textContent = t; };
+  const L = { ...localStorage }, X = { ...sessionStorage };
+  say('Running…');
+  for (const n of only || Object.keys(PARTS)) { try { await PARTS[n](); } catch (e) { log(false, n + ' stopped early', e.message); } document.querySelectorAll('iframe').forEach(i => i.remove()); }
+  none([...new Set(ERRORS)], 'No script errors');
+  clean(); Object.entries(L).forEach(([k, v]) => localStorage.setItem(k, v)); Object.entries(X).forEach(([k, v]) => sessionStorage.setItem(k, v));
+  const bad = RESULTS.filter(r => !r.ok).length;
+  say(bad ? `${bad} of ${RESULTS.length} checks failed` : `All ${RESULTS.length} checks passed`);
+  document.getElementById('go').disabled = false; window.DONE = true;
+}
+async function runSideBySide() {
+  document.getElementById('go').disabled = true; document.getElementById('sum').textContent = 'Running…';
+  RESULTS.length = 0; document.getElementById('out').textContent = '';
+  const groups = ['files,cabinets', 'together', 'chiller', 'boiler', 'building'];
+  await Promise.all(groups.map(g => new Promise(done => {
+    const f = document.createElement('iframe'); f.src = `http://${g.split(',').pop()}.localhost:${location.port}${location.pathname}?run=${g}`;
+    const end = r => { removeEventListener('message', hear); clearTimeout(t); f.remove(); r.forEach(x => log(x.ok, x.name, x.detail)); done(); };
+    const hear = e => { if (e.source === f.contentWindow && Array.isArray(e.data)) end(e.data); };
+    const t = setTimeout(() => end([{ ok: false, name: g + ' never finished' }]), 150000);
+    addEventListener('message', hear); document.body.append(f);
+  })));
+  const bad = RESULTS.filter(r => !r.ok).length;
+  document.getElementById('sum').textContent = bad ? `${bad} of ${RESULTS.length} checks failed` : `All ${RESULTS.length} checks passed`;
+  document.getElementById('go').disabled = false; window.DONE = true;
+}
+const asked = new URLSearchParams(location.search).get('run'), local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const start = () => (local ? runSideBySide() : runAll());
+if (asked === 'all') start();
+else if (asked) runAll(asked.split(',')).then(() => { if (parent !== window) parent.postMessage(RESULTS, '*'); });
+</script>
+</body>
+</html>

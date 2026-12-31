@@ -1,3 +1,4 @@
+/* © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. */
 /* =====================================================================
    EQUIPMENT AND THE CABINETS THAT RUN THEM
    Shared by the cabinet trainer and the chiller and boiler pages.
@@ -34,8 +35,21 @@ const SB_EQUIPMENT = {
   hwp: { name: 'Hot water pump', short: 'HWP', plant: 'boiler', page: 'boiler.html', plantName: 'boiler', drive: 'pump', tag: 'VFD-2',
     hp: 7.5, fla: 11, rpm: 1760, minHz: 20, label: 'HW PUMP 7.5HP',
     proves: 'hot water flow through the boiler',
-    downstream: 'With no water moving, the boiler heats up to its high limit and the burner shuts off.' }
+    downstream: 'The burner won\'t fire until the flow switch at the boiler proves water is moving.' },
+  ahufan: { name: 'AHU-1 supply fan', short: 'AHU-1', plant: 'building', page: 'building.html', plantName: 'building', drive: 'sf1', tag: 'VFD-1',
+    hp: 5, fla: 7.6, rpm: 1750, minHz: 20, label: 'AHU-1 FAN 5HP',
+    proves: 'duct pressure for the VAV boxes',
+    downstream: 'Without this fan the cold room and the warm room get no air, whatever their VAV boxes do.' },
+  labsf: { name: 'Lab supply fan', short: 'AHU-2', plant: 'building', page: 'building.html', plantName: 'building', drive: 'sf2', tag: 'VFD-2',
+    hp: 5, fla: 7.6, rpm: 1750, minHz: 20, label: 'LAB SUPPLY 5HP',
+    proves: 'fresh air to the lab',
+    downstream: 'Without this fan the exhaust pulls the lab too negative, and its doors can get hard to open.' },
+  labef: { name: 'Lab exhaust fan', short: 'EF-1', plant: 'building', page: 'building.html', plantName: 'building', drive: 'ef1', tag: 'VFD-3',
+    hp: 5, fla: 7.6, rpm: 1750, minHz: 20, label: 'LAB EXHAUST 5HP',
+    proves: 'exhaust airflow through the fume hoods',
+    downstream: 'Without this fan the fume hoods capture nothing. Warn the lab and stop hood work before you switch it off. No safety switch may stop it by itself: low airflow sounds an alarm instead.' }
 };
+const SB_ICON = { chiller: '❄️', boiler: '🔥', building: '🏢' };
 const SB_KEY = 'sb-equipment';
 function sbLoad() { try { return JSON.parse(localStorage.getItem(SB_KEY)) || {}; } catch (e) { return {}; } }
 function sbGet(id) { return sbLoad()[id] || {}; }
@@ -49,6 +63,15 @@ function sbSave(id, patch) {
   }
   return all[id];
 }
+// Goes with every list of things to check
+const SB_START = '<b>Start with these.</b> They\'re the common causes. Real equipment can have other problems this trainer doesn\'t show, so keep testing until you find the cause.';
+// Cabinets with a start timer, TR1, and its usual delay in seconds
+const SB_TIMER = { ahufan: 10, labsf: 10 };
+// When that timer started counting. The cabinet and the plant page share it, so both show the same count.
+// It's saved once per start and cleared when the start command drops.
+function sbTimerAt(id, sec) { const at = sbGet(id).tdrAt || 0, gone = Date.now() - at; return at && gone >= 0 && gone < sec * 1000 ? at : 0; }
+function sbTimerStart(id, sec) { let at = sbTimerAt(id, sec); if (!at) { at = Date.now(); sbSave(id, { tdrAt: at }); } return at; }
+function sbTimerClear(id) { if (sbGet(id).tdrAt) sbSave(id, { tdrAt: 0 }); }
 // A drive's HAND, OFF or AUTO pressed on a plant page. OFF also resets the drive's fault. Its cabinet may not
 // be open to do that itself, so clear here what the keypad clears. An open cabinet checks again and saves what it finds.
 function sbDriveMode(id, mode, handHz) {
@@ -66,6 +89,17 @@ function sbForget(id) {
   const all = sbLoad();
   delete all[id];
   try { localStorage.setItem(SB_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+}
+// How each plant's water is doing, for the building page: { run, t, why }. It has its own key, so it never wakes the cabinets.
+// A page saves only when its own value changes, so two open plant pages don't keep overwriting each other.
+const SB_WATER = 'sb-water', sbWaterMine = {};
+function sbWaterAll() { try { return JSON.parse(localStorage.getItem(SB_WATER)) || {}; } catch (e) { return {}; } }
+const sbWater = plant => sbWaterAll()[plant] || {};
+function sbWaterSave(plant, v) {
+  const key = JSON.stringify(v);
+  if (sbWaterMine[plant] === key) return;
+  sbWaterMine[plant] = key;
+  try { localStorage.setItem(SB_WATER, JSON.stringify(Object.assign(sbWaterAll(), { [plant]: v }))); } catch (e) { /* private browsing */ }
 }
 const sbCabinetUrl = id => 'index.html?equip=' + id;
 const sbEquipFor = (plant, drive) => Object.keys(SB_EQUIPMENT).find(k => SB_EQUIPMENT[k].plant === plant && SB_EQUIPMENT[k].drive === drive);
@@ -90,7 +124,7 @@ const SB_PARAM_GROUPS = [
 ];
 const SB_PARAMS = [
   { id: '99.06', name: 'Motor nominal current', unit: 'A', min: 0.5, max: 200, step: 0.1, def: e => e.fla,
-    help: 'The nameplate full load amps. The drive\'s motor overload protection works from this, so set it to the nameplate, never higher.' },
+    help: 'The nameplate full load amps. The drive\'s motor overload protection works from this, so set it to the nameplate, never higher. The default here is a typical code table value, so use the real nameplate on the job.' },
   { id: '99.07', name: 'Motor nominal voltage', unit: 'V', min: 200, max: 600, step: 1, def: () => 460,
     help: 'The nameplate voltage. The drive gives the motor this voltage at its nominal frequency, and less at lower speeds.' },
   { id: '99.08', name: 'Motor nominal frequency', unit: 'Hz', min: 50, max: 60, step: 10, def: () => 60,

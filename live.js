@@ -1,3 +1,4 @@
+/* © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. */
 /* =====================================================================
    LIVE READINGS AND OUTDOOR WEATHER (shared by the chiller and boiler pages)
    Each page works out where its numbers should settle (the targets).
@@ -119,7 +120,6 @@ function placePlantTip(tip, r) {
 /* The motor's cabinet, opened beside the drawing. It's the cabinet page itself in a frame,
    so everything you do in it (a switch, a fuse, a part taken out) reaches the plant at once. */
 const CAB = { id: null, list: () => [] };   // each page sets CAB.list to its drives
-const wideScreen = () => !(window.matchMedia && window.matchMedia('(max-width: 1399px)').matches);
 function cabTabs() {
   const el = document.getElementById('cab-tabs');
   if (!el) return;
@@ -138,6 +138,34 @@ function openCab(id, scroll = true) {
   if (scroll && getComputedStyle(panel).position !== 'fixed' && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   return false;
 }
-function closeCab() { document.body.classList.remove('cab-open'); }
-// A big screen opens the first motor's cabinet right away; a phone waits until you ask
-function cabStart() { cabTabs(); const d = CAB.list().find(x => x.equip); if (d && wideScreen()) openCab(d.equip, false); }
+function closeCab() {
+  document.body.classList.remove('cab-open');
+  const t = document.getElementById('cab-tab');
+  if (t && t.offsetWidth) t.focus({ preventScroll: true });
+}
+/* The cabinet starts folded away to a tab on the left edge, so the drawing gets the room.
+   The tab bounces a few times when the page opens, then stays still. */
+function cabStart() {
+  cabTabs();
+  const css = document.createElement('style');
+  css.textContent = `
+  #cab-tab { display: none; }
+  body.win-on:not(.cab-open) #app { margin-left: 30px; }
+  body.win-on:not(.cab-open) #cab-tab { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; position: fixed; left: 0; top: 50%; z-index: 40; width: 36px; height: 210px; margin: -80px 0 0; padding: 10px 0; border: 2px solid #15151d; border-left: 0; border-radius: 0 12px 12px 0; background: #ff9900; color: #15151d; font-size: 0.82rem; font-weight: 800; cursor: pointer; }
+  #cab-tab:hover, #cab-tab:focus-visible { background: #ffb340; }
+  #cab-tab b { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+  #cab-tab.hello { animation: cab-tab-hello 0.8s ease-in-out 0.7s 4; }
+  @keyframes cab-tab-hello { 0%, 100% { transform: none; } 45% { transform: translateX(14px); } }
+  @media (prefers-reduced-motion: reduce) { #cab-tab.hello { animation: none; } }`;
+  const t = document.createElement('button');
+  t.id = 'cab-tab'; t.className = 'hello'; t.title = 'Open the motor cabinet';
+  t.setAttribute('aria-label', 'Open the motor cabinet');
+  t.innerHTML = '<span aria-hidden="true">🧰</span><b>Motor cabinet</b><span aria-hidden="true">▶</span>';
+  t.addEventListener('animationend', () => t.classList.remove('hello'));
+  t.addEventListener('click', () => {
+    t.classList.remove('hello');
+    const d = CAB.list().filter(x => x.equip && (!x.only || x.only())), id = d.some(x => x.equip === CAB.id) ? CAB.id : d.length && d[0].equip;
+    if (id) openCab(id, false);
+  });
+  document.head.append(css); document.body.append(t);
+}

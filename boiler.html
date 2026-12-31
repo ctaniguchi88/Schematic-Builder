@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- © 2026 Carlo Taniguchi. All rights reserved. See LICENSE. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -26,8 +27,10 @@
     --text: #1b1d24; --text-2: #33363f; --text-3: #5d6170; --accent-text: #b45309;
     --btn: #eef0f4; --btn-hover: #e2e5ec; --stage: #dfe3ea; --ok: #2e7d32; --bad: #c62828;
   }
-  html[data-theme="light"] { --steam: #b0bec5; }
+  :root { --band: #3f3f4b; }
+  html[data-theme="light"] { --steam: #b0bec5; --band: #e6e9ef; }
   * { box-sizing: border-box; }
+  .sb-copy { font-size: 0.68rem; color: var(--text-3); white-space: nowrap; margin-left: auto; padding: 0 6px; }
   body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
   #side { width: 320px; flex-shrink: 0; background: var(--panel); border-right: 3px solid var(--border); padding: 16px; overflow-y: auto; max-height: 100vh; }
   h1 { font-size: 1.2rem; color: var(--accent-text); margin: 0 0 4px; }
@@ -238,8 +241,11 @@
   @media (prefers-reduced-motion: reduce) { .al-mark.blink { animation: none; } }
 
   /* Readings: two compact columns */
-  #readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; font-size: 0.76rem; }
-  #readings .rg { break-inside: avoid; }
+  #readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; font-size: 0.76rem; }
+  /* Every other section on light gray, so the columns are easy to tell apart */
+  #readings .rg { break-inside: avoid; padding: 7px 10px; border-radius: 8px; }
+  #readings .rg:nth-child(odd) { background: var(--band); }
+  #readings .rg .reading:last-child { border-bottom: 0; }
   .reading { gap: 8px; }
   details#vfds-d > summary { cursor: pointer; font-weight: 800; font-size: 0.78rem; color: var(--text-2); }
   #vfds { margin: 8px 0 0; max-width: none; }
@@ -388,13 +394,27 @@
   #ch-panel .ch-lcd { min-width: 74px; padding: 4px 8px; border: 2px solid #15151d; border-radius: 6px; background: #b9d9a6; color: #10230c; font-family: 'Courier New', monospace; text-align: right; }
   #ch-panel button { width: auto; margin: 0; padding: 5px 12px; }
   #ch-panel button.on { background: #ff9900; border-color: #ff9900; color: #15151d; }
-  /* Two columns of readings on each keypad, so its buttons show without scrolling */
-  body.win-on .vfd { container-type: inline-size; }
+  /* Compact keypads: name, status, speed and HAND/OFF/AUTO in one row. More opens the rest. */
+  .vfd-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 6px; margin: 0; align-items: start; }
+  .vfd-row + .vfd-intro { margin: 8px 2px 0; }
+  .vfd { scroll-margin-top: 48px; container-type: inline-size; padding: 5px 8px; border-width: 2px; border-radius: 9px; }
+  .vfd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .vfd-top .vfd-head { flex: 1 1 200px; margin: 0; min-width: 0; }
+  .vfd-ctl { display: flex; flex: 0 1 auto; align-items: center; gap: 5px; }
+  .vfd-ctl .vfd-hz { margin: 0; min-width: 78px; box-sizing: border-box; padding: 5px 7px; background: #b9d9a6; color: #10230c; border: 2px solid #15151d; border-radius: 6px; font-family: 'Courier New', monospace; font-size: 1.05rem; text-align: right; white-space: nowrap; }
+  .vfd-ctl .vfd-hz small { font-size: 0.7rem; }
+  .vfd .vfd-ctl button { width: auto; margin: 0; padding: 0 9px; min-height: 30px; justify-content: center; font-size: 0.7rem; background: #37474f; color: #fff; border-color: #15151d; white-space: nowrap; }
+  .vfd .vfd-ctl button.on { background: #ff9900; color: #15151d; border-color: #ff9900; }
+  .vfd .vfd-ctl button.vfd-step { padding: 0 7px; }
+  .vfd .vfd-ctl button.vfd-more { background: none; border-color: #607d8b; }
+  .vfd-more-body { border-top: 1px solid #455a64; margin-top: 7px; padding-top: 7px; }
+  .vfd-why { margin-top: 5px; color: #ffab91; font-weight: 700; line-height: 1.35; }
+  .vfd-why a { color: #90caf9; white-space: nowrap; }
+  @container (max-width: 520px) { .vfd-ctl { flex: 1 1 100%; } .vfd .vfd-ctl button { flex: 1 1 auto; } .vfd .vfd-ctl button.vfd-step { flex: 0 0 auto; } }
+  @container (max-width: 350px) { .vfd .vfd-ctl button { padding: 0 5px; } .vfd-ctl { gap: 3px; } .vfd-ctl .vfd-hz { min-width: 66px; padding: 5px 4px; } }
   @container (min-width: 290px) {
-    body.win-on .vfd-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; font-size: 0.66rem; }
-    body.win-on .vfd-grid div:first-child, body.win-on .vfd-grid div:nth-child(n+6) { grid-column: 1 / -1; }
-    body.win-on .vfd-hz { font-size: 1.4rem; margin-bottom: 2px; }
-    body.win-on .vfd-lcd { padding: 5px 8px; }
+    .vfd-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; font-size: 0.68rem; }
+    .vfd-grid div:first-child { grid-column: 1 / -1; border-top: 0; }
   }
   /* The boiler page */
   body.win-on #vfds { margin: 8px 12px; }
@@ -406,6 +426,8 @@
   .seg { display: flex; gap: 4px; }
   #toolbar .seg button.active { background: var(--accent); color: #1b1b1b; border-color: var(--accent); }
   #ch-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; font-size: 0.76rem; font-weight: 800; }
+  #ch-panel .ch-row { display: flex; gap: 6px; flex-basis: 100%; }
+  #ch-panel .ch-row button { padding: 5px 8px; font-size: 0.7rem; }
   #ch-panel button:disabled { opacity: 0.5; cursor: default; }
   @media (max-width: 1199px) { #status-wrap { flex-wrap: wrap; } #status { flex-basis: 260px; } }
 </style>
@@ -413,7 +435,7 @@
 <body class="lay-b">
 
 <header id="topnav">
-  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html" aria-current="page"><span aria-hidden="true">🔥</span>Boilers</a></nav>
+  <nav class="sb-nav" aria-label="Modules"><a href="index.html"><span aria-hidden="true">🧰</span>Cabinet</a><a href="chiller.html"><span aria-hidden="true">❄️</span>Chiller plant</a><a href="boiler.html" aria-current="page"><span aria-hidden="true">🔥</span>Boilers</a><a href="building.html"><span aria-hidden="true">🏢</span>Building</a></nav><span class="sb-copy">© 2026 Carlo Taniguchi. All rights reserved.</span>
   <div id="top-right"><button id="win-reset" onclick="WINS.reset()" title="Put every window back where it started">↺ Reset windows</button><button id="theme-btn" aria-label="Dark mode"></button></div>
 </header>
 <div id="toolbar">
@@ -433,7 +455,7 @@
     <section id="vfds-wrap" class="panel"><div id="vfds"></div></section>
     <section id="learn-wrap" class="panel"><h3>Learn</h3><button onclick="startTour()"><span>▶ Take the tour</span></button><div class="latch-help" id="learn-latch"></div>
       <div class="box" id="tour-box"><div id="tour-text"></div><div class="tour-nav"><button onclick="tourStep(-1)" id="tour-back">← Back</button><button onclick="tourStep(1)" id="tour-next">Next →</button><button onclick="endTour()">✕</button></div></div>
-      <div class="box">Try it: in hot water mode, open the pump's cabinet and blow a fuse, then watch the boiler water climb to its high limit.</div></section>
+      <div class="box">Try it: in hot water mode, press Stick flow switch, then open the pump's cabinet and blow a fuse. Watch the boiler water climb to its high limit, then fix the switch and see what it does.</div></section>
   </div>
   <div class="col">
     <section id="alarms" class="panel" aria-live="polite"></section>
@@ -445,10 +467,10 @@
   </aside>
 </main>
 
-<script src="equipment.js?v=27"></script>
-<script src="live.js?v=25"></script>
-<script src="windows.js?v=24"></script>
-<script src="forecast.js?v=1"></script>
+<script src="equipment.js?v=31"></script>
+<script src="live.js?v=26"></script>
+<script src="windows.js?v=25"></script>
+<script src="forecast.js?v=4"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
   <div class="card"><div class="card-head" id="learn-title"></div><div class="card-body"><div id="learn-body"></div><button onclick="closeLearn()">Close</button></div></div>
@@ -465,20 +487,20 @@ const tagT = (x, y, s, w) => `<rect class="tag-bg" x="${x - w / 2}" y="${y - 12}
 /* =====================================================================
    STATE (typical teaching values, not a real boiler's settings)
    ===================================================================== */
-const S = { mode: 'hw', type: 'fire', burner: true, pump: true, lwcoTest: false };
+const S = { mode: 'hw', type: 'fire', burner: true, pump: true, lwcoTest: false, fsStuck: false };   // fsStuck: a practice fault, the flow switch stuck closed
 // The burner blower runs on a VFD in both modes. In hot water mode the circulator does too.
 // The blower needs 25 Hz to close the air proving switch, and the pump needs 25 Hz to move the water.
 const DRIVE = {
   blower: { id: 'blower', equip: 'blower', tag: 'VFD-1', name: 'Burner blower', hp: 3, fla: 4.8, rpm: 3450, minHz: 20, mode: 'AUTO', handHz: 45,
-    autoHz: () => (DYN.phase === 'purge' ? 48 : DYN.phase === 'light' ? 27 : DYN.phase === 'run' ? Math.round(20 + 28 * rateAsk()) : 0),
+    autoHz: () => (DYN.phase === 'purge' ? 48 : DYN.phase === 'light' || DYN.phase === 'post' ? 27 : DYN.phase === 'run' ? Math.round(20 + 28 * rateAsk()) : 0),
     note: v => (!v.run ? (DRIVE.blower.mode === 'AUTO' ? (wwsdNow() && S.burner ? `Waiting: it's ${W.oat}°F outside, so the BMS is holding the boiler off.` : 'Waiting: the flame safeguard starts the blower on a call for heat.') : 'Stopped. Without combustion air, the burner can\'t light.')
       : v.hz < 25 ? 'Too slow: the air proving switch stays open, so the flame safeguard won\'t light the burner.'
-      : DRIVE.blower.mode === 'AUTO' ? `The flame safeguard runs the blower: high-fire speed to purge the firebox, low-fire speed to light, then its speed follows the firing rate, now ${Math.round(DYN.rate * 100)}%.`
+      : DRIVE.blower.mode === 'AUTO' ? `The flame safeguard runs the blower: high-fire speed to purge the firebox, low-fire speed to light, and its speed follows the firing rate, now ${Math.round(DYN.rate * 100)}%. It runs 15 seconds more after the flame goes out.`
       : 'Running at the speed you set on the keypad.') + affinity(v) },
   pump: { id: 'pump', equip: 'hwp', only: () => S.mode === 'hw', tag: 'VFD-2', name: 'Hot water pump', hp: 7.5, fla: 11, rpm: 1760, minHz: 20, mode: 'AUTO', handHz: 45,
     autoHz: () => Math.round(Math.max(30, BL.pumpHz * Math.min(heatLoad(), 1.15))),
-    note: v => (!v.run ? 'Stopped. With no water moving, the heat stays in the boiler until the high limit trips.'
-      : v.hz < 25 ? 'Too slow to carry the heat away, so the boiler climbs to its high limit.'
+    note: v => (!v.run ? 'Stopped. The flow switch at the boiler opens, so the burner can\'t fire.'
+      : v.hz < 25 ? 'Too slow to close the flow switch, so the burner can\'t fire.'
       : DRIVE.pump.mode === 'AUTO' ? 'The BMS sets the speed to hold the loop\'s pressure difference, so the pump slows down as the building\'s valves close.'
       : 'Running at the speed you set on the keypad.') + affinity(v) }
 };
@@ -488,18 +510,20 @@ const vfdExtraNote = () => S.mode === 'hw' ? '' : 'The boiler feed pump has no d
 function syncDrives() { if (S.mode === 'hw') S.pump = DRIVE.pump.mode !== 'OFF'; }
 /* =====================================================================
    THE PLANT'S NUMBERS
-   A generic 3,000 MBH (output) boiler sized for a 10°F design day. The
-   building's heating load falls as it warms up outside, and the hot water
-   supply follows an outdoor reset schedule: 180°F at 10°F outdoors down to
-   140°F at 60°F. Above 65°F the BMS holds the boiler off (warm weather
+   A generic 3,000 MBH (output) non-condensing boiler in an existing Bay
+   Area building, sized for a 35°F design morning. The building's heating
+   load falls as it warms up outside, and the hot water supply follows an
+   outdoor reset schedule: 180°F at 35°F outdoors down to 155°F at 60°F.
+   Colder water than that would let the flue gas condense and corrode it.
+   Above 65°F the BMS holds the boiler off (warm weather
    shutdown). The burner turns down 4:1, so below 25% load it cycles.
    Typical teaching values, not one maker's boiler.
    ===================================================================== */
-const BL = { mbh: 3000, eff: 0.85, gpm: 300, pumpHz: 45, pumpFt: 30, wwsd: 65 };
-const W = sbWeather('boiler', { oat: 10 });
-const DAYS = [{ name: '❄️ Design day 10°F', oat: 10 }, { name: '🌨️ Cold day 25°F', oat: 25 }, { name: '🍂 Mild day 50°F', oat: 50 }, { name: '🌸 Warm day 68°F', oat: 68 }];
-const heatLoad = () => Math.min(1.15, Math.max(0, (BL.wwsd - W.oat) / (BL.wwsd - 10)));
-const resetSet = () => Math.round(Math.min(180, Math.max(140, 180 - (W.oat - 10) * 40 / 50)));
+const BL = { mbh: 3000, eff: 0.85, gpm: 300, pumpHz: 45, pumpFt: 30, wwsd: 65, design: 35 };
+const W = sbWeather('boiler', { oat: 35 });
+const DAYS = [{ name: '❄️ Design morning 35°F', oat: 35 }, { name: '🥶 Cold snap 28°F', oat: 28 }, { name: '🍂 Mild day 50°F', oat: 50 }, { name: '🌸 Warm day 68°F', oat: 68 }];
+const heatLoad = () => Math.min(1.15, Math.max(0, (BL.wwsd - W.oat) / (BL.wwsd - BL.design)));
+const resetSet = () => Math.round(Math.min(180, Math.max(155, 180 - (W.oat - BL.design))));
 const wwsdNow = () => W.oat >= BL.wwsd;
 const fireRate = () => Math.min(1, Math.max(0.25, heatLoad()));
 /* =====================================================================
@@ -510,24 +534,31 @@ const fireRate = () => Math.min(1, Math.max(0.25, heatLoad()));
    Times and settings are typical teaching values.
    ===================================================================== */
 const SIM = { speed: 5, t: 0, timer: null, last: 0 };
-const FLOW_MIN = 150, AIR_MIN = 25, PURGE_HZ = 40, PURGE = 30, LIGHT = 10;   // gpm to carry the heat away, blower Hz to close the air switch, blower Hz that counts as a purge, seconds
+const FLOW_MIN = 150, AIR_MIN = 25, PURGE_HZ = 40, LOW_FIRE = 30, PURGE = 30, LIGHT = 10, POST = 15;   // gpm that closes the flow switch, blower Hz to close the air switch, blower Hz that counts as a purge, most blower Hz that counts as low fire, seconds
+const COLD_RET = 135, HOLD = 300;   // °F return water that lets flue gas condense, and the seconds a cold boiler is held at low fire
 const HILIMIT = 200, HIRESET = 190, STEAM_SET = 2, LEVEL = 60, LWCO = 30;   // °F, °F, psi, and water level in % of the glass
 const k = (dt, tau) => 1 - Math.exp(-dt / tau);
-const TRIPS = { hl: 'high limit', air: 'no combustion air' };
+const TRIPS = { hl: 'high limit', air: 'no combustion air', lw: 'low water' };
+// Stack temperature: the water or steam, plus more as it fires harder
+const stackAt = (hw, sup, rate) => hw ? sup + 40 + 90 * rate : 218 + 30 + 65 * rate;
 const fresh = () => { const set = resetSet(), L = Math.min(1, heatLoad()), on = !wwsdNow();
-  return { phase: on ? 'run' : 'off', t: 0, noAir: 0, air: on ? 40 : 0, rate: on ? fireRate() : 0, standby: false, trip: null, tripAt: 0,
-    flow: BL.gpm * Math.min(1, Math.max(30, BL.pumpHz * L) / BL.pumpHz), blr: set, sup: set, ret: set - 20 * L / Math.max(30 / 45, L), steam: on ? STEAM_SET : 0, level: LEVEL, low: false, stack: on ? set + 60 + 120 * fireRate() : 70, zone: 70, coolFor: 0 }; };
+  return { phase: on ? 'run' : 'off', t: 0, noAir: 0, air: on ? 40 : 0, rate: on ? fireRate() : 0, standby: false, trip: null, tripAt: 0, noFlow: 0, held: HOLD, coldRet: 0,
+    flow: BL.gpm * Math.min(1, Math.max(30, BL.pumpHz * L) / BL.pumpHz), blr: set, sup: set, ret: set - 20 * L / Math.max(30 / 45, L), steam: on ? STEAM_SET : 0, level: LEVEL, stack: on ? stackAt(S.mode === 'hw', set, fireRate()) : 70, zone: 70, coolFor: 0 }; };
 let DYN = fresh();
 // How hard the control asks the burner to fire: the building's load, plus more when the water or steam is below setpoint
-const rateAsk = () => Math.round(20 * Math.min(1, Math.max(0.25, heatLoad() + (S.mode === 'hw' ? (resetSet() - DYN.sup) * 0.04 : (STEAM_SET - DYN.steam) * 0.5)))) / 20;
+const rateAsk = () => S.mode === 'hw' && DYN.held < HOLD && DYN.ret < COLD_RET ? 0.25 : Math.round(20 * Math.min(1, Math.max(0.25, heatLoad() + (S.mode === 'hw' ? (resetSet() - DYN.sup) * 0.04 : (STEAM_SET - DYN.steam) * 0.5)))) / 20;
 // The most the burner may fire on the air the blower is giving it. More gas than air makes carbon monoxide and soot.
 const airLimit = () => Math.min(1, Math.max(0.25, (DYN.air - 18) / 28));
-const lowWaterNow = () => S.lwcoTest || (S.mode !== 'hw' && DYN.low);
-function trip(why) { resetMsg = ''; DYN.trip = why; DYN.tripAt = SIM.t; DYN.phase = 'off'; DYN.t = 0; DYN.noAir = 0; }
+const flowSwitch = () => S.mode !== 'hw' || S.fsStuck || DYN.flow >= FLOW_MIN;
+// The flame is out. The blower clears the firebox for a few seconds more if it had been lit.
+function flameOff() { const D = DYN; if (D.phase === 'run' || D.phase === 'light') { D.phase = 'post'; D.t = 0; } else if (D.phase !== 'post') { D.phase = 'off'; D.t = 0; } D.noAir = 0; }
+function trip(why) { resetMsg = ''; DYN.trip = why; DYN.tripAt = SIM.t; if (why === 'air') { DYN.phase = 'off'; DYN.t = 0; DYN.noAir = 0; } else flameOff(); }
 // Why a reset wouldn't hold yet, or '' when it will
 function resetBlock() {
   if (DYN.trip === 'hl') return DYN.flow < FLOW_MIN ? 'there is still no water flow to carry the heat away'
     : DYN.blr > HIRESET ? `the boiler water is still at ${Math.round(DYN.blr)}°F; let it cool below ${HIRESET}°F first` : '';
+  if (DYN.trip === 'lw') return S.lwcoTest ? 'the low water test is still going'
+    : S.mode !== 'hw' && DYN.level < LWCO + 10 ? `the water is still only at ${Math.round(DYN.level)}% of the glass${S.pump ? '' : ', because the feed pump is off'}` : '';
   if (DYN.trip === 'air') { const d = DRIVE.blower, why = cabReason(d); return d.mode === 'OFF' ? 'the blower\'s drive is still in OFF' : why ? `the blower still can't run because ${why}` : d.mode === 'HAND' && vfdHz(d) < AIR_MIN ? `the blower is still only at ${vfdHz(d)} Hz` : ''; }
   return '';
 }
@@ -545,15 +576,20 @@ function step(dt) {
   D.air += (blowerHz - D.air) * k(dt, 3);
   // The operating control: off a little above setpoint, back on a little below
   if (hw ? D.sup > set + 8 : D.steam > STEAM_SET + 1) D.standby = true; else if (hw ? D.sup < set - 5 : D.steam < STEAM_SET - 1) D.standby = false;
-  // The flame safeguard: prove air, purge, light, run
-  if (!S.burner || wwsdNow() || D.trip || lowWaterNow() || D.standby) { D.phase = 'off'; D.t = 0; D.noAir = 0; }
+  if (!D.trip && (S.lwcoTest || (!hw && D.level <= LWCO))) trip('lw');
+  D.noFlow = flowSwitch() ? 0 : D.noFlow + dt;
+  // The flame safeguard: prove water flow and air, purge, prove low fire, light, run, then post-purge
+  if (D.phase === 'post') { D.t += dt; if (D.t >= POST) { D.phase = 'off'; D.t = 0; } }
+  else if (!S.burner || wwsdNow() || D.trip || D.standby || D.noFlow > (D.phase === 'run' ? 10 : 0)) flameOff();
   else {
     if (D.phase === 'off') { D.phase = 'purge'; D.t = 0; D.noAir = 0; }
     const air = D.air >= AIR_MIN;
     D.noAir = air ? 0 : D.noAir + dt;
     if (D.noAir >= (D.phase === 'purge' && D.t === 0 ? 15 : 3)) trip('air');
-    else if (air && D.phase !== 'run' && (D.phase !== 'purge' || D.air >= PURGE_HZ)) { D.t += dt; if (D.phase === 'purge' && D.t >= PURGE) { D.phase = 'light'; D.t = 0; } else if (D.phase === 'light' && D.t >= LIGHT) { D.phase = 'run'; D.t = 0; } }
+    else if (air && D.phase !== 'run' && (D.phase === 'purge' ? D.air >= PURGE_HZ : D.air <= LOW_FIRE)) { D.t += dt; if (D.phase === 'purge' && D.t >= PURGE) { D.phase = 'light'; D.t = 0; } else if (D.phase === 'light' && D.t >= LIGHT) { D.phase = 'run'; D.t = 0; if (D.ret < COLD_RET) D.held = 0; } }
   }
+  if (D.phase === 'run') D.held += dt;
+  D.coldRet = hw && D.phase === 'run' && D.ret < COLD_RET ? D.coldRet + dt : 0;
   D.rate = D.phase === 'run' ? D.rate + (Math.min(rateAsk(), airLimit()) - D.rate) * k(dt, 8) : 0;
   const made = BL.mbh * D.rate;   // MBH into the water
   let need = BL.mbh * L, given;
@@ -571,16 +607,16 @@ function step(dt) {
     D.steam = Math.max(0, D.steam + (made - given) / BL.mbh * 0.03 * dt);
     // Steam leaving lowers the water, and the feed pump puts it back
     D.level = Math.max(5, D.level - 0.25 * D.rate * dt); if (S.pump) D.level += (LEVEL - D.level) * k(dt, 15);
-    if (D.level <= LWCO) D.low = true; else if (D.level > LWCO + 10) D.low = false;
+
   }
-  D.stack += ((D.phase === 'run' ? (hw ? D.sup : 218) + 60 + 120 * D.rate : 90) - D.stack) * k(dt, 60);
+  D.stack += ((D.phase === 'run' ? stackAt(hw, D.sup, D.rate) : 90) - D.stack) * k(dt, 60);
   const share = need > 0 ? Math.min(1, given / need) : 1;
   D.zone += ((W.oat < 70 ? W.oat + (70 - W.oat) * share : 70) - D.zone) * k(dt, 7200);
   D.coolFor = S.burner && !wwsdNow() && (hw ? D.sup < set - 15 : D.steam < 0.8) ? D.coolFor + dt : 0;
 }
 function settle(sec = 600) { for (let i = 0; i < sec * 2; i++) { step(0.5); if (i % 20 === 19) updateAlarms(sim()); } draw(); }
 function sim() {
-  const hw = S.mode === 'hw', D = DYN, lowWater = lowWaterNow(), firing = D.phase === 'run', L = heatLoad(), set = resetSet();
+  const hw = S.mode === 'hw', D = DYN, lowWater = D.trip === 'lw', firing = D.phase === 'run', L = heatLoad(), set = resetSet();
   const blowerHz = vfdHz(DRIVE.blower), pumpHz = hw && S.pump ? vfdHz(DRIVE.pump) : 0, flow = hw ? D.flow >= FLOW_MIN : S.pump;
   let status, cls = 'ok';
   if (D.trip) {
@@ -588,31 +624,35 @@ function sim() {
     cls = 'trip';
     if (D.trip === 'hl') status = 'TRIPPED on high limit' + (ready ? '. Water is moving and the boiler has cooled, but the high limit is a manual reset. Someone has to go to the boiler and press Reset.'
       : flow ? `. Water is moving again. The boiler has to cool below ${HIRESET}°F before the high limit will reset.`
-      : `: ${pumpHz > 0 ? `VFD-2 is running the pump at only ${pumpHz} Hz, too slow to carry the heat away` : `the hot water pump stopped (${cabReason(DRIVE.pump) || (S.pump ? 'its drive has no run command' : 'it was switched off')})`}, so the heat stayed in the boiler. ${wait}`);
+      : `: ${pumpHz > 0 ? `VFD-2 is running the pump at only ${pumpHz} Hz, too slow to carry the heat away` : `the hot water pump stopped (${cabReason(DRIVE.pump) || (S.pump ? 'its drive has no run command' : 'it was switched off')})`}, so the heat stayed in the boiler. The flow switch should have stopped the burner first${S.fsStuck ? ', but it\'s stuck closed' : ''}. ${wait}`);
+    else if (D.trip === 'lw') status = S.lwcoTest ? 'Low water cutoff test: ' + (hw ? 'its test button is pressed' : 'the float chamber is drained') + ', and the burner shut off. That\'s a pass.'
+      : ready ? 'LOW WATER cutoff is latched. The water is back, but this cutoff is a manual reset. Check the level, then someone has to press Reset at the boiler.'
+      : `TRIPPED on low water: ${resetBlock()}. The cutoff shut the burner off before the level reached the tubes. ${wait}`;
     else status = 'LOCKOUT, no combustion air' + (ready ? '. The blower can run again, but the flame safeguard stays locked out until someone resets it. Someone has to go to the boiler and press Reset.'
       : `: ${resetBlock().replace(/^the blower still can't run because /, 'the blower isn\'t running because ')}, so the air proving switch opened and the flame safeguard shut the gas. ${wait}`);
-  } else if (lowWater) {
-    status = S.lwcoTest ? 'Low water cutoff test: ' + (hw ? 'its test button is pressed' : 'the float chamber is drained') + ', so the cutoff shut the burner off. That\'s a pass. It resets when the water comes back.'
-      : S.pump ? 'LOW WATER: the feed pump is running again and the level is coming back. The burner stays off until the cutoff closes.'
-      : 'LOW WATER: the feed pump is off, so the water level fell as steam left. The low water cutoff shut the burner off before the level reached the tubes.';
-    cls = S.lwcoTest ? 'warn' : 'trip';
+    if (S.lwcoTest) cls = 'warn';
   } else if (!S.burner) { status = 'No call for heat. The burner is off and the system is cooling down.'; cls = 'off'; }
   else if (wwsdNow()) { status = `Warm weather shutdown: it's ${W.oat}°F outside, so the BMS holds the boiler off. It comes back on when it drops below ${BL.wwsd}°F.`; cls = 'off'; }
+  else if (hw && D.noFlow > 10) { status = `The burner is off because the flow switch is open: ${pumpHz > 0 ? `VFD-2 is running the pump at only ${pumpHz} Hz` : `the hot water pump is stopped (${cabReason(DRIVE.pump) || (S.pump ? 'its drive has no run command' : 'its drive is in OFF')})`}. It starts again by itself once water is moving.`; cls = 'trip'; }
   else if (D.standby) status = `At setpoint. The burner is off until the ${hw ? `water drops to ${set - 5}°F` : `pressure drops to ${STEAM_SET - 1} psi`}.`;
+  else if (hw && D.phase === 'off' && !flowSwitch()) { status = 'Starting: waiting for the flow switch to prove water is moving.'; cls = 'warn'; }
+  else if (D.phase === 'post') { status = 'The flame is out. The blower is clearing the firebox (post-purge).'; cls = 'warn'; }
   else if (D.phase === 'purge' && D.air < AIR_MIN) { status = 'Starting: waiting for the air proving switch to see the blower.'; cls = 'warn'; }
   else if (D.phase === 'purge' && D.air < PURGE_HZ) { status = DRIVE.blower.mode === 'HAND' ? `Starting: the blower is in HAND at ${blowerHz} Hz, and the purge needs at least ${PURGE_HZ} Hz. Speed it up or put it back in AUTO.` : 'Starting: the blower is speeding up to purge the firebox.'; cls = 'warn'; }
   else if (D.phase === 'purge') { status = `Starting: purging the firebox with air, ${Math.ceil(PURGE - D.t)} s left.`; cls = 'warn'; }
+  else if (D.phase === 'light' && D.air > LOW_FIRE) { status = DRIVE.blower.mode === 'HAND' ? `Starting: the blower is in HAND at ${blowerHz} Hz. The burner only lights at low fire, ${LOW_FIRE} Hz or less. Put it back in AUTO.` : 'Starting: waiting for low fire to prove before it lights.'; cls = 'warn'; }
   else if (D.phase === 'light') { status = 'Starting: lighting the pilot and proving the flame.'; cls = 'warn'; }
   else if (rateAsk() > airLimit() + 0.1 && DRIVE.blower.mode === 'HAND') { status = `Not enough air for full fire: the blower is in HAND at ${blowerHz} Hz, so the burner is held at ${Math.round(D.rate * 100)}%. More gas than air makes carbon monoxide and soot.`; cls = 'warn'; }
-  else if (hw && !flow) { status = 'Firing with too little water flow. The heat is staying in the boiler, and the high limit will trip.'; cls = 'warn'; }
+  else if (hw && !flow) { status = D.noFlow ? 'The water flow just dropped. The flow switch is about to shut the burner off.' : 'Firing with too little water flow, because the flow switch is stuck closed. The heat is staying in the boiler, and the high limit will trip.'; cls = 'warn'; }
   else if (!hw && !S.pump) { status = `Firing, but the feed pump is off. The water level is falling (${Math.round(D.level)}%), and the low water cutoff will shut the burner off.`; cls = 'warn'; }
+  else if (hw && D.held < HOLD && D.ret < COLD_RET) { status = 'Warming up at low fire. A cold boiler heated too fast can crack, and cold return water makes the flue gas condense and corrode it.'; cls = 'warn'; }
   else if (hw ? D.sup < set - 8 : D.steam < STEAM_SET - 0.7) { status = L > 1 ? `Firing at 100%, but on a ${W.oat}°F day the building needs more heat than the boiler makes.` : `Heating back up to ${hw ? set + '°F' : STEAM_SET + ' psi'}.`; cls = 'warn'; }
   else status = hw ? `Heating normally: ${Math.round(D.sup)}°F water goes out and comes back at ${Math.round(D.ret)}°F.` : 'Making steam. Condensate returns to the receiver and the feed pump keeps the water level up.';
   const R = hw ? { supply: flow ? D.sup : null, ret: flow ? D.ret : null, boiler: D.blr, press: 12 }
     : { steam: D.steam, steamT: Math.round(212 + 3.4 * D.steam), level: D.level, cond: firing ? 'Returning' : 'Stopped' };
-  const N = { oat: W.oat, load: L, rate: D.rate, set, gpm: D.flow, mbhOut: BL.mbh * D.rate, mbhIn: BL.mbh * D.rate / BL.eff, stack: D.stack, zone: D.zone,
+  const N = { oat: W.oat, load: L, rate: D.rate, set, gpm: D.flow, o2: 6.7 - 2.7 * D.rate, mbhOut: BL.mbh * D.rate, mbhIn: BL.mbh * D.rate / BL.eff, stack: D.stack, zone: D.zone,
     steamLb: hw ? 0 : BL.mbh * D.rate * 1000 / 970, pumpPsi: BL.pumpFt * Math.pow(D.flow / BL.gpm, 2) / 2.31 };
-  return { hw, lowWater, firing, status, cls, R, N, blowerHz, pumpHz, flow, steaming: !hw && D.steam > 0.2 };
+  return withAlarm({ hw, lowWater, firing, status, cls, R, N, blowerHz, pumpHz, flow, steaming: !hw && D.steam > 0.2 });
 }
 
 /* =====================================================================
@@ -632,20 +672,28 @@ function alarmDefs(P) {
   add(P.hw && S.pump && P.pumpHz === 0, { id: 'pump', sev: 'alarm', where: 'pump', title: 'Hot water pump failed: commanded on, not running', why: 'The pump is called to run, but its drive has no output.',
     clear: 'Fix what\'s stopping the drive. The alarm clears once the pump runs.', tips: tips(p, 'Once it runs, confirm flow: pump differential up and the return water warming.'), act: 'cab:hwp' });
   add(P.hw && !P.flow, { id: 'flow', sev: 'alarm', where: 'pump', title: 'Low hot water flow', why: `Flow is ${Math.round(DYN.flow)} gpm. This boiler needs about ${FLOW_MIN} gpm to carry its heat away.`,
-    clear: 'Clears by itself when flow comes back.', tips: ['Is the pump running, and fast enough? Below about 25 Hz it can\'t move enough water.', 'Check for a closed isolation valve or a clogged strainer.', 'Check for air in the system at the air separator.'] });
-  add(DYN.trip, { id: 'trip', sev: 'alarm', latch: true, where: DYN.trip === 'air' ? 'burner' : 'boiler', title: `Boiler tripped: ${TRIPS[DYN.trip] || ''}`, why: P.status.replace(/^[^:.]+[:.] /, ''),
+    clear: 'Clears by itself when flow comes back. The burner then starts by itself.', tips: ['The flow switch holds the burner off. Never jumper it to get heat.', 'Is the pump running, and fast enough? Below about 25 Hz it can\'t move enough water.', 'Check for a closed isolation valve or a clogged strainer.', 'Check for air in the system at the air separator.'] });
+  add(DYN.trip, { id: 'trip', sev: 'alarm', latch: true, where: DYN.trip === 'air' ? 'burner' : DYN.trip === 'lw' ? 'lwco' : 'boiler', title: `Boiler tripped: ${TRIPS[DYN.trip] || ''}`, why: P.status.replace(/^[^:.]+[:.] /, ''),
     clear: 'Fix the cause first, then reset it at the boiler (the Reset button on the drawing). The BMS shows this trip but doesn\'t reset it. The burner purges and lights again.',
     tips: DYN.trip === 'air' ? ['Get the blower running, then check the air proving switch and its tubing.', 'Never jumper the air switch. Lighting without a purge can explode the firebox.', 'Read the flame safeguard\'s lockout code before you reset it.']
-      : ['Get the pump running and prove flow first.', `Let the boiler water cool below ${HIRESET}°F. The high limit won't reset while it's hot.`, 'If it trips again with good flow, stop and check the operating control. Don\'t keep resetting it.'] });
-  add(!P.hw && DYN.low, { id: 'low', sev: 'alarm', where: 'lwco', title: 'Low water: the cutoff shut the burner off', why: `The water level is at ${Math.round(DYN.level)}% of the glass. The cutoff opens at ${LWCO}%.`,
-    clear: 'Clears by itself when the feed pump brings the level back.', tips: ['Look at the gauge glass first. If it\'s empty, shut off the burner and the feed pump and let the boiler cool. Never add cold water to a hot, dry boiler.', 'If water shows in the glass, find out why the feed pump stopped, then get it running.', 'Check that the condensate receiver has water in it.'] });
+      : DYN.trip === 'lw' ? ['Look at the water first: the gauge glass on a steam boiler, the pressure on a hot water boiler. If a steam boiler\'s glass is empty, shut off the burner and the feed pump and let the boiler cool. Never add cold water to a hot, dry boiler.', 'Find out where the water went: a stopped feed pump, an empty receiver or a leak.', 'Check the level, then reset it. If it trips again, stop and find out why.', 'Write the trip or the test in the boiler log.']
+      : ['Get the pump running and prove flow first.', 'Find out why the flow switch didn\'t stop the burner. It should trip long before the high limit.', `Let the boiler water cool below ${HIRESET}°F. The high limit won't reset while it's hot.`, 'If it trips again with good flow, stop and check the operating control. Don\'t keep resetting it.'] });
+  add(P.hw && S.fsStuck, { id: 'stuck', sev: 'warn', where: 'pump', title: 'Practice fault: the flow switch is stuck closed', why: 'It says water is moving even when it isn\'t, so the burner can fire with no flow.', clear: 'Press Fix flow switch.', tips: ['Stop the pump and watch: the high limit is the only thing left to stop the burner.', 'On the job, test a flow switch by stopping the pump and checking that the burner shuts off.'] });
+  add(P.hw && DYN.coldRet > 600, { id: 'coldret', sev: 'warn', where: 'boiler', title: 'Return water is too cold for this boiler', why: `The return has been under ${COLD_RET}°F for over 10 minutes while firing. Below about 130°F the flue gas condenses, and that acid water corrodes a non-condensing boiler.`,
+    clear: `Clears when the return is back over ${COLD_RET}°F.`, tips: ['Is the building pulling more heat than the boiler makes?', 'Check that the reset setpoint isn\'t set too low.', 'Many plants have a bypass valve that mixes hot supply water into the return.'] });
   add(S.lwcoTest, { id: 'test', sev: 'warn', where: 'lwco', title: 'Low water cutoff test in progress', why: P.hw ? 'The cutoff\'s test button is pressed on purpose. The burner should be off.' : 'The float chamber is drained on purpose. The burner should be off.', clear: 'Clears when the test ends.', tips: ['Write the test in the boiler log.'] });
   add(P.hw && DYN.blr > HIRESET, { id: 'hot', sev: 'warn', where: 'boiler', title: 'High boiler water temperature', why: `The setpoint is ${P.N.set}°F. The high limit trips at ${HILIMIT}°F.`,
     clear: `Clears when the water is back under ${HIRESET}°F.`, tips: ['Check the hot water pump and flow first.', 'Check that the operating control shuts the burner off at setpoint.'] });
-  add(DYN.coolFor > 60, { id: 'cool', sev: 'warn', where: 'load', title: P.hw ? 'Low supply water temperature' : 'Low steam pressure', why: P.hw ? `The supply has been well below its ${P.N.set}°F setpoint for over a minute.` : `Steam has been under 0.8 psi for over a minute. The setpoint is ${STEAM_SET} psi.`,
+  add(DYN.coolFor > 600, { id: 'cool', sev: 'warn', where: 'load', title: P.hw ? 'Low supply water temperature' : 'Low steam pressure', why: P.hw ? `The supply has been well below its ${P.N.set}°F setpoint for over 10 minutes.` : `Steam has been under 0.8 psi for over 10 minutes. The setpoint is ${STEAM_SET} psi.`,
     clear: 'Clears when it\'s back near setpoint.', tips: ['Is the burner firing? Check for a trip or lockout.', 'If it\'s firing at 100%, the load may be more than one boiler can carry.'] });
   add(DYN.zone < 66, { id: 'zone', sev: 'warn', where: 'load', title: 'Low zone temperature', why: 'The rooms are cooling down.', clear: 'Clears when the rooms are back above 66°F.', tips: ['Fix the boiler or pump problem first. The rooms follow it.', 'In freezing weather, watch for coils and pipes that can freeze.'] });
   return list;
+}
+// The line at the top never says all is well while an alarm is active
+function withAlarm(P) {
+  if (P.cls && P.cls !== 'ok') return P;
+  const on = alarmDefs(P).filter(a => a.on), a = on.find(x => x.sev === 'alarm') || on[0];
+  return a ? Object.assign(P, { status: `Needs attention: ${a.title}. ${a.why}`, cls: a.sev === 'alarm' ? 'trip' : 'warn' }) : P;
 }
 function updateAlarms(P) {
   alarmDefs(P).forEach(d => {
@@ -664,7 +712,7 @@ function ackAlarm(id) {
 function ackAll() { [...ALARMS].forEach(a => ackAlarm(a.id)); }
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 // Shown with every latched alarm, and in the Learn window
-const LATCH_HELP = '<b>🔒 What is a latched alarm?</b><p>It holds itself on after the problem is gone, and the machine stays off. Someone has to find the cause, fix it and press Reset. That keeps equipment from restarting over and over into the same fault.</p><p>An alarm that isn\'t latched clears by itself when things go back to normal. Here, the high limit and the no-air lockout are latched. Low zone temperature isn\'t.</p><p><b>Ack</b> only says you\'ve seen the alarm. It doesn\'t reset anything. And a latched trip is not a lockout: always lock out and tag out before you work on equipment.</p>';
+const LATCH_HELP = '<b>🔒 What is a latched alarm?</b><p>It holds itself on after the problem is gone, and the machine stays off. Someone has to find the cause, fix it and press Reset. That keeps equipment from restarting over and over into the same fault.</p><p>An alarm that isn\'t latched clears by itself when things go back to normal. Here, the high limit, the low water cutoff and the no-air lockout are latched. Low zone temperature isn\'t.</p><p><b>Ack</b> only says you\'ve seen the alarm. It doesn\'t reset anything. And a latched trip is not a lockout: always lock out and tag out before you work on equipment.</p>';
 let openAlarm = null, alarmSig = '', alarmsAll = false;
 function toggleAllAlarms() { alarmsAll = !alarmsAll; renderAlarms(true); }
 function alarmAction(a) {
@@ -675,7 +723,7 @@ function alarmAction(a) {
 let resetMsg = '';
 // A motor's status for the drawing: running, standing by, off, or failed (it should be able to run and can't)
 function motorState(d, hz) {
-  const [s, color] = d.mode === 'OFF' ? ['OFF', 'var(--text-3)'] : cabReason(d) ? ['FAILED', '#ef5350'] : hz > 0 ? [d.mode === 'HAND' ? 'RUNNING IN HAND' : 'RUNNING', 'var(--ok)'] : ['STANDBY', '#ffb74d'];
+  const [s, color] = d.mode === 'OFF' ? ['OFF', 'var(--text-3)'] : cabReason(d) ? ['FAILED', '#ef5350'] : starting(d) ? ['STARTING', '#ffb74d'] : hz > 0 ? [d.mode === 'HAND' ? 'RUNNING IN HAND' : 'RUNNING', 'var(--ok)'] : ['STANDBY', '#ffb74d'];
   return { s, color };
 }
 // The Reset button sits on the drawing, beside the machine that tripped
@@ -702,8 +750,8 @@ function renderAlarms(force) {
   el.className = (alarmsAll || openAlarm ? 'all ' : '') + (!ALARMS.length ? 'clear' : ALARMS.some(a => a.active && a.sev === 'alarm') ? 'alarm' : ALARMS.some(a => a.active) ? 'warn' : 'rtn');
   el.innerHTML = `<div class="al-head"><span class="al-sum">${!ALARMS.length ? '✅ No alarms' : `🔔 ${act} active${unacked ? ` · ${unacked} to acknowledge` : ''}`}</span><span class="al-btns">${ALARMS.length > 1 ? `<button class="al-all" onclick="toggleAllAlarms()" aria-expanded="${alarmsAll}">${alarmsAll ? 'Newest only ▴' : `All ${ALARMS.length} ▾`}</button>` : ''}${unacked ? '<button class="al-ackall" onclick="ackAll()" title="Acknowledge all">Ack all</button>' : ''}</span></div>` +
     (ALARMS.length ? `<ul class="al-list">${ALARMS.map(a => `<li class="al ${a.sev}${a.active ? '' : ' rtn'}${a.acked ? ' acked' : ''}" data-al="${a.id}">
-      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}${a.latch ? ' <em class="al-latch" title="Stays on until someone fixes the cause and presses Reset">🔒 LATCHED</em>' : ''}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
-      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p>${a.active ? `<p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}${a.latch ? `<div class="latch-help">${LATCH_HELP}</div>` : ''}${alarmAction(a)}</div>` : ''}
+      <div class="al-row"><button class="al-t" onclick="toggleAlarm('${a.id}')" aria-expanded="${openAlarm === a.id}"><i>${a.active ? (a.sev === 'alarm' ? 'ALARM' : 'WARN') : 'NORMAL'}</i><span>${a.title}${a.latch && a.active ? ' <em class="al-latch" title="Stays on until someone fixes the cause and presses Reset">🔒 LATCHED</em>' : ''}</span><small>${clock(a.at)}</small></button>${a.acked ? '' : `<button class="al-ack" onclick="ackAlarm('${a.id}')">Ack</button>`}</div>
+      ${openAlarm === a.id ? `<div class="al-more"><p><b>What happened:</b> ${a.active ? a.why : 'This came back to normal. Acknowledge it to clear it from the list.'}</p>${a.active ? `<p><b>How to clear it:</b> ${a.clear}</p><b>Troubleshooting:</b><ol>${a.tips.map(t => `<li>${t}</li>`).join('')}</ol><p class="al-start">${SB_START}</p>` : ''}${a.latch && a.active ? `<div class="latch-help">${LATCH_HELP}</div>` : ''}${alarmAction(a)}</div>` : ''}
     </li>`).join('')}</ul>` : '');
 }
 function toggleAlarm(id) { openAlarm = openAlarm === id ? null : id; resetMsg = ''; renderAlarms(true); }
@@ -726,7 +774,7 @@ function simTick() {
   for (let i = 0; i < n; i++) step(dt / n);
   const P = sim();
   updateAlarms(P);
-  if (sigOf(P) !== drawSig) draw(); else { retarget(P); liveTick(); renderAlarms(); }
+  if (sigOf(P) !== drawSig) draw(); else { retarget(P); shareWater(); liveTick(); renderAlarms(); }
   document.getElementById('sim-clock').textContent = clock(SIM.t);
   const st = document.getElementById('status'); if (st.textContent !== P.status) st.textContent = P.status;
 }
@@ -747,11 +795,26 @@ const lc = t => t.charAt(0).toLowerCase() + t.slice(1);
 const PRM = d => (typeof sbParams === 'function' ? sbParams(d.equip, SB_EQUIPMENT[d.equip] || { fla: d.fla, hp: d.hp, rpm: d.rpm, minHz: d.minHz })
   : { '99.06': d.fla, '99.07': 460, '99.08': 60, '99.09': d.rpm, '30.13': d.minHz, '30.14': 60, '23.12': 30, '23.13': 30, '21.03': 'Coast', '28.11': 'AI1 scaled', '12.15': 'V', '12.17': 0, '12.18': 10, '28.51': 'Disabled', '31.12': 'None', '31.14': 0, '31.16': 0 });
 const ampsAt = (d, hz) => (hz > 0 ? d.fla * (0.3 + 0.62 * (hz / 60) ** 2) : 0);
+// The air handlers' start timer, TR1 in their cabinets: seconds left before the fan may start.
+// A fan that was already running when the page opened doesn't wait.
+function startWait(d, told) {
+  const sec = typeof SB_TIMER !== 'undefined' && SB_TIMER[d.equip] ? (sbGet(d.equip).panel || {}).tdrSec || SB_TIMER[d.equip] : 0;
+  if (!sec) return 0;
+  if (!told) { if (d.t0) sbTimerClear(d.equip); d.t0 = 0; return 0; }
+  if (d.t0 === undefined) d.t0 = sbTimerAt(d.equip, sec) || -1;
+  if (!d.t0) d.t0 = sbTimerStart(d.equip, sec);
+  if (d.t0 > 0 && d.tdrFor !== d.t0 + sec) { d.tdrFor = d.t0 + sec; clearTimeout(d.tdr); d.tdr = setTimeout(() => draw(), Math.max(0, d.t0 + sec * 1000 - Date.now()) + 60); }
+  return d.t0 < 0 ? 0 : Math.max(0, Math.ceil(sec - (Date.now() - d.t0) / 1000));
+}
 function vfdHz(d) {
   const c = cabOf(d);
-  if (d.mode === 'OFF') { d.fault = null; return 0; }   // OFF on the keypad also resets a fault
-  if (c && !c.ok) return 0;
-  if (d.mode === 'AUTO' && c && c.runCmd === false) return 0;
+  if (d.mode === 'OFF') { d.fault = null; startWait(d, false); return 0; }   // OFF on the keypad also resets a fault
+  const resets = typeof sbGet === 'function' && d.equip ? sbGet(d.equip).resets || 0 : 0;
+  if (d.resets !== undefined && d.resets !== resets) d.fault = null;   // RESET on the cabinet door
+  d.resets = resets;
+  const told = !(c && (d.mode === 'AUTO' ? c.runCmd : c.handCmd) === false);
+  if (startWait(d, told) || !told || (c && !c.ok)) return 0;
+  if (d.stop && d.stop()) return 0;   // a safety on the plant side tripped it, in HAND too
   const P = PRM(d);
   const hz = sbLimitHzSafe(P, d.mode === 'HAND' ? d.handHz : d.autoHz());
   if (d.fault && !d.fault.cleared) { autoreset(d, P); return 0; }
@@ -779,9 +842,12 @@ const cabReason = d => cabOnlyReason(d) || driveReason(d);
 function cabOnlyReason(d) {
   const c = cabOf(d);
   if (c && !c.ok) return lc(c.why) + ' in its cabinet';
-  if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command is off in its cabinet';
+  if (c && d.mode === 'AUTO' && c.runCmd === false) return 'the BMS run command isn\'t reaching the drive in its cabinet';
+  if (c && d.mode === 'HAND' && c.handCmd === false) return 'the HAND command isn\'t reaching the drive in its cabinet';
   return '';
 }
+// Seconds left on the start timer. It's a normal start, not a fault.
+const starting = d => (d.mode === 'OFF' || cabReason(d) ? 0 : startWait(d, true));
 function cabLine(d) {
   if (!d.equip || typeof SB_EQUIPMENT === 'undefined') return '';
   const c = cabOf(d), why = cabOnlyReason(d);
@@ -801,19 +867,38 @@ function vfdRead(d) {
     ref: d.mode === 'AUTO' ? (typeof sbRefText === 'function' ? sbRefText(P, hz) : `AI1 ${(hz / 6).toFixed(1)} V`) : d.mode === 'HAND' ? 'Keypad' : 'None'
   };
 }
+// The keypad opened up to show everything, one at a time. They start compact.
+const KP_OPEN = new Set();
+function vfdMore(id) {
+  const was = KP_OPEN.has(id);
+  KP_OPEN.clear();
+  if (!was) KP_OPEN.add(id);
+  renderVFDs();
+  const b = document.querySelector(`.vfd[data-drive="${id}"] .vfd-more`);
+  if (!b) return;
+  b.focus({ preventScroll: true });
+  if (!was) requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.querySelector(`.vfd[data-drive="${id}"]`); if (c) c.scrollIntoView({ block: innerWidth < 1200 ? 'nearest' : 'start' }); }));   // after the windows make room
+}
 function vfdCard(d) {
   const v = vfdRead(d);
   const st = d.mode === 'OFF' ? ['OFF', 'off'] : v.run ? ['RUN', 'run'] : ['STOP', 'idle'];
   const row = (l, val) => `<div><span>${l}</span><b>${val}</b></div>`;
+  const open = KP_OPEN.has(d.id), hand = d.mode === 'HAND';
+  const stopped = d.mode === 'OFF' ? '' : cabOnlyReason(d) ? `⛔ It can't run: ${cabOnlyReason(d)}. <a href="${sbCabinetUrl(d.equip)}" onclick="return openCab('${d.equip}')">Open its cabinet</a>` : driveReason(d) ? '⛔ Drive fault. Press More to see why.' : starting(d) ? '⏱️ Starting. Timer TR1 is counting down.' : '';
+  const step = (by, label, sign) => hand ? `<button class="vfd-step" onclick="vfdNudge('${d.id}', ${by})" aria-label="${label}" title="${label}, now set to ${d.handHz} Hz">${sign}</button>` : '';
   return `<div class="vfd" data-drive="${d.id}">
-    <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
-    <div class="vfd-lcd"><div class="vfd-hz">${hzLive(d, v.hz, 'span')}<small> Hz</small></div>
-      <div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
-    <div class="vfd-keys">${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}<button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
-    ${d.mode === 'HAND' ? `<div class="vfd-spd"><button onclick="vfdNudge('${d.id}', -5)" aria-label="Slower">▼ Slower</button><span>Set to ${d.handHz} Hz</span><button onclick="vfdNudge('${d.id}', 5)" aria-label="Faster">▲ Faster</button></div>` : ''}
+    <div class="vfd-top">
+      <div class="vfd-head"><span><b>${d.tag}</b> · ${d.name}</span><span class="vfd-st ${st[1]}">${st[0]}</span></div>
+      <div class="vfd-ctl">${step(-5, 'Slower', '▼')}<div class="vfd-hz">${hzLive(d, v.hz, 'span')}<small> Hz</small></div>${step(5, 'Faster', '▲')}
+        ${['HAND', 'OFF', 'AUTO'].map(m => `<button class="${d.mode === m ? 'on' : ''}" aria-pressed="${d.mode === m}" onclick="vfdMode('${d.id}', '${m}')">${m}</button>`).join('')}
+        <button class="vfd-more" aria-expanded="${open}" onclick="vfdMore('${d.id}')" title="Readings, parameters and its cabinet">${open ? 'Less ▴' : 'More ▾'}</button></div>
+    </div>
+    ${stopped && !open ? `<div class="vfd-why">${stopped}</div>` : ''}
+    ${open ? `<div class="vfd-more-body"><div class="vfd-lcd"><div class="vfd-grid">${row('Speed', `${v.rpm} RPM (${v.pct}%)`)}${row('Output current', v.amps.toFixed(1) + ' A')}${row('Output voltage', v.volts + ' V')}${row('Motor power', v.kw.toFixed(1) + ' kW')}${row('DC bus', VFD_BUS + ' VDC')}${row('Speed reference', v.ref)}${row('Heatsink', v.sink + '°C')}</div></div>
     ${cabLine(d)}
-    <div class="vfd-note">${cabOnlyReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabOnlyReason(d)}. Open the cabinet to see what's stopping it.` : driveReason(d) ? `FAULT: ${driveReason(d).replace(/^its drive tripped on /, '')}. Set 99.06 to the nameplate ${d.fla} A in Parameters, then press OFF to reset it.${PRM(d)['31.12'] === 'All faults' && d.fault.tries < PRM(d)['31.14'] ? ' Autoreset will try again on its own.' : ''}` : d.note(v)}</div>
-    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div>
+    <div class="vfd-keys"><button class="vfd-prm" onclick="openParams('${d.id}')" title="Drive parameters">⚙️ Params</button></div>
+    <div class="vfd-note">${cabOnlyReason(d) && d.mode !== 'OFF' ? `It can't run: ${cabOnlyReason(d)}. Open the cabinet to see what's stopping it.` : driveReason(d) ? `FAULT: ${driveReason(d).replace(/^its drive tripped on /, '')}. Set 99.06 to the nameplate ${d.fla} A in Parameters, then press OFF to reset it.${PRM(d)['31.12'] === 'All faults' && d.fault.tries < PRM(d)['31.14'] ? ' Autoreset will try again on its own.' : ''}` : starting(d) ? 'Starting. Start timer TR1 is counting down in its cabinet. The fan runs when it finishes.' : d.note(v)}</div>
+    <div class="vfd-plate">Motor: ${d.hp} HP, 460V, ${d.fla} A full load, ${d.rpm} RPM at 60 Hz. Speed limits ${v.P['30.13']} to ${v.P['30.14']} Hz (30.13, 30.14).</div></div>` : ''}
   </div>`;
 }
 function renderVFDs() {
@@ -858,6 +943,11 @@ function loadDrivesFromCabinets() {
 // Only what this page itself changed is written. Two open plant pages can disagree (one tripped,
 // one running), and if each put its own values back they'd rewrite each other without end.
 let shared = {};
+// Tell the building page how the hot water is doing. Warm weather shutdown still counts as available.
+function shareWater() {
+  const hw = S.mode === 'hw', ok = S.burner && !DYN.trip && (!hw || DYN.flow >= FLOW_MIN);
+  sbWaterSave('boiler', { run: ok, steam: !hw, t: !hw ? 180 : wwsdNow() ? 155 : Math.round(DYN.sup / 5) * 5, why: ok ? '' : DYN.trip ? `the boiler tripped on ${TRIPS[DYN.trip]}` : !S.burner ? 'the boiler is switched off' : 'the hot water pump isn\'t moving water' });
+}
 function shareWithCabinets(status, cls) {
   if (typeof sbSave !== 'function') return;
   Object.values(DRIVE).forEach(d => {
@@ -869,7 +959,7 @@ function shareWithCabinets(status, cls) {
   });
 }
 // What the cabinets decide for this page. A change to anything else, such as another plant page's status, needs no redraw.
-const cabInputs = () => JSON.stringify(Object.values(DRIVE).map(d => { const r = sbGet(d.equip), c = r.cab || {}; return [r.mode, r.handHz, r.params, c.ok, c.why, c.runCmd]; }));
+const cabInputs = () => JSON.stringify(Object.values(DRIVE).map(d => { const r = sbGet(d.equip), c = r.cab || {}; return [r.mode, r.handHz, r.params, c.ok, c.why, c.runCmd, c.handCmd, r.resets, (r.panel || {}).tdrSec, (r.panel || {}).hpsOk]; }));
 let cabSeen = '';
 addEventListener('storage', e => {
   if (e.key !== 'sb-equipment' || cabInputs() === cabSeen) return;
@@ -901,8 +991,10 @@ const COMMON = {
       ['Code', 'Building heating boilers are built to ASME Section IV: low-pressure steam up to 15 psi, and hot water up to 160 psi and 250°F. Larger power boilers follow ASME Section I.']] },
   burner: { name: 'Burner and flame safeguard', short: 'BURNER',
     summary: 'Mixes gas and air and burns it. The flame safeguard proves the flame, and locks the burner out if it can\'t.',
-    learn: [['Start-up', 'On a call for heat the blower purges the firebox at high fire, then drops to low fire. The pilot lights and is proven, and only then does the main gas valve open.'],
-      ['Flame proving', 'A flame rod or UV scanner watches the flame. If the flame goes out, the safeguard closes the gas valves within seconds.'],
+    learn: [['Start-up', 'On a call for heat the blower purges the firebox at high fire, then drops to low fire. A low fire switch has to prove that before anything lights. The pilot lights and is proven, and only then does the main gas valve open.'],
+      ['Shutting down', 'After the flame goes out the blower runs about 15 seconds more, to clear out any gas that\'s left (post-purge).'],
+      ['Flame proving', 'A flame rod or UV scanner watches the flame. If the flame goes out, the safeguard closes the gas valves within 10 seconds at most.'],
+      ['Clean burning', 'Too little air makes carbon monoxide. Too much wastes heat up the stack. About 4% oxygen in the flue at high fire and 6% at low fire is typical. For a gas boiler this size, the Bay Area air district\'s Regulation 9, Rule 7 limits NOx to 30 ppm and CO to 400 ppm, both corrected to 3% oxygen. Check the current rule and your permit.'],
       ['Safety', 'A burner in lockout is telling you something. Find the cause before you reset it, and never jumper out a safety.']] },
   gas: { name: 'Gas train', short: 'GAS',
     summary: 'The valves and switches that feed gas to the burner: manual shutoff, regulator, safety shutoff valves and gas pressure switches.',
@@ -912,19 +1004,25 @@ const COMMON = {
   stack: { name: 'Flue and stack', short: 'STACK',
     summary: 'Carries the combustion gases out of the building.',
     learn: [['What it does', 'Takes the burner\'s exhaust outside. A blocked or leaking flue can push carbon monoxide into the boiler room.'],
-      ['Checks', 'Stack temperature is a quick efficiency check: much hotter than usual can mean dirty tubes or too much firing rate.']] },
+      ['Checks', 'Stack temperature is a quick efficiency check: much hotter than usual can mean dirty tubes or too much firing rate. The Bay Area air district also limits it on many boilers: for a fire-tube boiler, about 100°F over the water or steam temperature.']] },
   lwco: { name: 'Low water cutoff', short: 'LWCO',
     summary: 'Shuts the burner off if the water level drops too low, before the heating surfaces run dry.',
-    learn: [['Why it matters', 'Firing a boiler without enough water overheats the metal. It can crack sections, burn out tubes or cause an explosion. Steam boilers must have a low water cutoff, and many hot water boilers need one too, depending on size and local code.'],
-      ['One cutoff or two', 'Many codes require a second, lower cutoff that locks out until someone resets it by hand. This trainer shows only the first one, which resets when the water comes back.'],
-      ['How it\'s tested', 'On a steam boiler, with the burner firing, open the cutoff\'s blowdown valve to drain its float chamber. The burner should shut off. On a hot water boiler, use the cutoff\'s test button or test valves. Test it as often as the manufacturer and your site\'s procedure call for.'],
+    learn: [['Why it matters', 'Firing a boiler without enough water overheats the metal. It can crack sections, burn out tubes or cause an explosion. Steam boilers must have a low water cutoff, and commercial hot water boilers need one with a manual reset (ASME CSD-1).'],
+      ['Two on a steam boiler', 'California (Title 8, section 763) wants two on an automatic steam boiler: one that controls the burner, and a lower one that has to be reset by hand. This trainer draws one, and it latches like the second.'],
+      ['How it\'s tested', 'On a steam boiler, with the burner firing, open the cutoff\'s blowdown valve to drain its float chamber. The burner should shut off. On a hot water boiler, use the cutoff\'s test button or test valves. Then press Reset, because it\'s a manual reset. Weekly is common, but follow the manufacturer and your site\'s procedure.'],
       ['Safety', 'If you find a boiler hot and dry, shut the burner off and let it cool. Never add cold water to a hot, dry boiler.']] }
 };
 const HW_PARTS = {
   aquastat: { name: 'Operating control and high limit', short: 'AQUASTAT',
     summary: 'Temperature controls. The operating control cycles the burner to hold the water temperature, and the high limit is the backup.',
-    learn: [['What they do', 'The operating control turns the burner on and off around its setpoint, about 180°F on a design day and cooler in mild weather. The manual-reset high limit trips if the water gets hotter than it should.'],
-      ['When it trips', 'No flow is the usual cause: a stopped circulator, a closed valve or air in the system.']] },
+    learn: [['What they do', 'The operating control turns the burner on and off around its setpoint, about 180°F on a design morning and down to 155°F in mild weather. The manual-reset high limit trips if the water gets hotter than it should.'],
+      ['When it trips', 'No flow is the usual cause: a stopped circulator, a closed valve or air in the system. The flow switch should have caught that first, so check it too.']] },
+  flowsw: { name: 'Flow switch', short: 'FLOW SW',
+    summary: 'Proves water is moving through the boiler. Without it, the burner can\'t start, and if flow stops the burner shuts off.',
+    learn: [['Why it\'s there', 'Fire with no water moving overheats the boiler in minutes. The flow switch stops the burner right away, and the high limit is the backup.'],
+      ['Try it', 'Stop the pump and the burner shuts off. Then press <b>Stick flow switch</b> and stop the pump again: now only the high limit is left.'],
+      ['In the field', 'Some fire-tube boilers don\'t have one. Water-tube and copper-fin boilers nearly always do. Some plants use a differential pressure switch across the pump or boiler instead.'],
+      ['Safety', 'Never jumper a flow switch to get heat.']] },
   relief: { name: 'Relief valve', short: 'RV',
     summary: 'Opens if pressure climbs too high, so the boiler can\'t over-pressurize. Small hot water systems often use 30 psi.',
     learn: [['What it does', 'An ASME-rated valve set at or below the boiler\'s maximum allowed working pressure. Its discharge is piped down to near the floor.'],
@@ -932,7 +1030,7 @@ const HW_PARTS = {
   pump: { name: 'Circulator pump', short: 'PUMP',
     summary: 'Moves hot water from the boiler out to the coils and radiators and back.',
     learn: [['What it does', 'Keeps water moving through the loop. Larger systems use 3-phase motors with a starter or VFD, wired like the cabinet trainer.'],
-      ['When it stops', 'The heat stays in the boiler, the water temperature climbs and the high limit trips. The building gets no heat.']] },
+      ['When it stops', 'The flow switch opens and the burner shuts off. The building gets no heat.']] },
   tank: { name: 'Expansion tank', short: 'EXP TANK',
     summary: 'Gives the water room to expand as it heats, so the pressure doesn\'t climb to the relief valve setting.',
     learn: [['What it does', 'Water expands as it heats. The tank holds an air cushion, usually behind a rubber bladder, that squeezes to take up that extra water.'],
@@ -942,8 +1040,8 @@ const HW_PARTS = {
     learn: [['What it does', 'Slows the water so bubbles rise and vent out through an automatic air vent on top.']] },
   load: { name: 'Heating coils and radiators', short: 'LOAD',
     summary: 'Where the heat goes into the building: air handler heating coils, fan coils, baseboard or radiators.',
-    learn: [['What it does', 'Hot water gives up heat to the air. On a design day it comes in at about 180°F and leaves at about 160°F.'],
-      ['Condensing boilers', 'Modern condensing boilers run cooler, often with returns under 130°F, so they can condense the flue gas and reach higher efficiency.']] }
+    learn: [['What it does', 'Hot water gives up heat to the air. On a design morning it comes in at about 180°F and leaves at about 160°F.'],
+      ['Older building, newer building', 'This is an existing building with a non-condensing boiler, which needs hot return water. New California systems are designed for much cooler supply water, 130°F or less, with condensing boilers or heat pumps. Check the current energy code.']] }
 };
 const STEAM_PARTS = {
   pressuretrol: { name: 'Pressure control (pressuretrol)', short: 'PRESSURE',
@@ -971,7 +1069,7 @@ const STEAM_PARTS = {
   pump: { name: 'Boiler feed pump', short: 'FEED PUMP',
     summary: 'Puts water back into the boiler as steam leaves, controlled by the boiler\'s water level.',
     learn: [['What it does', 'A level control on the boiler starts the pump when the water drops and stops it when the level is back.'],
-      ['When it stops', 'Steam keeps leaving but nothing replaces it, so the level falls until the low water cutoff shuts the burner off.']] }
+      ['When it stops', 'Steam keeps leaving but nothing replaces it, so the level falls until the low water cutoff shuts the burner off. Someone has to reset it.']] }
 };
 const parts = () => Object.assign({}, COMMON, S.mode === 'hw' ? HW_PARTS : STEAM_PARTS);
 const summaryOf = c => typeof c.summary === 'function' ? c.summary() : c.summary;
@@ -1037,6 +1135,7 @@ function draw() {
     g += `<g class="comp" data-c="separator"><rect class="body" x="600" y="140" width="40" height="40" rx="8" fill="#b0bec5" stroke="${OUT}" stroke-width="2.5"/>${txt(620, 132, 'AIR SEP', 9)}</g>`;
     g += `<g class="comp" data-c="tank"><line x1="620" y1="180" x2="620" y2="214" stroke="${OUT}" stroke-width="3"/><rect class="body" x="596" y="214" width="48" height="70" rx="22" fill="#e0e0e0" stroke="${OUT}" stroke-width="2.5"/>${txt(620, 300, 'EXP TANK', 9)}</g>`;
     g += `<g class="comp" data-c="pump"><circle class="body" cx="658" cy="500" r="20" fill="#26a69a" stroke="${OUT}" stroke-width="3"/><g class="${P.pumpHz > 0 ? 'spin' : ''}"><path d="M658 486 V514 M644 500 H672" stroke="#fff" stroke-width="3"/></g>${tagT(658, 474, 'CIRCULATOR', 90)}</g>`;
+    g += `<g class="comp" data-c="flowsw"><line x1="590" y1="500" x2="590" y2="512" stroke="${OUT}" stroke-width="4"/><rect class="body" x="578" y="510" width="24" height="18" rx="4" fill="${flowSwitch() ? '#43a047' : '#e53935'}" stroke="${OUT}" stroke-width="2.5"/>${txt(590, 540, S.fsStuck ? 'STUCK' : 'FLOW SW', 9, S.fsStuck ? '#ef5350' : 'currentColor')}</g>`;
     g += `<g class="comp" data-c="load"><rect class="body" x="780" y="130" width="120" height="160" rx="8" fill="#ffccbc" stroke="${OUT}" stroke-width="3"/>`;
     for (let y = 146; y < 280; y += 12) g += `<line x1="792" y1="${y}" x2="888" y2="${y}" stroke="#d84315" stroke-width="3"/>`;
     g += tagT(840, 122, 'HEATING COILS', 116) + '</g>';
@@ -1069,11 +1168,11 @@ function draw() {
   svg.innerHTML = g;
   svg.querySelectorAll('.comp').forEach(wireComp);
   renderVFDs();
-  if (typeof cabTabs === 'function') { cabTabs(); if (CAB.id && !drives().some(d => d.equip === CAB.id && (!d.only || d.only()))) { const d = drives().find(x => x.equip); if (d) openCab(d.equip, false); } }
+  if (typeof cabTabs === 'function') { cabTabs(); if (CAB.id && !drives().some(d => d.equip === CAB.id && (!d.only || d.only()))) { const d = drives().find(x => x.equip); if (d && document.body.classList.contains('cab-open')) openCab(d.equip, false); else CAB.id = null; } }
   if (tourIdx >= 0 && TOUR()[tourIdx]) highlight(TOUR()[tourIdx].c);
 
   renderPanels(P);
-  shareWithCabinets(P.status, P.cls);
+  shareWithCabinets(P.status, P.cls); shareWater();
   drawSig = sigOf(P);
 }
 function renderPanels(P) {
@@ -1085,11 +1184,11 @@ function renderPanels(P) {
   // The boiler's own display and buttons, beside its status
   const key = (on, k, t) => `<button class="${on === S[k] ? 'on' : ''}" onclick="setRun('${k}', ${on})">${t}</button>`;
   $('ch-panel').innerHTML = `<span>Boiler</span><span class="ch-lcd">${P.hw ? lv('s-main', R.boiler, 0, 0.3, '°F') : lv('s-main', R.steam, 1, 0.05, ' psi')}</span>${key(true, 'burner', 'ON')}${key(false, 'burner', 'OFF')}` +
-    (P.hw ? '' : `<span>Feed pump</span>${key(true, 'pump', 'ON')}${key(false, 'pump', 'OFF')}`) + `<button onclick="lwcoTest()" title="Test the low water cutoff and see the burner shut off"${S.lwcoTest ? ' disabled' : ''}>🧪 Test low water</button>`;
+    (P.hw ? '' : `<span>Feed pump</span>${key(true, 'pump', 'ON')}${key(false, 'pump', 'OFF')}`) + (P.hw ? '<div class="ch-row">' : '') + `<button onclick="lwcoTest()" title="Test the low water cutoff and see the burner shut off"${S.lwcoTest ? ' disabled' : ''}>🧪 Low water test</button>` + (P.hw ? `<button class="${S.fsStuck ? 'on' : ''}" aria-pressed="${S.fsStuck}" onclick="stickFlow()" title="Practice fault: the flow switch says there's flow when there isn't">${S.fsStuck ? '🔧 Fix flow switch' : '⚠️ Stick flow switch'}</button></div>` : '');
   const r = (l, v) => `<div class="reading"><span>${l}</span><span>${v}</span></div>`, grp = (h, rows) => `<div class="rg"><div class="reading-h">${h}</div>${rows}</div>`;
   $('readings').innerHTML =
     grp('Building', r('Heating load', lv('r-load', N.load * 100, 0, 0, '% of design')) + (P.hw ? r('Reset setpoint', N.set + '°F') : r('Pressure setpoint', STEAM_SET + ' psi')) + r('Zone temperature', lv('r-zone', N.zone, 1, 0.05, '°F'))) +
-    grp('Combustion', r('Burner', { off: 'Off', purge: 'Purging', light: 'Lighting', run: 'Firing' }[DYN.phase]) + r('Firing rate', lv('r-rate', N.rate * 100, 0, 0.6, '%')) + r('Gas input', lv('r-in', N.mbhIn, 0, 8, ' MBH')) + r('Heat output', lv('r-out', N.mbhOut, 0, 6, ' MBH')) + r('Stack temperature', lv('r-stack', N.stack, 0, 1, '°F'))) +
+    grp('Combustion', r('Burner', { off: 'Off', purge: 'Purging', light: 'Lighting', run: 'Firing', post: 'Post-purge' }[DYN.phase]) + r('Firing rate', lv('r-rate', N.rate * 100, 0, 0.6, '%')) + r('Gas input', lv('r-in', N.mbhIn, 0, 8, ' MBH')) + r('Heat output', lv('r-out', N.mbhOut, 0, 6, ' MBH')) + r('Stack temperature', lv('r-stack', N.stack, 0, 1, '°F')) + r('Flue oxygen', P.firing ? lv('r-o2', N.o2, 1, 0.03, '%') : 'not firing')) +
     (P.hw ? grp('Hot water', r('Supply water', R.supply === null ? 'no flow' : lv('r-sup', R.supply, 0, 0.3, '°F')) + r('Return water', R.ret === null ? 'no flow' : lv('r-ret', R.ret, 0, 0.3, '°F')) + r('Boiler water', lv('r-blr', R.boiler, 0, 0.3, '°F')) + r('Flow', lv('r-gpm', N.gpm, 0, 2, ' gpm')) + r('Pump differential', lv('r-psi', N.pumpPsi, 1, 0.2, ' psi')) + r('System pressure', lv('r-press', R.press, 1, 0.1, ' psi')))
       : grp('Steam', r('Steam pressure', lv('r-steam', R.steam, 1, 0.05, ' psi')) + r('Steam flow', lv('r-lb', N.steamLb, 0, 15, ' lb/hr')) + r('Water level', lv('r-level', R.level, 0, 0.5, '% of glass')) + r('Condensate', R.cond)));
   renderAlarms(true);
@@ -1097,7 +1196,7 @@ function renderPanels(P) {
 // Each tick: point the live numbers at the plant's new values
 function retarget(P) {
   const R = P.R, N = P.N, set = (o) => Object.entries(o).forEach(([key, v]) => { if (LIVE.reg[key] && typeof v === 'number') { LIVE.reg[key].t = v; LIVE.cur[key] = v; } });
-  set({ 'r-zone': N.zone, 'r-rate': N.rate * 100, 'r-in': N.mbhIn, 'r-out': N.mbhOut, 'r-stack': N.stack, 's-main': P.hw ? R.boiler : R.steam });
+  set({ 'r-zone': N.zone, 'r-rate': N.rate * 100, 'r-in': N.mbhIn, 'r-out': N.mbhOut, 'r-stack': N.stack, 'r-o2': N.o2, 's-main': P.hw ? R.boiler : R.steam });
   set(P.hw ? { 'd-Supply': R.supply, 'd-Return': R.ret, 'd-blr': R.boiler, 'r-sup': R.supply, 'r-ret': R.ret, 'r-blr': R.boiler, 'r-gpm': N.gpm, 'r-psi': N.pumpPsi } : { 'd-steam': R.steam, 'd-psi': R.steam, 'r-steam': R.steam, 'r-lb': N.steamLb, 'r-level': R.level });
 }
 function setRun(k, on) { if (S[k] !== on) toggle(k); }
@@ -1107,8 +1206,9 @@ function toggle(k) {
   else S[k] = !S[k];
   draw();
 }
-function setMode(m) { S.mode = m; S.pump = true; DRIVE.pump.mode = 'AUTO'; if (m === 'hw') sbDriveMode('hwp', 'AUTO', DRIVE.pump.handHz); S.burner = true; S.lwcoTest = false; DYN = fresh(); ALARMS.length = 0; openAlarm = null; LIVE.cur = {}; LIVE.reg = {}; if (tourIdx >= 0) { tourIdx = 0; showTour(); } draw(); }
+function setMode(m) { S.mode = m; S.pump = true; DRIVE.pump.mode = 'AUTO'; if (m === 'hw') sbDriveMode('hwp', 'AUTO', DRIVE.pump.handHz); S.burner = true; S.lwcoTest = false; S.fsStuck = false; DYN = fresh(); ALARMS.length = 0; openAlarm = null; LIVE.cur = {}; LIVE.reg = {}; if (tourIdx >= 0) { tourIdx = 0; showTour(); } draw(); }
 function setType(t) { S.type = t; draw(); }
+function stickFlow() { S.fsStuck = !S.fsStuck; draw(); }
 let lwcoTimer = null;
 function lwcoTest() {
   S.lwcoTest = true; draw();
@@ -1169,10 +1269,10 @@ const TOUR_HW = [
   { c: 'gas', t: '<b>1. Gas train.</b> Gas comes in through a manual valve, a regulator and two safety shutoff valves, which open only when every safety is made.' },
   { c: 'burner', t: '<b>2. Burner.</b> On a call for heat the blower purges the firebox, the flame lights and the flame safeguard proves it.' },
   { c: 'boiler', t: '<b>3. Boiler.</b> The heat passes through the boiler\'s metal into the water. Switch between fire-tube and water-tube to see the two ways it\'s done.' },
-  { c: 'aquastat', t: '<b>4. Temperature control.</b> The operating control holds the water at its setpoint, about 180°F on a design day and cooler in mild weather. The high limit is the backup if the water overheats.' },
+  { c: 'aquastat', t: '<b>4. Temperature control.</b> The operating control holds the water at its setpoint, about 180°F on a design morning and 155°F in mild weather. The high limit is the backup if the water overheats.' },
   { c: 'separator', t: '<b>5. Air separator and expansion tank.</b> The separator pulls air out of the water, and the expansion tank takes up the water as it expands when heated.' },
-  { c: 'load', t: '<b>6. Heating coils.</b> On a design day, 180°F water gives up its heat to the building and leaves at about 160°F.' },
-  { c: 'pump', t: '<b>7. Circulator.</b> It pushes the cooler return water back into the boiler. If it stops, the heat stays in the boiler and the high limit trips.' },
+  { c: 'load', t: '<b>6. Heating coils.</b> On a design morning, 180°F water gives up its heat to the building and leaves at about 160°F.' },
+  { c: 'pump', t: '<b>7. Circulator.</b> It pushes the cooler return water back into the boiler. If it stops, the flow switch beside it shuts the burner off.' },
   { c: 'lwco', t: '<b>8. Low water cutoff and relief valve.</b> The cutoff shuts the burner off on low water, and the relief valve opens if pressure climbs too high.' }
 ];
 const TOUR_STEAM = [
@@ -1183,7 +1283,7 @@ const TOUR_STEAM = [
   { c: 'trap', t: '<b>5. Steam trap.</b> The trap lets condensate and air out but holds the steam in the radiator.' },
   { c: 'receiver', t: '<b>6. Condensate receiver.</b> Condensate drains back to this tank.' },
   { c: 'pump', t: '<b>7. Feed pump.</b> When the boiler\'s water level drops, the feed pump pushes condensate back in. Turn it off to see what happens.' },
-  { c: 'glass', t: '<b>8. Gauge glass and low water cutoff.</b> The glass shows the water level. If the level falls too low, the cutoff shuts the burner off before the boiler runs dry. Try the cutoff test.' }
+  { c: 'glass', t: '<b>8. Gauge glass and low water cutoff.</b> The glass shows the water level. If the level falls too low, the cutoff shuts the burner off before the boiler runs dry, and stays off until someone resets it. Try the cutoff test.' }
 ];
 const TOUR = () => S.mode === 'hw' ? TOUR_HW : TOUR_STEAM;
 let tourIdx = -1;
@@ -1224,9 +1324,9 @@ function setUpWindows() {
   app.prepend(win, al); win.append($('status-wrap'), $('stage')); al.append($('alarms'));
   window.WINS = sbWindows({ root: app, key: 'sb-windows-boiler', split: 44, minWidth: 1200, wins: [
     { id: 'cabinet', el: $('cab-panel'), title: 'Motor cabinet', col: 0, head: $('cab-head'), fill: 0.45 },
-    { id: 'plant', el: win, title: '🔥 Boiler plant', col: 1, fill: 0.37, min: 300 },
+    { id: 'plant', el: win, title: '🔥 Boiler plant', col: 1, get fill() { return KP_OPEN.size ? 0.4 : 0.55; }, get min() { return KP_OPEN.size ? 300 : 360; } },
     { id: 'alarms', el: al, title: '🔔 Alarms', col: 1, keep: true },
-    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1, keep: true },
+    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1, keep: last => last !== 'readings' },
     { id: 'readings', el: $('readings-wrap'), title: '📈 Readings', col: 1 },
     { id: 'learn', el: $('learn-wrap'), title: '🎓 Learn', col: 1, shut: true }
   ] });
@@ -1249,7 +1349,7 @@ function weatherBar() {
   WX.plant = { page: 'boiler', min: -10, max: 80, note: 'This boiler model covers -10 to 80°F outdoors.', apply: o => { if (o === W.oat) return; W.oat = o; upd(); } };
 }
 
-Object.assign(window, { toggle, setRun, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, startTour, tourStep, endTour, openLearn, closeLearn, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, openParams, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, toggleAllAlarms, _dyn: () => DYN, _ALARMS: ALARMS, _SIM: SIM, step });
+Object.assign(window, { vfdMore, toggle, setRun, vfdMode, vfdNudge, _DRIVE: DRIVE, _vfdRead: vfdRead, setMode, setType, lwcoTest, stickFlow, startTour, tourStep, endTour, openLearn, closeLearn, _sim: sim, _S: S, _parts: parts, _TOUR: TOUR, _W: W, liveToggle, liveSettle, _LIVE: LIVE, openCab, closeCab, openParams, settle, setSpeed, tryReset, ackAlarm, ackAll, toggleAlarm, toggleAllAlarms, _dyn: () => DYN, _ALARMS: ALARMS, _SIM: SIM, step });
 applyTheme();
 loadDrivesFromCabinets();
 document.getElementById('learn-latch').innerHTML = LATCH_HELP;
@@ -1260,7 +1360,7 @@ setUpWindows();   // before the cabinet's iframe loads, so nothing reloads it la
 draw();
 measureBars();
 SIM.last = performance.now(); SIM.timer = setInterval(simTick, 500);
-if (innerWidth >= 1200) openCab(drives()[0].equip, false); else cabTabs();
+cabStart();
 }
 </script>
 </body>
