@@ -19,10 +19,12 @@
      min:  the least height in pixels a big window needs to be readable
      keep: stays open on a short screen, where the others fold to their titles.
            Can be a function of the window opened last, to give way to that one
+     hold: a function that says what's open inside it. While something is, the window keeps its
+           height and never folds by itself: the others give way, and an alarm row still shows
      shut: starts folded
    ===================================================================== */
 function sbWindows(opts) {
-  const root = opts.root, GAP = 10, SPLIT = 14, PAD = 14, SMALL = 96;   // SMALL: the least an open small window gets
+  const root = opts.root, GAP = 10, SPLIT = 14, PAD = 14, SMALL = 96, STRIP = 120;   // SMALL: the least an open small window gets. STRIP: room for the alarm bar and one alarm
   const mq = matchMedia(`(min-width: ${opts.minWidth}px)`);
   const byId = Object.fromEntries(opts.wins.map(w => [w.id, w]));
   const fresh = () => ({ cols: [0, 1].map(c => opts.wins.filter(w => w.col === c).map(w => w.id)), split: opts.split, shut: Object.fromEntries(opts.wins.filter(w => w.shut).map(w => [w.id, true])), h: {} });
@@ -75,9 +77,9 @@ function sbWindows(opts) {
       w.el.append(w.sizer);
       w.sizer.addEventListener('pointerdown', e => {
         const h0 = w.el.offsetHeight, y0 = e.clientY;
-        track(e, w.sizer, ev => { L.h[w.id] = Math.min(0.95, Math.max(0.1, (h0 + ev.clientY - y0) / room())); place(); }, save);
+        track(e, w.sizer, ev => { const v = Math.min(0.95, Math.max(0.1, (h0 + ev.clientY - y0) / room())); if (w.holding) w.heldAs = v; else L.h[w.id] = v; place(); }, save);   // while a window is held, a drag counts only until it's let go
       });
-      w.sizer.addEventListener('dblclick', () => { delete L.h[w.id]; save(); place(); });
+      w.sizer.addEventListener('dblclick', () => { if (w.holding) w.heldAs = 0; else delete L.h[w.id]; save(); place(); });
     }
   });
 
@@ -103,15 +105,20 @@ function sbWindows(opts) {
   // One column's windows as rows with heights that together fit in H. Folded small windows share a row.
   function fit(ws, H, width) {
     const open = ws.filter(w => !L.shut[w.id]), want = new Map(open.map(w => [w, w.fill ? Math.max(w.fill * H, Math.min(w.min || 0, H * 0.65)) : need(w)]));
-    const full = w => want.get(w), least = w => w.fill ? full(w) : Math.min(full(w), SMALL), sum = (a, f) => a.reduce((n, w) => n + f(w), 0);
+    let shared = null;   // small windows sharing one row, side by side
+    const full = w => want.get(w), least = w => w.fill ? full(w) : Math.min(full(w), w.keep === true ? STRIP : SMALL), sum = (a, f) => a.reduce((n, w) => n + f(w), 0);
     const perRow = Math.max(1, Math.min(3, Math.floor(width / 210)));
     const rows = () => ws.reduce((out, w) => {
       const bar = !open.includes(w), last = out[out.length - 1];
+      if (shared && shared.includes(w)) { if (w === shared[0]) out.push({ ws: shared, bars: false, open: true }); return out; }
       if (bar && !w.fill && last && last.bars && last.ws.length < perRow) last.ws.push(w); else out.push({ ws: [w], bars: bar && !w.fill, open: !bar });
       return out;
     }, []);
     const left = () => { const r = rows(); return H - GAP * (r.length - 1) - sum(r.filter(x => !x.open), x => barH(x.ws[0])); };
     const foldLast = ok => { const out = open.filter(w => !w.fill && ok(w)).pop(); if (out) { open.splice(open.indexOf(out), 1); setShut(out, true); } return !!out; };
+    const heights = h => rows().map(r => ({ ws: r.ws, h: r.open ? Math.floor(h.get(r.ws[0])) : barH(r.ws[0]) }));
+    const hold = open.find(w => w.hold && w.hold());
+    if (hold) return heights(fitHeld(hold));
     // Too many open for this screen: fold small ones from the bottom up, never the one just opened
     while (sum(open, full) > left() && foldLast(w => !(typeof w.keep === 'function' ? w.keep(recent) : w.keep) && w.id !== recent));
     while (sum(open, least) > left() && foldLast(w => w.id !== recent));
@@ -124,8 +131,45 @@ function sbWindows(opts) {
       rest = all - h.get(big);
     }
     // Short of room, the tallest small windows give way first and scroll inside
-    small.sort((a, b) => want.get(a) - want.get(b)).forEach((w, i) => { const v = Math.min(want.get(w), Math.max(0, rest) / (small.length - i)); h.set(w, v); rest -= v; });
-    return rows().map(r => ({ ws: r.ws, h: r.open ? Math.floor(h.get(r.ws[0])) : barH(r.ws[0]) }));
+    const more = w => want.get(w) - least(w);
+    rest -= sum(small, least);
+    small.sort((a, b) => more(a) - more(b)).forEach((w, i) => { const v = Math.min(more(w), rest / (small.length - i)); h.set(w, Math.max(0, least(w) + v)); rest -= v; });
+    return heights(h);
+
+    // One window is held. Its height comes from the screen, never from what else is open, so nothing that happens can shrink it
+    function fitHeld(hold) {
+      const big = open.find(w => w.fill), folded = ws.find(w => w.fill && w !== big), others = ws.filter(w => !w.fill && w !== hold), alarm = others.find(w => w.keep === true);
+      const spare = alarm ? STRIP : others.length ? SMALL : 0, fold = w => { open.splice(open.indexOf(w), 1); setShut(w, true); };
+      // The big one keeps enough for its drawing, or what the learner dragged it to
+      const top = 104;   // its title and a two-line status. A fixed number, so a longer status can't resize the held window
+      if (big) big.holding = true;
+      const asked = big && big.heldAs ? Math.max(top + 100, Math.min(big.heldAs * H, H - spare - 150 - 2 * GAP)) : 0;
+      const bigH = !big ? 0 : asked || top + Math.max(150, H * 0.25);
+      const all = open.slice();
+      open.splice(0, open.length, ...all.filter(w => w === big || w === hold || w === alarm));
+      const roomy = left() - bigH - (!alarm ? (others.length ? SMALL + GAP : 0) : open.includes(alarm) ? STRIP : STRIP - barH(alarm));
+      const tight = H - GAP * ((big || folded ? 1 : 0) + (others.length ? 1 : 0)) - (folded ? barH(folded) : bigH) - spare;
+      open.splice(0, open.length, ...all);
+      const key = [hold.hold(), H, width, asked].join('|'), same = hold.heldFor === key, full = Math.max(need(hold), same ? hold.heldH : 0);
+      // Short of room, all the other small windows share one row
+      let strip = others.length && width >= 480 && ((same && hold.strip) || roomy < full);
+      const v = Math.min(Math.max(150, strip ? tight : roomy), full);
+      Object.assign(hold, { heldFor: key, heldH: v, strip });
+      const min = w => w === hold ? v : w === big ? bigH : Math.min(want.get(w), STRIP);
+      if (!strip) {
+        while (sum(open, w => w === hold || w === big ? min(w) : want.get(w)) > left() && foldLast(w => w !== hold && w !== alarm && w.id !== recent));
+        strip = others.length && width >= 480 && sum(open, min) > left();
+      }
+      if (strip) { others.filter(w => open.includes(w) && w !== alarm && w.id !== recent).forEach(fold); shared = others; }
+      const groups = strip ? [others] : others.filter(w => open.includes(w)).map(w => [w]), h = new Map([[hold, v]]);
+      const lines = groups.map(g => Math.max(...g.map(w => open.includes(w) ? want.get(w) : barH(w))));
+      let room = left() - v;
+      const bigNow = big ? Math.max(0, Math.min(asked || want.get(big), room - lines.reduce((n, x) => n + Math.min(x, STRIP), 0))) : 0;
+      room -= bigNow;
+      groups.forEach((g, i) => { const x = Math.min(lines[i], Math.max(0, room) / (groups.length - i)); room -= x; g.forEach(w => h.set(w, x)); });
+      if (big) h.set(big, asked ? bigNow : bigNow + room);
+      return h;
+    }
   }
 
   function place() {
@@ -139,20 +183,26 @@ function sbWindows(opts) {
     const W = root.clientWidth - 2 * PAD, w0 = both ? Math.round((W - SPLIT) * L.split / 100) : W;
     split.style.display = both ? '' : 'none'; split.style.left = PAD + w0 + 'px';
     split.setAttribute('aria-valuenow', Math.round(L.split));
+    opts.wins.forEach(w => { w.holding = false; });
     cols.forEach((ws, c) => {
       const second = both && c === 1, x = PAD + (second ? w0 + SPLIT : 0), width = second ? W - SPLIT - w0 : w0;
       const set = (w, box) => Object.entries(box).forEach(([k, v]) => { w.el.style[k] = v + 'px'; });
       ws.forEach(w => set(w, { left: x, width }));   // the width first: heights depend on it
       let y = GAP;
       fit(ws, H, width).forEach((row, i, all) => {
-        const each = (width - GAP * (row.ws.length - 1)) / row.ws.length;
-        row.ws.forEach((w, n) => {
-          set(w, { left: x + n * (each + GAP), top: y, width: each, height: row.h });
+        // In a shared row, a folded window is only its title and the open ones get the width, the alarms the most
+        const n = row.ws.length, isShut = w => w.el.classList.contains('shut'), shut = row.ws.filter(isShut).length, room = width - GAP * (n - 1), bar = shut < n ? Math.min(236, room / n) : room / n, part = w => n - shut === 2 && w.keep === true ? 1.3 : n - shut === 2 && row.ws.some(x => x.keep === true && !isShut(x)) ? 0.7 : 1, each = (room - bar * shut) / Math.max(1, n - shut);
+        let at = x;
+        row.ws.forEach(w => {
+          const wide = isShut(w) ? bar : each * part(w);
+          set(w, { left: at, top: y, width: wide, height: isShut(w) ? barH(w) : row.h });
+          at += wide + GAP;
           if (w.sizer) w.sizer.style.display = i === all.length - 1 ? 'none' : '';
         });
         y += row.h + GAP;
       });
     });
+    opts.wins.forEach(w => { if (!w.holding) w.heldAs = 0; });
   }
 
   // Change the arrangement, then let each window glide to its new spot
@@ -271,8 +321,9 @@ function sbWindows(opts) {
   mq.addEventListener('change', place);
   place();
   return {
-    reset() { try { localStorage.removeItem(opts.key); } catch (e) { /* nothing saved */ } rearrange(() => { L = fresh(); recent = null; }); },
+    reset() { try { localStorage.removeItem(opts.key); } catch (e) { /* nothing saved */ } rearrange(() => { L = fresh(); recent = null; opts.wins.forEach(w => { w.heldAs = 0; }); }); },
     open(id) { recent = id; if (byId[id].el.classList.contains('shut')) { L.shut[id] = false; save(); place(); } },
+    place,
     layout: () => JSON.parse(JSON.stringify(L))
   };
 }

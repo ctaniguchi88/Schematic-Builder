@@ -460,7 +460,7 @@
 
 <script src="equipment.js?v=31"></script>
 <script src="live.js?v=26"></script>
-<script src="windows.js?v=25"></script>
+<script src="windows.js?v=31"></script>
 <script src="forecast.js?v=4"></script>
 <div id="tip" role="tooltip"></div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-title" onclick="if (event.target === this) closeLearn()">
@@ -757,6 +757,9 @@ function showReset() {
   const m = svg.getScreenCTM(); if (b.hidden || !m) return;
   const p = new DOMPoint(...TRIPS[id].xy).matrixTransform(m), r = st.getBoundingClientRect();
   b.style.left = Math.max(b.offsetWidth + 4, p.x - r.left + st.scrollLeft) + 'px'; b.style.top = Math.max(b.offsetHeight + 4, p.y - r.top + st.scrollTop) + 'px';
+  // On a small drawing it would cover the equipment, so it goes in the empty space beside it
+  const side = (st.clientWidth - svg.viewBox.baseVal.width * m.a) / 2;
+  if (m.a < 0.5 && side > b.offsetWidth + 60) { b.style.left = side - b.offsetWidth - 12 + b.offsetWidth + 'px'; b.style.top = (st.clientHeight + b.offsetHeight) / 2 + 'px'; }
 }
 new ResizeObserver(() => showReset()).observe(document.getElementById('stage'));
 // A trip is held until someone resets it, so refreshing the page doesn't clear it
@@ -894,8 +897,7 @@ function vfdRead(d) {
 const KP_OPEN = new Set();
 function vfdMore(id) {
   const was = KP_OPEN.has(id);
-  KP_OPEN.clear();
-  if (!was) KP_OPEN.add(id);
+  if (was) KP_OPEN.delete(id); else KP_OPEN.add(id);   // each one stays open until you close it
   renderVFDs();
   const b = document.querySelector(`.vfd[data-drive="${id}"] .vfd-more`);
   if (!b) return;
@@ -1268,7 +1270,7 @@ function setUpWindows() {
     { id: 'plant', el: win, title: '🏢 Building', col: 1, get fill() { return KP_OPEN.size ? 0.45 : 0.62; }, get min() { return KP_OPEN.size ? 330 : 430; } },
     { id: 'alarms', el: al, title: '🔔 Alarms', col: 1, keep: true },
     { id: 'readings', el: $('readings-wrap'), title: '📈 Rooms and readings', col: 1, keep: () => !KP_OPEN.size },
-    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1 },
+    { id: 'keypads', el: $('vfds-wrap'), title: '🔢 Drive keypads', col: 1, hold: () => [...KP_OPEN].join() },
     { id: 'learn', el: $('learn-wrap'), title: '🎓 Learn', col: 1, shut: true }
   ] });
 }

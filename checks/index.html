@@ -162,6 +162,49 @@ async function plant([url, fn]) {
     log(al && w.document.body.textContent.includes('Start with these.'), url + ': an open alarm says "Start with these"');
     save(d.equip, { cab: { ok: true, why: '', runCmd: true, handCmd: true } }); w.settle(5); await wait(1200); await reset(); await run(900);
     log(!w._ALARMS.some(a => !a.active) || ![...w.document.querySelectorAll('.al-row')].some(r => /NORMAL/.test(r.textContent) && /LATCHED/.test(r.textContent)), url + ': a cleared alarm isn\'t shown as latched');
+    // Keypads stay open, at the same size, until the learner closes them. On a short and a tall screen
+    const [k1, k2] = Object.keys(w._DRIVE), kp = w.document.getElementById('vfds-wrap'), al2 = w.document.querySelector('.alarm-win'), opened = () => w.document.querySelectorAll('.vfd-more-body').length;
+    const frame = w.frameElement, was = frame.style.cssText;
+    for (const [wide, tall] of [[1280, 720], [1366, 650], [1440, 900], [1920, 1080]]) {
+      const at = `${url} at ${wide}x${tall}: `, bad = [];
+      frame.style.cssText = `width:1100px;height:${tall}px;`; await wait(100);   // from one column to windows
+      frame.style.cssText = `width:${wide}px;height:${tall}px;`; await wait(150);
+      const calm = async () => { save(d.equip, { cab: { ok: true, why: '', runCmd: true, handCmd: true } }); w.settle(5); await wait(1200); await reset(); await run(900); w.ackAll(); w.WINS.reset(); w.WINS.place(); };
+      const fail = () => { save(d.equip, { cab: { ok: false, why: 'The disconnect is OFF', runCmd: false } }); w.settle(120); w.WINS.place(); };
+      const size = async (what, h0) => {
+        w.WINS.place(); w.settle(1); await wait(60); w.document.getAnimations().forEach(a => { try { a.finish(); } catch (e) { /* it never ends */ } });   // windows still gliding measure wrong
+        // shorter is fine only when everything in it still shows
+        const h = kp.offsetHeight, row = al2.querySelector('.al-row');
+        if (h0 && h < h0 - 1 && kp.scrollHeight > kp.clientHeight + 1) bad.push(`${what}: ${h0} to ${h}`);
+        if (kp.classList.contains('shut') || h < 145) bad.push(`${what}: keypads folded or only ${h} high`);
+        if (row && (al2.classList.contains('shut') || row.getBoundingClientRect().bottom > al2.getBoundingClientRect().bottom + 1)) bad.push(`${what}: no whole alarm row shows, ${Math.round(row.getBoundingClientRect().bottom - al2.getBoundingClientRect().top)} of ${al2.offsetHeight}: ${row.textContent.slice(0, 60)}`);
+        const art = w.document.getElementById('stage').offsetHeight; if (art < (tall < 700 ? 90 : 135)) bad.push(`${what}: the drawing is only ${art} high`);
+        const rb = w.document.getElementById('st-reset'), art0 = w.document.getElementById('plant'), rr = rb.getBoundingClientRect(), k = art0.getScreenCTM().a;
+        if (!rb.hidden && k < 0.5 && rr.right > art0.getBoundingClientRect().left + (art0.clientWidth - art0.viewBox.baseVal.width * k) / 2) bad.push(`${what}: the reset button covers the small drawing`);
+        const box = [...w.document.querySelectorAll('.win')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+        if (!box.every((a, i) => a.bottom <= w.innerHeight + 1 && box.every((b, j) => i === j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1))) bad.push(`${what}: windows overlap or run off the screen`);
+        return h;
+      };
+      await calm(); if (w._ALARMS.length) bad.push('alarms were still listed at the start: ' + w._ALARMS.map(a => a.title));
+      w.vfdMore(k1); const h0 = await size('More pressed'); fail(); if (!w._ALARMS.some(x => x.active)) bad.push('no alarm came in');
+      await size('an alarm came in', h0);
+      for (const id of ['readings', 'learn']) { w.WINS.open(id); await size(id + ' opened', h0); if (w.document.querySelector(`[data-win=${id}]`).classList.contains('shut')) bad.push(id + ' didn\'t open'); }
+      w.vfdMore(k2); await size('a second keypad opened', h0); if (opened() !== 2) bad.push('the second keypad closed the first');
+      // dragging the drawing's bottom edge works while a keypad is open, and is forgotten after
+      const pw = w.document.querySelector('.plant-win'), edge = pw.querySelector('.win-size'), tug = (dy, type) => edge.dispatchEvent(new w.PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', buttons: 1, button: 0, clientY: 300 + dy }));
+      const was0 = pw.offsetHeight; edge.setPointerCapture = () => {};
+      tug(0, 'pointerdown'); tug(60, 'pointermove'); tug(60, 'pointerup'); w.WINS.place();
+      if (tall > 700 && pw.offsetHeight < was0 + 20) bad.push(`dragging the drawing taller did nothing: ${was0} to ${pw.offsetHeight}`);
+      if (w.WINS.layout().h.plant) bad.push('a drag with a keypad open was saved for later');
+      edge.dispatchEvent(new w.MouseEvent('dblclick', { bubbles: true })); await size('the drag undone', h0);
+      w.vfdMore(k2); await size('the second keypad closed', h0);
+      w.vfdMore(k1); if (opened()) bad.push('Less didn\'t close it');
+      w.vfdMore(k1); const h1 = await size('More pressed during an alarm'); if (h1 < h0 - 1 && kp.scrollHeight > kp.clientHeight + 1) bad.push(`More during an alarm opens smaller: ${h0} to ${h1}`);
+      w.WINS.reset(); await size('Reset windows', h1);
+      w.vfdMore(k1); await calm();
+      none(bad, at + 'an open keypad keeps its size, with an alarm row and the drawing in view');
+    }
+    frame.style.cssText = was;
     p.close();
   }
 }
@@ -201,7 +244,7 @@ async function together() {
 
 /* ---------- files that must match ---------- */
 async function files() {
-  const get = async u => (await fetch('../' + u, { cache: 'no-store' })).text(), pages = ['index.html', 'chiller.html', 'boiler.html', 'building.html'];
+  const get = async u => (await fetch('../' + u, { cache: 'no-store' })).text().then(t => t.replace(/\r/g, '')), pages = ['index.html', 'chiller.html', 'boiler.html', 'building.html'];
   const t = {}; for (const u of [...pages, 'concepts/chiller.html', 'concepts/cabinet.html', 'concepts/index.html', 'equipment.js', 'live.js', 'windows.js', 'forecast.js']) t[u] = await get(u);
   const part = u => { const a = t[u].indexOf('VARIABLE FREQUENCY DRIVES'), b = t[u].indexOf('function renderVFDs'); return a > 0 && b > a ? t[u].slice(a, b) : u; };
   log(part('chiller.html') === part('boiler.html') && part('boiler.html') === part('building.html'), 'The drive section is the same on all three plant pages');
