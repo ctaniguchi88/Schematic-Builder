@@ -98,6 +98,12 @@ The chiller page has drives on the chilled water pump (VFD-1), the condenser wat
 - Pump speed sets the flow, so running the chilled water pump fast in HAND shows low delta T.
 - The numbers are for a generic 300-ton chiller (450 gpm of chilled water, 44°F out and 60°F back, and 900 gpm of condenser water), not one maker's equipment. The pump heads fit their motors: 62 ft on the 15 hp chilled water pump and 50 ft on the 20 hp condenser water pump.
 
+### Relays and a front door in your own cabinet
+- **Relays:** add the door terminals, run relay CR1, running relay CR2, safety relay CR3, a motor thermostat and start timer TR1 from **Add / Remove Parts**, one at a time or with **➕ Add all relays and door controls**. The code check says what's still missing. CR1 and the door terminals are enough to run the motor. The rest are up to you: CR2 tells the BMS the motor is running, and the thermostat can't stop the motor until CR3 is in.
+- **They work with a VFD:** add one to a starter cabinet and a note explains why, says how real starter cabinets use relays, and offers to swap in the drive.
+- **Cabinet front:** every cabinet has one. A starter cabinet's door has its HAND-OFF-AUTO switch, power, running and overload lights, and an overload reset. A VFD cabinet's door is blank until you add the door controls.
+- **Leave this cabinet** turns a plant cabinet into your own, with every relay part on offer.
+
 ### Control relays and safety switches (all eight plant cabinets)
 Each plant cabinet has relays, and a safety switch that fits its equipment.
 - **Cabinet front:** press **🚪 Cabinet front** above the cabinet to see the closed door. It has a HAND-OFF-AUTO switch, POWER, RUNNING and DRIVE FAULT lights, and a RESET button, all wired to strip TB-D inside. The trainer keeps the switch and the drive keypads matched, which a real drive does not do. On a real one, leave the keypad in AUTO so the door switch has control.

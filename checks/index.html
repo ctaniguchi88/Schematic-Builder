@@ -126,6 +126,93 @@ async function cabinets() {
   c.close();
 }
 
+/* ---------- a cabinet you build yourself: relays, timer and front door ---------- */
+async function own() {
+  clean();
+  const c = await open('index.html'), ev = c.ev, note = () => ev(`document.getElementById('guide-status-title').innerText + ': ' + document.getElementById('guide-message').innerText`);
+  const parts = ev('RELAY_PARTS'), has = k => ev(`S.present.has('${k}')`), card = () => ev(`(document.querySelector('.part-card') || {}).textContent || ''`);
+  const pick = i => ev(`partCard.acts[${i}][1]()`), front = () => ev(`(() => { showFront(true); refresh(); return document.getElementById('door-view').textContent; })()`);
+  // Disconnect off and the drive drained, so parts can go in and out
+  const dead = () => ev('S.discOn = false; refresh(); S.vfd.bus = 0; 1'), live = m => ev(`S.discOn = true; S.vfd.mode = '${m}'; refresh(); refresh(); 1`), runs = () => ev('S.motorRunning');
+  log(parts.every(k => ev(`getComputedStyle(document.getElementById('btn-${k}')).display`) !== 'none'), 'Your own cabinet offers every relay part');
+  log(ev(`getComputedStyle(document.getElementById('front-btn')).display`) !== 'none', 'Your own cabinet has a Cabinet front button');
+
+  // starter cabinet: its door works, and a relay explains itself before anything changes
+  dead(); let t = front(); log(ev('S.front && !S.equip') && /HAND/.test(t) && /OVERLOAD/.test(t), 'Cabinet front shows this starter cabinet, not a plant one', t.slice(0, 80));
+  ev(`S.discOn = true; doorAct('HAND')`); log(runs() && /Running at full speed/.test(front()), 'The starter\'s door switch runs the motor in HAND', front().slice(-160));
+  ev(`S.olTripped = true; refresh(); doorAct('doorReset')`); log(ev('S.olTripped') && /TURN IT OFF FIRST/.test(note()), 'The overload won\'t reset from the door in HAND', note());
+  ev(`doorAct('OFF'); doorAct('doorReset')`); log(!ev('S.olTripped') && !runs(), 'With the switch OFF it resets, and the motor stays stopped');
+  ev('showFront(false)'); dead();
+  for (const k of [...parts, null]) {
+    ev(k ? `toggleComponent('${k}')` : 'addAllRelays()'); const w = card();
+    log(/work with a VFD/.test(w) && /In the field/.test(w) && has('starter') && !parts.some(has), (k || 'Add all') + ' in a starter cabinet: explains it and changes nothing', w.slice(0, 80));
+    const at = ev(`(() => { const a = document.querySelector('.part-card').getBoundingClientRect(), f = document.getElementById('frame-wrap').getBoundingClientRect(); return a.right <= f.left + 1 || a.left >= f.right - 1; })()`);
+    if (!at) log(false, (k || 'Add all') + ': the note covers the cabinet');
+    pick(1); if (card() || !has('starter')) log(false, 'Keep the starter closes the note and keeps it');
+  }
+  ev(`S.discOn = true; refresh(); toggleComponent('cr1')`); pick(0); log(has('starter') && ev(`document.getElementById('live-warn').classList.contains('show')`), 'Swapping with the disconnect ON is stopped');
+  ev(`lwChoice = null; document.getElementById('live-warn').classList.remove('show')`); dead();
+  ev(`toggleComponent('cr1')`); pick(0); log(has('vfd') && has('cr1') && !has('starter') && /door device terminals/.test(note()), 'Swap puts in the VFD and CR1, and says what\'s still missing', note());
+
+  log(ev(`document.activeElement.id`) === 'btn-cr1', 'The note gives the keyboard back when it closes');
+  t = front(); log(/Nothing is mounted/.test(t) && !/RUNNING/.test(t), 'With CR1 but no door terminals, the door shows no dead switch or lights', t.slice(0, 80));
+  ev(`showFront(false); S.vfd.mode = 'OFF'; zoneAction('vfdHand')`); log(/door device terminals/.test(note()), 'The keypad\'s HAND says the door switch isn\'t in', note());
+
+  // finish it one part at a time, then run it
+  dead(); ev(`toggleComponent('door')`); log(/can run now/.test(note()) && /CR2/.test(note()), 'With the door terminals in, it says the motor can run and what CR2 adds', note());
+  live('HAND'); t = front(); log(runs() && ev('S.lamps.run') && /Running at/.test(t), 'CR1 and the door run it in HAND, and the RUNNING light works without CR2'); live('AUTO'); log(runs(), '... and in AUTO');
+  ev(`doorAct('HAND')`); log(/No safety switch is wired/.test(note()), 'The door doesn\'t promise a safety stop that isn\'t wired', note());
+  log(/jumpered/.test(ev(`lugDef('vfd.DI4').desc`)) && /jumper/.test(ev(`lugDef('vfd.24V').desc`)), 'The drive terminals say DI4 is jumpered until CR3 is in');
+  ev('S.fuseOk[0] = false; refresh(); refresh()'); log(ev('S.lamps.fault') && /Tripped/.test(front()), 'The DRIVE FAULT light works without CR2', ev(`document.getElementById('door-view').textContent`).slice(-120));
+  ev('S.fuseOk[0] = true; S.vfd.latched = null; refresh(); refresh()');
+  dead(); ev(`toggleComponent('hps'); S.hpsOk = false`); live('HAND'); t = front(); log(runs() && /Running at/.test(t) && !/Stopped by/.test(t) && /can\'t stop the motor yet/.test(ev(`document.getElementById('code-check').textContent`)), 'A tripped switch without CR3 can\'t stop the motor, and the door says it\'s running', t.slice(-120)); ev('S.hpsOk = true; showFront(false)');
+  dead(); ev(`toggleComponent('plc')`); live('AUTO'); t = front(); log(!runs() && /needs a BMS controller/.test(t) && /AUTO won\'t run/.test(ev(`document.getElementById('code-check').textContent`)), 'AUTO with no BMS controller says so', t.slice(-120));
+  log(!/AUTO still works/.test(ev(`wireNote(wires.find(w => w.a === 'door.2')).join(' ')`)), 'The HAND wire\'s note doesn\'t say AUTO works without a controller'); ev(`showFront(false)`); dead(); ev(`toggleComponent('plc')`);
+  ev('S.vfd.bus = 650; toggleComponent("tr1")'); log(!has('tr1') && ev(`document.getElementById('live-warn').classList.contains('show')`), 'Wiring in a relay part waits for the drive to drain'); ev(`lwChoice = null; document.getElementById('live-warn').classList.remove('show')`);
+  dead(); ev('addAllRelays()'); log(/Everything the relay control needs/.test(note()), 'With them all in, it says it\'s complete', note()); log(parts.filter(k => k !== 'tr1').every(has) && !has('tr1'), 'Add all puts in every part but the timer');
+  const bad = [];
+  live('HAND'); if (!runs()) bad.push('no run in HAND'); if (!ev('S.lamps.power && S.lamps.run')) bad.push('door lights out while running');
+  live('AUTO'); if (!runs() || !ev('S.bmsSees')) bad.push('no run or status in AUTO'); live('OFF'); if (runs()) bad.push('runs in OFF');
+  live('HAND'); ev('S.hpsOk = false; refresh(); refresh()'); if (runs()) bad.push('the safety switch doesn\'t stop HAND'); ev('S.hpsOk = true; refresh(); refresh()'); if (!runs()) bad.push('no run after the safety closes');
+  for (const k of ['cr1', 'cr3', 'hps', 'door']) {
+    ev(`S.present.delete('${k}'); syncOwnRelays(); refresh(); refresh()`); const need = ev('ownMissing().length'), r = runs();
+    if (r === !!need) bad.push(`${k} out: ${r ? 'runs' : 'stopped'}, but the code check lists ${need} missing`);
+    if (k === 'cr3' && !ev(`document.getElementById('code-check').textContent`).includes('can\'t stop the motor yet')) bad.push('no warning about a safety switch without CR3');
+    ev(`S.present.add('${k}'); syncOwnRelays(); refresh(); refresh()`);
+  }
+  none(bad, 'Your own relay cabinet runs, stops and trips like a plant one');
+  const many = ev(`(() => { const n = {}; wires.forEach(w => [w.a, w.b].forEach(x => { n[x] = (n[x] || 0) + 1; })); return Object.entries(n).filter(([k, v]) => v > 2 && !/^gnd/.test(k)).map(x => x.join(' ')); })()`); none(many, 'No terminal in it gets more than two wires');
+  none(ev(`wires.filter(w => { const n = wireNote(w); return !n || !n[0] || /undefined|damper to open/.test(n.join(' ')); }).map(w => w.a + ' to ' + w.b)`), 'Every wire in it has an explanation');
+  none(ev(`(() => { const r = [...S.present].map(k => ({ k, ...PARTS[k].slot })), o = []; r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h && a.k + b.k !== 'tbgnd') o.push(a.k + ' over ' + b.k); })); return o; })()`), 'No parts overlap');
+  log(/MOTOR/.test(front()) && /RUNNING/.test(front()) && !/undefined|null/.test(front()), 'Its front door shows the switch and lights'); ev('showFront(false)');
+
+  // timer
+  live('OFF'); dead(); ev(`toggleComponent('tr1'); S.tdr.sec = 1`); live('AUTO'); const first = runs(); await wait(1800); log(!first && runs(), 'Start timer TR1 delays the start in your own cabinet', first + ' then ' + runs());
+  // out again: back to a plain drive that still runs
+  live('OFF'); dead(); ev(`toggleComponent('starter')`); log(/relays would come out/.test(card()) && has('vfd'), 'A starter in a relay cabinet asks first'); pick(1);
+  parts.forEach(k => ev(`toggleComponent('${k}')`)); live('HAND');
+  log(!ev('S.relayed') && runs() && ev(`PARTS.vfd.lugs === PLAIN.vfd && document.querySelectorAll('#parts [data-key="vfd"] .lug-pin').length === PLAIN.vfd.length`), 'Taking every relay out leaves a plain VFD cabinet that runs');
+  t = front(); log(/Nothing is mounted/.test(t) && /Add a switch/.test(t), 'A plain VFD cabinet has a blank door that offers a switch', t.slice(0, 90)); ev('S.discOn = false; S.vfd.bus = 0; refresh(); S.vfd.bus = 0; doorAct("addDoor")'); log(has('door'), 'Its button adds them');
+  dead(); ev(`toggleComponent('starter')`); pick(0); log(has('starter') && !parts.some(has) && !ev('S.relayed'), 'Swapping in the starter takes the relays out');
+  ev('clearEnclosure()'); t = front(); log(/Nothing is mounted/.test(t) && !/Add a switch/.test(t), 'An empty cabinet has a blank door'); ev('showFront(false)');
+  ev('toggleTraining()'); log(ev(`getComputedStyle(document.getElementById('front-btn')).display`) === 'none', 'No Cabinet front button in Training'); ev('toggleTraining()');
+  // from the open door into Training or Wire it yourself, the door swings away
+  for (const f of ['toggleTraining', 'toggleWireMode']) { ev(`loadCabinet('chiller'); showFront(true); ${f}()`); log(!ev('S.front') && !ev(`document.body.classList.contains('front')`), f + ' closes the front door'); ev(f + '()'); }
+  // relays added while a part is zoomed in still get the right terminals
+  ev(`loadCabinet('chiller'); S.discOn = false; swapComponent('vfd'); ['psu', 'plc'].forEach(k => S.present.add(k)); refresh(); S.vfd.bus = 0; zoomTo('vfd'); toggleComponent('cr1')`);
+  log(ev(`document.querySelectorAll('#parts [data-key="vfd"] .lug-pin').length === PARTS.vfd.lugs.length && PARTS.vfd.lugs !== PLAIN.vfd`), 'A relay added while the drive is zoomed in still redraws its terminals');
+  // leaving a plant cabinet makes it your own, with every part on offer and every wire landed
+  for (const id of ev('RELAY_CABINETS')) {
+    ev(`openEquipment('${id}'); leaveEquipment(); S.discOn = false; refresh(); S.vfd.bus = 0; RELAY_PARTS.filter(k => !S.present.has(k)).forEach(k => toggleComponent(k)); refresh()`);
+    const b = parts.filter(k => ev(`getComputedStyle(document.getElementById('btn-${k}')).display`) === 'none'), no = ev(`['hps.C', 'cr3.A1', 'cr3.11', 'tr1.A2'].filter(x => !wires.some(w => w.a === x || w.b === x))`);
+    if (b.length || no.length || !ev(`document.body.classList.contains('all-relays')`)) log(false, id + ' after Leave this cabinet', `no button: ${b.join()}; no wire: ${no.join()}`);
+  }
+  log(true, 'Every plant cabinet can be left and changed as your own');
+  // the plant cabinets still follow their own rules
+  ev(`openEquipment('labef')`); log(ev(`['tr1', 'cr3', 'hps', 'allrelays'].every(k => getComputedStyle(document.getElementById('btn-' + k)).display === 'none')`), 'The lab exhaust cabinet still has no safety relay or timer to add');
+  c.close();
+}
+
 /* ---------- plant pages: a shift of OFF, ON, trips and resets ---------- */
 const PAGES = [['chiller.html', '_plant'], ['boiler.html', '_sim'], ['building.html', '_bldg']];
 const bannerLie = (w, fn) => { const p = w[fn](), a = w._ALARMS.filter(x => x.active); return p.cls === 'ok' && a.length ? `"${p.status}" with ${a.map(x => x.title).join(', ')}` : ''; };
@@ -254,7 +341,7 @@ async function files() {
 
 // The parts don't depend on each other. On a local server they run side by side, each on its own address
 // (cabinets.localhost and so on), so they can't touch each other's saved work, or yours.
-const PARTS = { files, cabinets, together, chiller: () => plant(PAGES[0]), boiler: () => plant(PAGES[1]), building: () => plant(PAGES[2]) };
+const PARTS = { files, own, cabinets, together, chiller: () => plant(PAGES[0]), boiler: () => plant(PAGES[1]), building: () => plant(PAGES[2]) };
 async function runAll(only) {
   document.getElementById('go').disabled = true; document.getElementById('out').textContent = ''; RESULTS.length = ERRORS.length = 0;
   const say = t => { document.getElementById('sum').textContent = t; };
@@ -270,7 +357,7 @@ async function runAll(only) {
 async function runSideBySide() {
   document.getElementById('go').disabled = true; document.getElementById('sum').textContent = 'Running…';
   RESULTS.length = 0; document.getElementById('out').textContent = '';
-  const groups = ['files,cabinets', 'together', 'chiller', 'boiler', 'building'];
+  const groups = ['own', 'files,cabinets', 'together', 'chiller', 'boiler', 'building'];
   await Promise.all(groups.map(g => new Promise(done => {
     const f = document.createElement('iframe'); f.src = `http://${g.split(',').pop()}.localhost:${location.port}${location.pathname}?run=${g}`;
     const end = r => { removeEventListener('message', hear); clearTimeout(t); f.remove(); r.forEach(x => log(x.ok, x.name, x.detail)); done(); };
